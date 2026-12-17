@@ -1,0 +1,599 @@
+"""All-night live runner: hard cues land exactly, soft cues fill the gaps, the operator steers.
+
+Contract: docs/night-design.md. The plan (shows/night.py) supplies prebuilt-able hard
+cues, lock windows, and soft cues one at a time; this module owns timing and the link.
+
+The one invariant: a soft or operator cue is sent only if it finishes (plus the
+0.3 s gap and a margin) before the next hard cue must start, and never inside or
+across the start of a lock window. Hard cues are never moved; one that can no
+longer land within show.LATE_TOLERANCE_SECONDS is skipped.
+
+Clocks and links are swappable so the same runner drives the real night
+(ShowClock + BleLink) and offline simulation (VirtualClock + SimLink).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import math
+from dataclasses import dataclass, field
+
+from . import show
+from .client import COMMAND_GAP_SECONDS
+from .protocol import power_command, query_command
+from .show import BUILTIN, Cue
+
+DEFAULT_SOFT_HOLD = 20.0     # plan forgot cue.hold
+DEFAULT_HARD_HOLD = 10.0     # soft fill resumes this long after a hard cue (unless cue.hold says otherwise)
+DEFAULT_MESSAGE_HOLD = 15.0
+IDLE_RETRY = 15.0            # plan returned None: ask again after this
+MAX_CUE_SECONDS = 2.0        # longest single cue on the wire (160-pt frame + draw-mode switch ~1.9 s)
+RESYNC_EVERY = 60.0
+JUMP_WARN = 0.5
+HEARTBEAT_EVERY = 60.0       # after this long without traffic
+HEARTBEAT_CLEAR = 3.0        # never this close to a hard cue
+HEARTBEAT_TIMEOUT = 4.0
+PRELOCK_CHECK = 60.0         # clock check + resync this long before a lock window
+PRELOCK_HEARTBEAT = 30.0     # link check this long before a lock window
+GO_BIG_SECONDS = 300.0
+PLAN_ERROR_LIMIT = 5         # identical plan errors in a row before soft fill is switched off
+LINK_RETRY_MAX = 10.0        # backoff cap between reconnect attempts
+LINK_LOUD_EVERY = 5          # shout every N identical link failures
+
+HELP = "keys: n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off)"
+
+
+@dataclass
+class SoftContext:
+    seconds_until_next_hard: float   # until the next hard send (or lock window); inf if none
+    energy_bias: int                 # +1 for 5 min after "go big"
+    recent: list[str]                # cue keys already shown, most recent last
+    seconds_since_last_hard: float = math.inf   # small => a hard cue just interrupted (drop a stale set piece?)
+
+
+@dataclass
+class Sent:
+    t: float          # show time the cue landed (s rel. midnight)
+    cue: Cue
+    source: str       # hard | soft | override | catch-up
+    late: float       # landed minus intended (hard cues); 0 for soft
+    phase: str
+
+
+# --- clocks ----------------------------------------------------------------------
+
+class VirtualClock:
+    """Simulated show time. speed=None runs instantly; speed=N runs N x real time.
+
+    script: [(t, "operator line")] delivered when the runner waits past t.
+    jumps:  [(t, seconds)] wall-clock jumps (e.g. the Mac slept) that become visible
+            at the first resync() at or after t, like ShowClock would see them.
+    """
+
+    def __init__(self, start: float, midnight_epoch: float = 0.0, *, speed: float | None = None,
+                 script=(), jumps=()) -> None:
+        self.t = start
+        self.midnight_epoch = midnight_epoch
+        self.speed = speed
+        self.script = sorted(script, key=lambda item: item[0])
+        self.jumps = sorted(jumps)
+
+    def now(self) -> float:
+        return self.t
+
+    async def sleep(self, seconds: float) -> None:
+        if seconds <= 0:
+            return
+        if self.speed:
+            await asyncio.sleep(seconds / self.speed)
+        self.t += seconds
+
+    async def wait_until(self, t: float, commands: asyncio.Queue | None = None):
+        if commands is not None and not commands.empty():
+            return commands.get_nowait()
+        if self.script and self.script[0][0] <= t:
+            when, line = self.script.pop(0)
+            await self.sleep(when - self.t)
+            return line
+        if t <= self.t:
+            return None
+        if self.speed and commands is not None:
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+            try:
+                line = await asyncio.wait_for(commands.get(), timeout=(t - self.t) / self.speed)
+            except asyncio.TimeoutError:
+                self.t = t
+                return None
+            self.t += (loop.time() - started) * self.speed
+            return line
+        await self.sleep(t - self.t)
+        return None
+
+    def resync(self) -> float:
+        jump = 0.0
+        while self.jumps and self.jumps[0][0] <= self.t:
+            jump += self.jumps.pop(0)[1]
+        self.t += jump
+        return jump
+
+
+# --- links -------------------------------------------------------------------------
+
+class SimLink:
+    """Fake projector link with LaserClient's exact pacing, on any clock.
+
+    drops: show times at which the link dies (the next send raises).
+    fail_connects: how many connection attempts fail before one succeeds.
+    """
+
+    def __init__(self, clock, *, connect_seconds: float = 4.0, drops=(), fail_connects: int = 0) -> None:
+        self.clock = clock
+        self.connect_seconds = connect_seconds
+        self.drops = sorted(drops)
+        self.fail_connects = fail_connects
+        self.connected = False
+        self.opens = 0
+        self.sent: list[tuple[float, float, str]] = []   # (start, end, hex) of every command
+        self._last_end = -math.inf
+
+    async def open(self) -> None:
+        await self.clock.sleep(self.connect_seconds)
+        if self.fail_connects > 0:
+            self.fail_connects -= 1
+            raise ConnectionError("simulated: projector not found")
+        self.connected = True
+        self.opens += 1
+        await self.send(power_command(True, cmd_new_type=False))
+
+    async def close(self) -> None:
+        self.connected = False
+
+    async def send(self, hex_command: str) -> None:
+        if self.drops and self.drops[0] <= self.clock.now():
+            self.drops.pop(0)
+            self.connected = False
+            raise ConnectionError("simulated link drop")
+        if not self.connected:
+            raise ConnectionError("not connected")
+        wait = self._last_end + COMMAND_GAP_SECONDS - self.clock.now()
+        if wait > 0:
+            await self.clock.sleep(wait)
+        start = self.clock.now()
+        await self.clock.sleep(show.command_seconds(hex_command))
+        self._last_end = self.clock.now()
+        self.sent.append((start, self._last_end, hex_command))
+
+    async def heartbeat(self) -> None:
+        await self.send(query_command([0, 0, 0, 0]))
+        await self.clock.sleep(0.1)  # reply
+
+
+class BleLink:
+    """The real projector, via LaserClient. Imported lazily: nothing touches Bluetooth until open()."""
+
+    def __init__(self, address: str) -> None:
+        self.address = address
+        self.client = None
+
+    async def open(self) -> None:
+        from .client import LaserClient
+
+        await self.close()
+        client = LaserClient(self.address)
+        await client.__aenter__()
+        try:
+            if client.profile_name != "ff00":
+                raise SystemExit(f"{self.address} is not the laser (profile={client.profile_name})")
+            reply = await client.unlock()
+            if reply.device_type != 0:
+                raise SystemExit(f"device_type={reply.device_type}: only type 0 supported")
+            await client.send(power_command(True, cmd_new_type=False))
+        except BaseException:
+            await client.__aexit__(None, None, None)
+            raise
+        self.client = client
+
+    async def close(self) -> None:
+        if self.client is not None:
+            try:
+                await self.client.__aexit__(None, None, None)
+            except Exception:
+                pass
+            self.client = None
+
+    async def send(self, hex_command: str) -> None:
+        if self.client is None:
+            raise ConnectionError("not connected")
+        await self.client.send(hex_command)
+
+    async def heartbeat(self) -> None:
+        if self.client is None:
+            raise ConnectionError("not connected")
+        await self.client.query()
+
+
+# --- runner ------------------------------------------------------------------------
+
+class LiveRunner:
+    def __init__(self, plan, clock, link, *, log=print, end: float | None = None,
+                 draw_mode_switch: bool = False, pre_lock_check=None) -> None:
+        self.plan = plan
+        self.clock = clock
+        self.link = link
+        self.draw_mode_switch = draw_mode_switch
+        self.pre_lock_check = pre_lock_check          # async callable (real clock check) or None
+        self.hard = show.build([c for c in plan.hard_cues()], draw_mode_switch=draw_mode_switch,
+                               assume_builtin_before=True)
+        for cue in self.hard:
+            cue.hard = True
+        self.locks = sorted(plan.lock_windows())
+        if end is None:
+            if not self.hard:
+                raise ValueError("no hard cues: pass end=")
+            end = self.hard[-1].at + max(self.hard[-1].hold, 60.0)
+        self.end = end
+        self.commands: asyncio.Queue = asyncio.Queue()
+        self._log = log
+
+        self.timeline: list[Sent] = []
+        self.hi = 0                      # index of the next hard cue
+        self.landed: set[int] = set()    # id() of hard cues that landed
+        self.link_up = False
+        self.held = False
+        self.panicked = False
+        self.soft_enabled = True
+        self.soft_due = -math.inf
+        self.bias_until = -math.inf
+        self.recent: list[str] = []
+        self.last_kind = BUILTIN
+        self.last_traffic = -math.inf
+        self.last_hard_at = -math.inf
+        self.next_resync = -math.inf
+        self.next_heartbeat = math.inf
+        self._plan_error = ("", 0)
+        self._link_error = ("", 0)
+        self._prelock: list[tuple[float, str]] = []
+
+    # -- public ------------------------------------------------------------------
+
+    def submit(self, line: str) -> None:
+        """Queue an operator line (thread-safe via loop.call_soon_threadsafe(runner.submit, line))."""
+        self.commands.put_nowait(line)
+
+    async def run(self) -> list[Sent]:
+        now = self.clock.now()
+        self.hi = next((i for i, c in enumerate(self.hard)
+                        if c.at - now > c.seconds - show.LATE_TOLERANCE_SECONDS), len(self.hard))
+        for start, _ in self.locks:
+            self._prelock += [(start - PRELOCK_CHECK, "check"), (start - PRELOCK_HEARTBEAT, "heartbeat")]
+        self._prelock = sorted(item for item in self._prelock if item[0] > now)
+        self.log(f"start: {len(self.hard) - self.hi} hard cues ahead, {len(self.locks)} lock window(s), "
+                 f"end {show.when(self.end)}. {HELP}")
+        await self._connect()
+        while (now := self.clock.now()) < self.end:
+            nh = self._next_hard()
+            if not self.link_up:
+                await self._connect()
+                continue
+            if nh is not None and now >= nh.send_start - 1e-6:
+                await self._play_hard(nh)
+                continue
+            lock = self._lock_at(now)
+            if self._prelock and now >= self._prelock[0][0]:
+                await self._run_prelock(self._prelock.pop(0)[1])
+                continue
+            if lock is None and now >= self.next_resync:
+                self._resync()
+                continue
+            if lock is None and self._soft_active() and now >= self.soft_due:
+                await self._play_soft()
+                continue
+            if lock is None and now >= self.next_heartbeat:
+                if self._clear_of_hard(now, HEARTBEAT_CLEAR + HEARTBEAT_TIMEOUT):
+                    await self._heartbeat()
+                else:  # too close to a hard cue / lock: try again just after it
+                    self.next_heartbeat = min(nh.at if nh else math.inf, self._next_lock_start(now)) + HEARTBEAT_CLEAR
+                continue
+            line = await self.clock.wait_until(self._wake(now, nh, lock), self.commands)
+            if line:
+                await self._command(line)
+        self.log("end of the night: the last look keeps running")
+        return self.timeline
+
+    # -- scheduling helpers -----------------------------------------------------
+
+    def _next_hard(self) -> Cue | None:
+        return self.hard[self.hi] if self.hi < len(self.hard) else None
+
+    def _lock_at(self, t: float):
+        return next((w for w in self.locks if w[0] <= t < w[1]), None)
+
+    def _next_lock_start(self, t: float) -> float:
+        return next((w[0] for w in self.locks if w[0] > t), math.inf)
+
+    def _room(self, now: float) -> float:
+        nh = self._next_hard()
+        return min(nh.send_start if nh else math.inf, self._next_lock_start(now)) - now
+
+    def _fits(self, cue: Cue, now: float) -> bool:
+        """The invariant, for soft and operator cues."""
+        if self._lock_at(now) is not None:
+            return False
+        if not show.fits_before(cue, now, self._next_hard()):
+            return False
+        return now + cue.seconds + COMMAND_GAP_SECONDS + show.SOFT_MARGIN_SECONDS <= self._next_lock_start(now)
+
+    def _clear_of_hard(self, now: float, seconds: float) -> bool:
+        nh = self._next_hard()
+        return (nh is None or nh.send_start - now > seconds) and self._next_lock_start(now) - now > seconds
+
+    def _soft_active(self) -> bool:
+        return self.soft_enabled and not self.held and not self.panicked
+
+    def _wake(self, now: float, nh: Cue | None, lock) -> float:
+        times = [self.end]
+        if nh is not None:
+            times.append(nh.send_start)
+        if self._prelock:
+            times.append(self._prelock[0][0])
+        if lock is not None:
+            times.append(lock[1])
+        else:
+            times += [self.next_resync, self.next_heartbeat]
+            if self._soft_active():
+                times.append(self.soft_due)
+        wake = min(times)
+        return wake if wake > now else now + 0.05
+
+    # -- sending ----------------------------------------------------------------
+
+    async def _send(self, commands: list[str]) -> bool:
+        try:
+            for command in commands:
+                await self.link.send(command)
+        except Exception as error:
+            self._link_failed(error)
+            return False
+        self.last_traffic = self.clock.now()
+        self.next_heartbeat = self.last_traffic + HEARTBEAT_EVERY
+        return True
+
+    def _record(self, cue: Cue, source: str, late: float = 0.0) -> None:
+        now = self.clock.now()
+        self.timeline.append(Sent(now, cue, source, late, self._phase_name(now)))
+        self.last_kind = cue.kind
+        self.recent.append(cue.key)
+        del self.recent[:-50]
+        if source == "hard":
+            extra = f" late {late:+.2f}s"
+        elif source == "catch-up":
+            extra = f" (re-sent: it was due {late:.1f}s ago and should be on the wall now)"
+        else:
+            extra = f" hold {cue.hold:.0f}s"
+        self.log(f"{source:8} {cue.label} [{cue.motion}]{extra}")
+
+    async def _play_hard(self, cue: Cue) -> None:
+        self.hi += 1
+        if self.panicked:
+            self.log(f"hard     {cue.label}: suppressed (panic is on; 'r' to resume)")
+            return
+        now = self.clock.now()
+        if now + cue.seconds > cue.at + show.LATE_TOLERANCE_SECONDS:
+            self.log(f"hard     {cue.label}: SKIPPED, would land {now + cue.seconds - cue.at:+.2f}s late")
+            return
+        if await self._send(cue.commands):
+            self.landed.add(id(cue))
+            self.last_hard_at = cue.at
+            self._record(cue, "hard", self.clock.now() - cue.at)
+            self.soft_due = max(self.soft_due, cue.at + (cue.hold or DEFAULT_HARD_HOLD))
+
+    async def _catch_up(self) -> None:
+        """After a reconnect or resume: put back the most recent hard look if it was missed."""
+        now = self.clock.now()
+        while (nh := self._next_hard()) is not None and now + nh.seconds > nh.at + show.LATE_TOLERANCE_SECONDS:
+            self.hi += 1
+            self.log(f"hard     {nh.label}: missed while the link was down")
+        if self.hi == 0:
+            return
+        cue = self.hard[self.hi - 1]
+        still_relevant = self._lock_at(now) is not None or now < cue.at + (cue.hold or DEFAULT_HARD_HOLD)
+        if id(cue) in self.landed or not still_relevant:
+            return
+        if show.fits_before(cue, now, self._next_hard()):
+            if await self._send(cue.commands):
+                self.landed.add(id(cue))
+                self._record(cue, "catch-up", self.clock.now() - cue.at)
+
+    async def _play_soft(self) -> None:
+        self._resync()
+        now = self.clock.now()
+        nh = self._next_hard()
+        if (nh is not None and now >= nh.send_start) or self._lock_at(now) is not None:
+            return  # the resync moved us onto a hard cue / into a lock; the loop handles it
+        if self._room(now) < MAX_CUE_SECONDS + COMMAND_GAP_SECONDS + show.SOFT_MARGIN_SECONDS:
+            self.soft_due = now + self._room(now)  # nothing can fit: don't make the plan waste a cue
+            return
+        bias = 1 if now < self.bias_until else 0
+        ctx = SoftContext(self._room(now), bias, list(self.recent[-20:]), now - self.last_hard_at)
+        try:
+            cue = self.plan.next_soft(now, ctx)
+            if cue is not None:
+                cue.at = now
+                show.encode(cue, draw_mode_switch=self.draw_mode_switch, after_builtin=self.last_kind == BUILTIN)
+                cue.at = now + cue.seconds
+                cue.send_start = now
+        except Exception as error:
+            self._plan_failed(error)
+            self.soft_due = now + (IDLE_RETRY if self.soft_enabled else math.inf)
+            return
+        self._plan_error = ("", 0)
+        if cue is None:
+            self.soft_due = now + IDLE_RETRY
+            return
+        if not self._fits(cue, now):
+            self.log(f"soft     {cue.label}: yields to the next hard cue / lock ({self._room(now):.1f}s left)")
+            self.soft_due = now + self._room(now)
+            return
+        if await self._send(cue.commands):
+            self._record(cue, "soft")
+            self.soft_due = self.clock.now() + (cue.hold or DEFAULT_SOFT_HOLD)
+
+    async def _send_override(self, cue: Cue, hold: float) -> None:
+        now = self.clock.now()
+        cue.at = now
+        show.encode(cue, draw_mode_switch=self.draw_mode_switch, after_builtin=self.last_kind == BUILTIN)
+        if not self._fits(cue, now):
+            self.log(f"override {cue.label}: REFUSED, a hard cue starts in {self._room(now):.1f}s")
+            return
+        if await self._send(cue.commands):
+            self._record(cue, "override")
+            self.soft_due = self.clock.now() + hold
+
+    # -- link -----------------------------------------------------------------------
+
+    async def _connect(self) -> None:
+        attempt = 0
+        while self.clock.now() < self.end:
+            try:
+                await self.link.open()
+            except Exception as error:
+                self._link_failed(error)
+                delay = min(2.0 ** attempt, LINK_RETRY_MAX)
+                if not self._clear_of_hard(self.clock.now(), 30.0):
+                    delay = 0.5  # a hard cue is near: retry fast
+                attempt += 1
+                line = await self.clock.wait_until(self.clock.now() + delay, self.commands)
+                if line:
+                    await self._command(line)
+                continue
+            self.link_up = True
+            self._link_error = ("", 0)
+            self.last_traffic = self.clock.now()
+            self.next_heartbeat = self.last_traffic + HEARTBEAT_EVERY
+            self.log("link up (unlocked, power on)")
+            await self._catch_up()
+            return
+
+    def _link_failed(self, error: Exception) -> None:
+        self.link_up = False
+        text = repr(error)
+        same = self._link_error[1] + 1 if self._link_error[0] == text else 1
+        self._link_error = (text, same)
+        if same % LINK_LOUD_EVERY == 0:
+            self.log(f"!!!!! LINK DOWN {same}x in a row: {text}. Still retrying - check the projector is on "
+                     f"and nothing else (phone app) is connected to it.")
+        else:
+            self.log(f"link problem: {text}; reconnecting")
+
+    async def _heartbeat(self) -> None:
+        try:
+            await asyncio.wait_for(self.link.heartbeat(), timeout=HEARTBEAT_TIMEOUT)
+        except Exception as error:
+            self._link_failed(error if str(error) else TimeoutError("heartbeat timed out"))
+            return
+        self.last_traffic = self.clock.now()
+        self.next_heartbeat = self.last_traffic + HEARTBEAT_EVERY
+
+    # -- clock ------------------------------------------------------------------
+
+    def _resync(self) -> None:
+        jump = self.clock.resync()
+        self.next_resync = self.clock.now() + RESYNC_EVERY
+        if abs(jump) > JUMP_WARN:
+            self.log(f"WARNING: clock jumped {jump:+.2f}s (the Mac slept or its clock was stepped); "
+                     f"timings re-aligned to the wall clock")
+
+    async def _run_prelock(self, kind: str) -> None:
+        if kind == "check":
+            if self.pre_lock_check is not None:
+                try:
+                    await self.pre_lock_check()
+                except Exception as error:
+                    self.log(f"pre-lock clock check failed: {error!r}")
+            self._resync()
+            self.log("pre-lock: clock resynced; no more resyncs until the lock window ends")
+        elif self._clear_of_hard(self.clock.now(), HEARTBEAT_CLEAR + HEARTBEAT_TIMEOUT):
+            await self._heartbeat()
+            if self.link_up:
+                self.log("pre-lock: link heartbeat OK")
+
+    # -- plan errors --------------------------------------------------------------
+
+    def _plan_failed(self, error: Exception) -> None:
+        text = repr(error)
+        same = self._plan_error[1] + 1 if self._plan_error[0] == text else 1
+        self._plan_error = (text, same)
+        self.log(f"plan error ({same}x): {text}; holding the current look")
+        if same >= PLAN_ERROR_LIMIT:
+            self.soft_enabled = False
+            self.log(f"!!!!! PLAN FAILED {same}x in a row: soft fill is OFF. Hard cues (countdown, anchors) "
+                     f"still run. Fix shows/night.py and restart, or use operator keys.")
+
+    # -- operator -----------------------------------------------------------------
+
+    async def _command(self, line: str) -> None:
+        line = line.strip()
+        if not line:
+            return
+        key, _, arg = line.partition(" ")
+        key = key.lower()
+        now = self.clock.now()
+        self.log(f"OPERATOR {line!r}")
+        if self._lock_at(now) is not None and key not in ("!", "r"):
+            self.log("  refused: lock window (only ! panic and r resume work now)")
+            return
+        if key == "!":
+            if await self._send([power_command(False, cmd_new_type=False)]):
+                self.log("  PANIC: laser powered off; hard cues suppressed until 'r'")
+            self.panicked = True
+        elif key == "r":
+            if self.panicked:
+                self.panicked = False
+                if await self._send([power_command(True, cmd_new_type=False)]):
+                    self.log("  power back on")
+                await self._catch_up()
+            self.held = False
+            self.soft_due = now
+        elif key == "n":
+            self.held = False
+            self.soft_due = now
+        elif key == "h":
+            self.held = not self.held
+            self.log(f"  hold {'ON: this look stays (hard cues still fire)' if self.held else 'off'}")
+        elif key == "p":
+            self.held = True
+            await self._send_override(show.blackout(now, "pause (speeches)"), math.inf)
+            self.log("  paused: dark until 'r' (hard cues still fire)")
+        elif key == "b":
+            try:
+                self.plan.inject("go_big", now)
+            except Exception as error:
+                self._plan_failed(error)
+                return
+            self.held = False
+            self.bias_until = now + GO_BIG_SECONDS
+            self.soft_due = now
+        elif key == "m" and arg:
+            try:
+                cue = self.plan.message_cue(arg)
+                await self._send_override(cue, cue.hold or DEFAULT_MESSAGE_HOLD)
+            except Exception as error:
+                self.log(f"  message refused: {error}")
+        else:
+            self.log(f"  unknown. {HELP}")
+
+    # -- logging ----------------------------------------------------------------
+
+    def _phase_name(self, t: float) -> str:
+        try:
+            phase = self.plan.phase_at(t)
+        except Exception:
+            return "?"
+        return getattr(phase, "name", "" if phase is None else str(phase))
+
+    def log(self, message: str) -> None:
+        t = self.clock.now()
+        wall = dt.datetime.fromtimestamp(self.clock.midnight_epoch + t).strftime("%H:%M:%S")
+        self._log(f"{wall} {show.when(t):>13}  {message}")

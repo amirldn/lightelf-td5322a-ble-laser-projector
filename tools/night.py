@@ -1,0 +1,289 @@
+"""All-night laser set list (18:00 -> 05:00): dry run, simulation, rehearsal and the real night.
+
+  .venv/bin/python -u -m tools.night                          # dry run: timeline CSV, energy strip, phase sheets
+  .venv/bin/python -u -m tools.night --simulate --speed 60    # watch the night at 60x on a fake laser (keys work)
+  .venv/bin/python -u -m tools.night --simulate --speed 10 --at 23:50     # just the run-in to midnight
+  .venv/bin/python -u -m tools.night --send --address <id> --at 23:50     # REHEARSAL on the laser: now = 23:50
+  .venv/bin/python -u -m tools.night --send --address <id> --rehearse 600 # rehearsal: midnight = now + 600 s
+  .venv/bin/python -u -m tools.night --send --address <id>    # THE NIGHT: plan's EVENT_MIDNIGHT, real clock
+
+Operator keys while running (type, then Enter):
+  n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off)
+Inside a lock window (the countdown) only ! and r are accepted.
+
+--plan picks the plan module (default shows.night; tests.stub_plan is a stand-in).
+Nothing here touches Bluetooth unless --send is given.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import datetime as dt
+import importlib
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from lightelf import live, sheet, show
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT / "previews" / "night"
+LOG_DIR = ROOT / "logs"
+
+
+def load_plan(module_name: str):
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as error:
+        if module_name != "shows.night" or error.name != "shows.night":
+            raise
+        print("shows/night.py does not exist yet: using the STUB plan (tests.stub_plan).\n")
+        module = importlib.import_module("tests.stub_plan")
+    plan_class = getattr(module, "NightPlan", None) or getattr(module, "StubPlan")
+    return module, plan_class
+
+
+def offset_of(hhmm: str) -> float:
+    """'23:50' -> -600; '01:30' -> 5400 (times before noon count as after midnight)."""
+    hours, minutes = (int(x) for x in hhmm.split(":"))
+    seconds = hours * 3600 + minutes * 60
+    return seconds - 86400 if hours >= 12 else seconds
+
+
+# --- dry-run outputs --------------------------------------------------------------
+
+def write_csv(timeline: list[live.Sent], midnight_epoch: float, path: Path) -> None:
+    with path.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["clock", "T", "source", "phase", "kind", "key", "label", "motion", "energy",
+                    "points", "bytes", "tx_s", "hold_s", "late_s"])
+        for s in timeline:
+            c = s.cue
+            w.writerow([dt.datetime.fromtimestamp(midnight_epoch + s.t).strftime("%H:%M:%S"), show.when(s.t),
+                        s.source, s.phase, c.kind, c.key, c.label, c.motion, c.energy or "",
+                        "" if c.points is None else len(c.points), c.nbytes, f"{c.seconds:.2f}",
+                        "" if c.hard else f"{c.hold:.1f}", f"{s.late:+.2f}" if c.hard else ""])
+
+
+def energy_strip(timeline: list[live.Sent], plan, locks, start: float, end: float, midnight_epoch: float,
+                 path: Path) -> None:
+    """Energy (1-5) over the night, phase bands, hard cues as ticks, lock windows in red."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    width, height, left, top, plot_h = 2400, 420, 60, 40, 280
+    img = Image.new("RGB", (width, height), (10, 10, 16))
+    d = ImageDraw.Draw(img)
+    font = ImageFont.load_default(size=13)
+    span = end - start
+
+    def x(t):
+        return left + (t - start) / span * (width - left - 20)
+
+    def y(e):
+        return top + plot_h - (e / 5) * plot_h
+
+    band_colours = [(30, 30, 46), (24, 36, 30)]
+    t, n, last = start, 0, None
+    while t < end:  # phase bands, sampled every minute
+        phase = plan.phase_at(t)
+        name = getattr(phase, "name", "-") if phase else "-"
+        if name != last:
+            d.text((x(t) + 4, top + plot_h + 8 + (n % 2) * 16), name, fill=(200, 200, 210), font=font)
+            last, n = name, n + 1
+        d.rectangle([x(t), top, x(t + 60), top + plot_h], fill=band_colours[n % 2])
+        t += 60
+    for a, b in locks:
+        d.rectangle([x(a), top, max(x(b), x(a) + 2), top + plot_h], fill=(110, 20, 30))
+    for e in range(1, 6):
+        d.line([left, y(e), width - 20, y(e)], fill=(50, 50, 64))
+        d.text((20, y(e) - 7), str(e), fill=(150, 150, 160), font=font)
+    hour = start - start % 3600 + 3600
+    while hour < end:
+        d.line([x(hour), top + plot_h, x(hour), top + plot_h + 4], fill=(150, 150, 160))
+        label = dt.datetime.fromtimestamp(midnight_epoch + hour).strftime("%H:%M")
+        d.text((x(hour) - 16, top + plot_h + 44), label, fill=(150, 150, 160), font=font)
+        hour += 3600
+    points = [(x(s.t), y(s.cue.energy)) for s in timeline if s.source == "soft" and s.cue.energy]
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        d.line([x1, y1, x2, y1], fill=(255, 200, 60), width=2)
+        d.line([x2, y1, x2, y2], fill=(140, 110, 40), width=1)
+    for s in timeline:
+        if s.source == "hard":
+            d.line([x(s.t), top, x(s.t), top + 10], fill=(80, 220, 255), width=1)
+        elif s.source == "override":
+            d.line([x(s.t), top, x(s.t), top + plot_h], fill=(255, 80, 255), width=1)
+    d.text((left, 10), "energy of soft cues (yellow) · hard cues (cyan ticks) · lock windows (red)",
+           fill=(220, 220, 230), font=font)
+    img.save(path)
+
+
+def phase_sheets(timeline: list[live.Sent], out_dir: Path, per_sheet: int = 48) -> list[Path]:
+    """One contact sheet per phase: each distinct look once, in first-appearance order."""
+    by_phase: dict[str, list[live.Sent]] = {}
+    for s in timeline:
+        seen = by_phase.setdefault(s.phase or "no-phase", [])
+        if all(x.cue.key != s.cue.key for x in seen) and len(seen) < per_sheet:
+            seen.append(s)
+    paths = []
+    for phase, items in by_phase.items():
+        captions = [f"{show.when(s.t)} {s.source[0].upper()} {s.cue.label}" for s in items]
+        paths.append(sheet.contact_sheet([s.cue for s in items], out_dir / f"phase-{sheet.slug(phase)}.png",
+                                         captions=captions))
+    return paths
+
+
+# --- modes ------------------------------------------------------------------------
+
+def dry_run(args, module, plan_class) -> None:
+    midnight_epoch = module.EVENT_MIDNIGHT.timestamp()
+    plan = plan_class()
+    start = offset_of(args.at) if args.at else plan_start(plan)
+    clock = live.VirtualClock(start, midnight_epoch)
+    link = live.SimLink(clock, connect_seconds=0.0)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    log_lines: list[str] = []
+    runner = live.LiveRunner(plan, clock, link, log=log_lines.append, draw_mode_switch=args.draw_mode_switch)
+    timeline = asyncio.run(runner.run())
+
+    (OUT_DIR / "night-log.txt").write_text("\n".join(log_lines) + "\n")
+    write_csv(timeline, midnight_epoch, OUT_DIR / "timeline.csv")
+    energy_strip(timeline, plan, runner.locks, start, runner.end, midnight_epoch, OUT_DIR / "energy-strip.png")
+    sheets = [] if args.no_previews else phase_sheets(timeline, OUT_DIR)
+
+    hard = [s for s in timeline if s.source == "hard"]
+    soft = [s for s in timeline if s.source == "soft"]
+    yields = sum("yields to the next hard" in line for line in log_lines)
+    late = max((abs(s.late) for s in hard), default=0.0)
+    print(f"Night {dt.datetime.fromtimestamp(midnight_epoch + start):%a %H:%M} -> "
+          f"{dt.datetime.fromtimestamp(midnight_epoch + runner.end):%a %H:%M}: "
+          f"{len(timeline)} cues sent ({len(hard)} hard of {len(runner.hard)}, {len(soft)} soft), "
+          f"{len(set(s.cue.key for s in soft))} distinct soft looks, {yields} soft yields, "
+          f"worst hard-cue timing {late:.3f} s, lock windows {[(show.when(a), show.when(b)) for a, b in runner.locks]}.")
+    skipped = [line for line in log_lines if "SKIPPED" in line or "WARNING" in line or "!!!!!" in line]
+    for line in skipped[:20]:
+        print("  " + line)
+    print(f"Timeline: {OUT_DIR / 'timeline.csv'}\nLog:      {OUT_DIR / 'night-log.txt'}\n"
+          f"Energy:   {OUT_DIR / 'energy-strip.png'}")
+    for path in sheets:
+        print(f"Sheet:    {path}")
+
+
+def plan_start(plan) -> float:
+    hard = plan.hard_cues()
+    return min(c.at for c in hard) - 60 if hard else -6 * 3600
+
+
+def start_operator_thread(loop: asyncio.AbstractEventLoop, runner: live.LiveRunner) -> None:
+    def read():
+        for line in sys.stdin:
+            loop.call_soon_threadsafe(runner.submit, line)
+
+    threading.Thread(target=read, daemon=True).start()
+
+
+async def simulate(args, module, plan_class) -> None:
+    midnight_epoch = module.EVENT_MIDNIGHT.timestamp()
+    plan = plan_class()
+    start = offset_of(args.at) if args.at else plan_start(plan)
+    clock = live.VirtualClock(start, midnight_epoch, speed=args.speed)
+    link = live.SimLink(clock, connect_seconds=1.0)
+    runner = live.LiveRunner(plan, clock, link, log=lambda m: print(m, flush=True),
+                             draw_mode_switch=args.draw_mode_switch)
+    print(f"SIMULATION at {args.speed:g}x from {args.at or 'the start'}: fake laser, nothing is sent.")
+    start_operator_thread(asyncio.get_running_loop(), runner)
+    await runner.run()
+
+
+async def perform(args, module, plan_class) -> None:
+    from tools.countdown import check_clock
+
+    if args.rehearse is not None:
+        midnight_epoch = time.time() + args.rehearse
+    elif args.at:
+        midnight_epoch = time.time() - offset_of(args.at)
+    else:
+        midnight_epoch = module.EVENT_MIDNIGHT.timestamp()
+    mode = "REHEARSAL" if (args.rehearse is not None or args.at) else "THE NIGHT"
+    LOG_DIR.mkdir(exist_ok=True)
+    log_path = LOG_DIR / f"night-{dt.datetime.now():%Y%m%d-%H%M%S}.log"
+    log_file = log_path.open("a", buffering=1)
+
+    def log(message: str) -> None:
+        print(message, flush=True)
+        log_file.write(message + "\n")
+
+    log(f"{mode}: midnight = {dt.datetime.fromtimestamp(midnight_epoch):%Y-%m-%d %H:%M:%S}; log {log_path}")
+    keep_awake()
+    check_power()
+    if mode == "THE NIGHT":
+        check_clock()
+
+    async def pre_lock_check():
+        if mode == "THE NIGHT":
+            await asyncio.to_thread(check_clock)
+
+    clock = show.ShowClock(midnight_epoch)
+    runner = live.LiveRunner(plan_class(), clock, live.BleLink(args.address), log=log,
+                             draw_mode_switch=args.draw_mode_switch, pre_lock_check=pre_lock_check)
+    start_operator_thread(asyncio.get_running_loop(), runner)
+    try:
+        await runner.run()
+    finally:
+        await runner.link.close()
+
+
+def keep_awake() -> None:
+    """caffeinate for as long as this process lives: no display, idle, disk or system sleep."""
+    try:
+        subprocess.Popen(["caffeinate", "-dims", "-w", str(os.getpid())])
+        print("caffeinate: the Mac will stay awake while this runs (keep it on AC power, lid open).")
+    except OSError as error:
+        print(f"WARNING: could not start caffeinate ({error}); turn off sleep in System Settings.")
+
+
+def check_power() -> None:
+    try:
+        out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return
+    if "AC Power" not in out:
+        print("WARNING: the Mac is on battery. Plug it in: system-sleep prevention only works on AC power.")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--plan", default="shows.night", help="plan module (default shows.night)")
+    p.add_argument("--at", metavar="HH:MM", help="start at this time of the night (simulate) / pretend now is HH:MM (send)")
+    p.add_argument("--rehearse", type=float, metavar="SECONDS", help="with --send: midnight = now + SECONDS")
+    p.add_argument("--simulate", action="store_true", help="run against a fake laser in (scaled) real time")
+    p.add_argument("--speed", type=float, default=60.0, help="simulation speed-up (default 60x)")
+    p.add_argument("--send", action="store_true", help="really connect and perform")
+    p.add_argument("--address", help="laser address from tools.probe (needed with --send)")
+    p.add_argument("--draw-mode-switch", action="store_true",
+                   help="send draw-mode before frames (only if frames fail to replace a running built-in)")
+    p.add_argument("--no-previews", action="store_true", help="dry run: skip the phase contact sheets")
+    args = p.parse_args()
+    module, plan_class = load_plan(args.plan)
+
+    try:
+        if args.send:
+            if not args.address:
+                p.error("--send needs --address")
+            asyncio.run(perform(args, module, plan_class))
+        elif args.simulate:
+            asyncio.run(simulate(args, module, plan_class))
+        else:
+            dry_run(args, module, plan_class)
+    except show.ShowError as error:
+        raise SystemExit(str(error))
+    except KeyboardInterrupt:
+        print("\nStopped. The current look stays on the projector.")
+
+
+if __name__ == "__main__":
+    main()

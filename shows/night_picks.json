@@ -1,0 +1,925 @@
+{
+ "_about": "The only curation file the night show reads. Edited via the picker; Claude syncs it on request. energy 1-5; tags filter phases; 'reserved' = held back from 23:00 until after the countdown; not_before = local HH:MM gate. 'haze' items only play when HAZE is on in shows/night.py. Christmas-themed effects (snowflakes, baubles, Santa hats, ornaments) are excluded at the user's request; non-Christmas items from that family (calendar, twinkling stars, HAPPY NEW YEAR, bubbles, lotus) stay.",
+ "effects": {
+  "animation:2": {
+   "energy": 5,
+   "tags": [
+    "peak",
+    "geometry"
+   ],
+   "note": "lightning",
+   "sound_ok": true
+  },
+  "animation:3": {
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "eagle on rock",
+   "sound_ok": true
+  },
+  "animation:4": {
+   "energy": 3,
+   "tags": [
+    "festive",
+    "time"
+   ],
+   "note": "calendar flip (time passing)",
+   "sound_ok": true
+  },
+  "animation:5": {
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "mermaid",
+   "sound_ok": true
+  },
+  "animation:6": {
+   "energy": 1,
+   "tags": [
+    "calm"
+   ],
+   "note": "lotus",
+   "sound_ok": true
+  },
+  "animation:7": {
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "walking legs",
+   "sound_ok": true
+  },
+  "animation:8": {
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "snake",
+   "sound_ok": true
+  },
+  "animation:10": {
+   "energy": 4,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "3D cube",
+   "sound_ok": true,
+   "haze_note": "cube -> moving planes"
+  },
+  "animation:16": {
+   "energy": 1,
+   "tags": [
+    "calm"
+   ],
+   "note": "fruit",
+   "sound_ok": true
+  },
+  "animation:18": {
+   "energy": 2,
+   "tags": [
+    "calm"
+   ],
+   "note": "world map",
+   "sound_ok": true
+  },
+  "animation:20": {
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "flamingo",
+   "sound_ok": true
+  },
+  "animation:28": {
+   "energy": 4,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "ostrich run",
+   "sound_ok": true
+  },
+  "animation:31": {
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "figure in hat",
+   "sound_ok": true
+  },
+  "animation:33": {
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "leaping fish",
+   "sound_ok": true
+  },
+  "animation:34": {
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "lizard",
+   "sound_ok": true
+  },
+  "animation:39": {
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "dolphin",
+   "sound_ok": true
+  },
+  "animation:40": {
+   "energy": 4,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "kangaroo",
+   "sound_ok": true
+  },
+  "animation:41": {
+   "energy": 2,
+   "tags": [
+    "calm",
+    "safari"
+   ],
+   "note": "palm beach",
+   "sound_ok": true
+  },
+  "animation:42": {
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "octopus",
+   "sound_ok": true
+  },
+  "animation:45": {
+   "energy": 5,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "hexagon tunnel",
+   "sound_ok": true,
+   "haze_note": "hexagon tunnel"
+  },
+  "christmas:4": {
+   "energy": 3,
+   "tags": [
+    "festive",
+    "time"
+   ],
+   "note": "calendar",
+   "sound_ok": true
+  },
+  "christmas:31": {
+   "energy": 1,
+   "tags": [
+    "calm"
+   ],
+   "note": "twinkling stars",
+   "sound_ok": true
+  },
+  "christmas:43": {
+   "energy": 4,
+   "tags": [
+    "festive",
+    "text",
+    "reserved"
+   ],
+   "note": "HAPPY NEW YEAR",
+   "sound_ok": true,
+   "not_before": "00:00"
+  },
+  "christmas:45": {
+   "energy": 3,
+   "tags": [
+    "festive"
+   ],
+   "note": "bubbles",
+   "sound_ok": true
+  },
+  "christmas:49": {
+   "energy": 1,
+   "tags": [
+    "calm"
+   ],
+   "note": "lotus",
+   "sound_ok": true
+  },
+  "line:2": {
+   "energy": 4,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "fan of rays",
+   "sound_ok": true,
+   "haze_note": "fan of rays -> beam fan"
+  },
+  "line:3": {
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "star",
+   "sound_ok": true,
+   "haze_note": "star -> star tunnel"
+  },
+  "line:4": {
+   "energy": 2,
+   "tags": [
+    "geometry"
+   ],
+   "note": "rainbow arch",
+   "sound_ok": true
+  },
+  "line:5": {
+   "energy": 3,
+   "tags": [
+    "geometry"
+   ],
+   "note": "springs",
+   "sound_ok": true
+  },
+  "line:6": {
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "octagon",
+   "sound_ok": true,
+   "haze_note": "octagon -> tunnel"
+  },
+  "line:7": {
+   "energy": 3,
+   "tags": [
+    "geometry"
+   ],
+   "note": "scattered dots",
+   "sound_ok": true
+  },
+  "line:8": {
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "bar of lines",
+   "sound_ok": true,
+   "haze_note": "bar of lines -> stacked sheets"
+  },
+  "line:9": {
+   "energy": 4,
+   "tags": [
+    "geometry"
+   ],
+   "note": "zigzag ribbon",
+   "sound_ok": true
+  },
+  "line:10": {
+   "energy": 3,
+   "tags": [
+    "geometry"
+   ],
+   "note": "dot pairs",
+   "sound_ok": true
+  },
+  "line:11": {
+   "energy": 2,
+   "tags": [
+    "calm",
+    "haze"
+   ],
+   "note": "circle",
+   "sound_ok": true,
+   "haze_note": "circle -> cone"
+  },
+  "line:13": {
+   "energy": 3,
+   "tags": [
+    "geometry"
+   ],
+   "note": "diamond + flower",
+   "sound_ok": true
+  },
+  "line:14": {
+   "energy": 2,
+   "tags": [
+    "calm"
+   ],
+   "note": "flowers",
+   "sound_ok": true
+  },
+  "line:17": {
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "four-point star",
+   "sound_ok": true,
+   "haze_note": "four-point star"
+  },
+  "line:18": {
+   "energy": 4,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "pinwheel",
+   "sound_ok": true,
+   "haze_note": "pinwheel -> spinning beams"
+  },
+  "line:20": {
+   "energy": 3,
+   "tags": [
+    "geometry"
+   ],
+   "note": "bow tie",
+   "sound_ok": true
+  },
+  "line:21": {
+   "energy": 2,
+   "tags": [
+    "geometry"
+   ],
+   "note": "rainbow arc",
+   "sound_ok": true
+  },
+  "line:23": {
+   "energy": 2,
+   "tags": [
+    "geometry"
+   ],
+   "note": "hearts",
+   "sound_ok": true
+  },
+  "line:24": {
+   "energy": 2,
+   "tags": [
+    "geometry"
+   ],
+   "note": "sine wave",
+   "sound_ok": true
+  },
+  "line:25": {
+   "energy": 4,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "concentric rings",
+   "sound_ok": true,
+   "haze_note": "rings -> nested cones"
+  },
+  "line:29": {
+   "energy": 1,
+   "tags": [
+    "calm",
+    "haze"
+   ],
+   "note": "ring",
+   "sound_ok": true,
+   "haze_note": "ring -> cone"
+  },
+  "line:30": {
+   "energy": 1,
+   "tags": [
+    "calm"
+   ],
+   "note": "two flowers",
+   "sound_ok": true
+  },
+  "line:31": {
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "dashed cross",
+   "sound_ok": true,
+   "haze_note": "dashed cross -> crossing sheets"
+  },
+  "line:32": {
+   "energy": 2,
+   "tags": [
+    "geometry"
+   ],
+   "note": "arc",
+   "sound_ok": true
+  },
+  "line:33": {
+   "energy": 3,
+   "tags": [
+    "geometry"
+   ],
+   "note": "spirals",
+   "sound_ok": true
+  },
+  "line:34": {
+   "energy": 2,
+   "tags": [
+    "geometry"
+   ],
+   "note": "sine wave",
+   "sound_ok": true
+  },
+  "line:36": {
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "small ring",
+   "sound_ok": true,
+   "haze_note": "small ring -> narrow cone"
+  },
+  "line:37": {
+   "energy": 3,
+   "tags": [
+    "festive"
+   ],
+   "note": "row of stars",
+   "sound_ok": true
+  },
+  "line:39": {
+   "energy": 2,
+   "tags": [
+    "geometry"
+   ],
+   "note": "small wave",
+   "sound_ok": true
+  },
+  "line:40": {
+   "energy": 3,
+   "tags": [
+    "geometry"
+   ],
+   "note": "wavy circle",
+   "sound_ok": true
+  },
+  "line:42": {
+   "energy": 4,
+   "tags": [
+    "festive"
+   ],
+   "note": "sparkles",
+   "sound_ok": true
+  },
+  "line:43": {
+   "energy": 4,
+   "tags": [
+    "peak",
+    "geometry"
+   ],
+   "note": "dots",
+   "sound_ok": true
+  },
+  "line:45": {
+   "energy": 5,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "fan of beams",
+   "sound_ok": true,
+   "haze_note": "fan of beams"
+  },
+  "line:46": {
+   "energy": 4,
+   "tags": [
+    "festive",
+    "haze"
+   ],
+   "note": "seven-point star",
+   "sound_ok": true,
+   "haze_note": "seven-point star"
+  },
+  "line:47": {
+   "energy": 4,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "diagonal stripes",
+   "sound_ok": true,
+   "haze_note": "stripes -> parallel sheets"
+  },
+  "line:48": {
+   "energy": 5,
+   "tags": [
+    "festive",
+    "reserved",
+    "haze"
+   ],
+   "note": "asterisk burst",
+   "sound_ok": true,
+   "haze_note": "asterisk burst -> beam burst"
+  },
+  "line:49": {
+   "energy": 5,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "propeller",
+   "sound_ok": true,
+   "haze_note": "propeller -> rotating blades"
+  },
+  "line:50": {
+   "energy": 2,
+   "tags": [
+    "geometry"
+   ],
+   "note": "line to wave",
+   "sound_ok": true
+  },
+  "outdoor:15": {
+   "energy": 2,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "dashed beam ellipse (haze)",
+   "sound_ok": false
+  },
+  "outdoor:2": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "wavy beam sheet",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:7": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "two parallel beam sheets",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:8": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "two beam sheets, colour split",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:9": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "crossing beam sheets",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:12": {
+   "energy": 2,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "beam cone",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:13": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "diamond beam tunnel",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:14": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "square beam tunnel",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:16": {
+   "energy": 2,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "flattened cone",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:17": {
+   "energy": 2,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "beam cone",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:18": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "wobbling cone",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:20": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "wide cone",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:27": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "row of beams",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:41": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "diagonal beam row",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:46": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "wavy beam row",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:48": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "beam row line",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:3": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "beam line",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:4": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "beam line",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:5": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "high beam sheet",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:6": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "broken beam sheet",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:10": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "beam sheet",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:11": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "beam sheet",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:19": {
+   "energy": 2,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "small cone",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:21": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial beam cluster",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:22": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial beam cluster",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:24": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial beam cluster",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:25": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial beam pair",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:29": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial beam cluster",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:31": {
+   "energy": 5,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial beam scatter",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:33": {
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial ring beam",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:36": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "single aerial beam",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:38": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "single aerial beam",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:39": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial beam wave",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:43": {
+   "energy": 5,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "aerial beam scatter",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:47": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "split beam rows",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  },
+  "outdoor:50": {
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "beam row",
+   "sound_ok": false,
+   "added_by": "claude (haze)"
+  }
+ }
+}

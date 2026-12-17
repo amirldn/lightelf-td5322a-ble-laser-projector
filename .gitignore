@@ -1,0 +1,25 @@
+# Python / tooling
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/settings.local.json
+
+# Personal: your party name and logo location (see shows/settings.py), and your artwork
+shows/settings_local.py
+logos/
+*.svg
+
+# Private recordings and device data: webcam footage, BLE probe dumps, show logs
+captures/
+probe-results/
+logs/
+
+# Vendor material: the official app and anything extracted from it (see docs/FINDINGS.md)
+*.apk
+lightelf/data/program_graphics.json
+
+# Generated renders (rebuilt by the tools; may contain your logo, party name or webcam stills).
+# The curated, publishable gallery lives in docs/img/.
+previews/
+picker/

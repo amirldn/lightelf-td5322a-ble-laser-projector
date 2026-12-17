@@ -1,0 +1,398 @@
+"""The whole party night, 18:00 -> 05:00, no gaps. The plan side of docs/night-design.md.
+
+Layers
+  * curation   shows/night_picks.json: energy 1-5 + tags + gates per effect (the only file the show reads)
+  * hard cues  anchors at exact times (welcome, hours-to-go, minutes-to-go, the countdown, 2027, goodbye)
+  * soft cues  generated live, one at a time, by next_soft(): phase-shaped energy walk over the picks,
+               set pieces with their own arc, brand/haze "moments" on the quarter hours, and a
+               dark-beat + logo-sting transition at every phase change.
+Deterministic for a given SEED, so a dry run equals the night until the first live override.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from lightelf import art, show
+from lightelf.program import Scene
+from lightelf.show import Cue, blackout, builtin, frame, program
+from shows import beams, brand, nye_countdown
+from shows.nye_countdown import words
+from shows.settings import PARTY_NAME
+
+EVENT_MIDNIGHT = datetime(2027, 1, 1, 0, 0)   # local; never inferred
+HAZE = True                                    # haze machine confirmed: beam looks + outdoor effects on
+HAZE_WEIGHT = 2                                # haze-tagged picks are this many times likelier with haze on
+SEED = 2027
+PICKS_FILE = Path(__file__).with_name("night_picks.json")
+H = 3600.0
+
+
+def clock(hhmm: str) -> float:
+    """'23:30' -> seconds relative to EVENT_MIDNIGHT (evening hours are negative)."""
+    h, m, *s = (int(x) for x in hhmm.split(":"))
+    seconds = h * H + m * 60 + (s[0] if s else 0)
+    return seconds - 24 * H if h >= 12 else seconds
+
+
+# --- phases -----------------------------------------------------------------------
+
+@dataclass
+class Phase:
+    name: str
+    start: float
+    end: float
+    energy: tuple[int, int]
+    hold: tuple[float, float]
+    tags: set | None = None          # effect must have one of these (None = any)
+    exclude: set = field(default_factory=set)
+    sound: float = 0.0               # chance a sound-OK built-in runs sound-reactive
+    jump: float = 0.0                # chance a high-energy built-in uses colour jump
+    speed: int = 60
+    size: int = 60
+    palette: str = "ice"             # brand / gradient palette for this stretch
+    moments: int | None = 15         # minutes between brand/haze moments
+    families: tuple = ("line",)   # built-in families allowed (Line only: see BANNED_FAMILIES)
+
+
+PHASES = [
+    Phase("sundowner", clock("18:00"), clock("19:30"), (1, 2), (60, 100), {"calm", "safari", "animal", "beam", "haze"},
+          speed=40, size=55, palette="sunset", moments=30),
+    Phase("into_the_wild", clock("19:30"), clock("21:30"), (2, 3), (40, 60),
+          {"animal", "safari", "geometry", "beam", "haze"}, sound=0.1, speed=55, palette="jungle"),
+    Phase("build", clock("21:30"), clock("23:00"), (2, 4), (25, 40), sound=0.3, jump=0.15, speed=65, size=65,
+          palette="ice"),
+    Phase("peak", clock("23:00"), clock("23:50"), (3, 5), (20, 30), exclude={"reserved", "festive"},
+          sound=0.6, jump=0.3, speed=80, size=75, palette="neon"),
+    Phase("gather", clock("23:50"), clock("23:57"), (1, 2), (30, 45), {"geometry", "calm", "beam", "haze"},
+          exclude={"reserved", "festive"}, speed=45, palette="ice", moments=None,
+          families=(nye_countdown.FAMILY,)),   # be in the countdown's family before it starts
+    # 23:57-00:04:56 belongs to the countdown (hard, locked)
+    Phase("new_year", clock("00:00"), clock("01:30"), (3, 5), (20, 30), sound=0.7, jump=0.4, speed=80, size=75,
+          palette="neon"),
+    Phase("deep_night", clock("01:30"), clock("03:30"), (2, 4), (20, 35), sound=0.7, jump=0.3, speed=70, size=70,
+          palette="ice"),
+    Phase("sunrise", clock("03:30"), clock("04:58"), (1, 2), (60, 100), {"calm", "safari", "animal", "beam", "haze"},
+          speed=40, size=55, palette="sunset", moments=30),
+]
+# Returned by phase_at() inside the countdown's lock window, so logs and contact sheets say "countdown".
+# next_soft() never generates anything for it: the countdown's own hard cues own that stretch.
+COUNTDOWN = Phase("countdown", 0, 0, (5, 5), (0, 0), moments=None)
+MIN_LOOK_SECONDS = 15   # don't start a soft look that an anchor would cut off sooner than this
+# Changing built-in family makes the projector flash that family's title card ("线条 Line",
+# "动画 Animation", ...); it cannot be masked (darkness, double-send and blank frames all tested
+# 2026-12-17). Our own frames never change family. So the night stays in one family per block.
+FAMILY_BLOCK_SECONDS = 45 * 60
+# Program mode (lightelf.program) shows built-in graphics with no title card and never changes the remembered
+# family, so the night uses Line effects + Program looks + our frames only: zero title cards once a Line
+# effect has been primed before the party (anchor "prime"). The animation/outdoor picks live on as their
+# Program-mode equivalents in shows/program_picks.json.
+BANNED_FAMILIES = {"christmas", "animation", "outdoor"}
+PROGRAM_FILE = Path(__file__).with_name("program_picks.json")
+
+
+# --- the pool -------------------------------------------------------------------
+
+@dataclass
+class Item:
+    id: str                          # "line:25" (built-in) or "look:fan_swing" (our frame)
+    energy: int
+    tags: set
+    sound_ok: bool = True
+    not_before: float | None = None
+    note: str = ""
+
+    @property
+    def family(self) -> str | None:
+        """Built-in family ("line", ...), or None for our own frames (which never change family)."""
+        return None if self.id.startswith(("look:", "prog:")) else self.id.partition(":")[0]
+
+
+def load_items() -> list[Item]:
+    data = json.loads(PICKS_FILE.read_text())["effects"]
+    items = []
+    for key, e in data.items():
+        family, _, index = key.partition(":")
+        if family not in ("line", "animation", "christmas", "outdoor") or not index.isdigit():
+            raise ValueError(f"{PICKS_FILE.name}: unknown effect id {key!r}")
+        if not 1 <= e["energy"] <= 5:
+            raise ValueError(f"{PICKS_FILE.name}: {key} energy must be 1-5")
+        if family in BANNED_FAMILIES:
+            continue
+        items.append(Item(key, e["energy"], set(e["tags"]), e.get("sound_ok", True),
+                          clock(e["not_before"]) if "not_before" in e else None, e.get("note", "")))
+    for key, e in json.loads(PROGRAM_FILE.read_text())["looks"].items():
+        items.append(Item(key, e["energy"], set(e["tags"]), False,
+                          clock(e["not_before"]) if "not_before" in e else None, e["note"]))
+    for name, (_, energy, _) in beams.LOOKS.items():
+        items.append(Item(f"look:{name}", energy, {"beam", "haze", "look"}, False, note=name.replace("_", " ")))
+    return items
+
+
+# --- hard cues ------------------------------------------------------------------
+
+def two_lines(top: str, bottom: str, c1: str, c2: str, h1: float = 150, h2: float = 110):
+    return art.combine(words(top, c1, h1, y=80), words(bottom, c2, h2, y=-125))
+
+
+def _anchor(hhmm: str, label: str, points, motion=None, hold: float = 25) -> Cue:
+    return frame(clock(hhmm), label, points, motion, hard=True, hold=hold, id=f"anchor:{hhmm}")
+
+
+def anchors() -> list[Cue]:
+    return [
+        # Prime the projector's remembered family to Line before guests arrive: if it was left in another
+        # family, its title card plays now, at 17:58, and never again tonight.
+        builtin(clock("17:58"), "Prime: Line effect (sets the remembered family)", nye_countdown.FAMILY, 25,
+                hard=True, hold=60, id="anchor:prime"),
+        blackout(clock("17:59"), "Prime: dark until the welcome", hard=True, hold=60, id="anchor:prime-dark"),
+        _anchor("18:00", f"Welcome: {PARTY_NAME}", brand.party_lockup(), hold=40),
+        _anchor("18:00:40", "Welcome: A-Knot in sunset colours, slow wave", brand.knot_gradient("sunset"), {11: 120}, 40),
+        _anchor("21:00", "3 HOURS TO GO", two_lines("3 HOURS", "TO GO", "yellow", "white"), "coin", 25),
+        _anchor("22:00", "2 HOURS TO GO", two_lines("2 HOURS", "TO GO", "cyan", "white"), "coin", 25),
+        _anchor("23:00", "1 HOUR TO GO", two_lines("1 HOUR", "TO GO", "purple", "white"), {7: 170, 8: 170}, 25),
+        _anchor("23:30", "30 MIN TO GO", two_lines("30 MIN", "TO GO", "red", "white"), "coin", 25),
+        _anchor("23:50", "10 MIN TO GO", two_lines("10 MIN", "TO GO", "cyan", "white"), hold=25),
+        _anchor("23:55", "5 MIN TO GO", two_lines("5 MIN", "TO GO", "white", "cyan"), {8: 150}, 25),
+        _anchor("01:00", "2027 lockup", brand.year_lockup("2027", "neon"), {8: 200}, 25),
+        _anchor("04:58", "THANK YOU", two_lines("THANK", "YOU", "yellow", "white", 160, 160), hold=45),
+        _anchor("04:58:45", "End card: A-Knot + 2027", nye_countdown.end_card(), hold=75),
+        blackout(clock("05:00"), "Good night: dark", hard=True, id="anchor:end"),
+    ]
+
+
+def countdown() -> list[Cue]:
+    cues = sorted(nye_countdown.cues(), key=lambda c: c.at)
+    for cue, nxt in zip(cues, cues[1:] + [None]):
+        cue.hard = True
+        cue.id = cue.id or f"countdown:{cue.label}"
+        cue.hold = (nxt.at - cue.at) if nxt else 120
+    return cues
+
+
+# --- the plan ---------------------------------------------------------------------
+
+class NightPlan:
+    def __init__(self, seed: int = SEED, haze: bool = HAZE) -> None:
+        self.rng = random.Random(seed)
+        self.haze = haze
+        self.items = [i for i in load_items() if haze or "haze" not in i.tags]
+        self.program_looks = json.loads(PROGRAM_FILE.read_text())["looks"]
+        self.queue: list[Cue] = []
+        self.recent: list[str] = []
+        self.level: int | None = None
+        self.high_streak = 0
+        self.phase_name: str | None = None
+        self.family: str | None = None          # the projector's current built-in family, if known
+        self.family_until = -float("inf")
+        self.family_switches: list[tuple[float, str]] = []
+        self.next_moment = -float("inf")
+        self.moment_count = 0
+        self.fill_since_piece = 0
+        built = show.build(countdown())
+        self._lock = (built[0].send_start - 15, built[-1].at + 120)
+        self.brand_cycle = ["viewfinder", "badge", "echo", "ticker", "stack", "signature_reveal"]
+        self.rng.shuffle(self.brand_cycle)
+
+    # -- interface --------------------------------------------------------------------
+
+    def hard_cues(self) -> list[Cue]:
+        return anchors() + countdown()
+
+    def lock_windows(self) -> list[tuple[float, float]]:
+        return [self._lock]
+
+    def phase_at(self, t: float) -> Phase | None:
+        if self._lock[0] <= t < self._lock[1]:
+            return COUNTDOWN
+        return next((p for p in PHASES if p.start <= t < p.end), None)
+
+    def next_soft(self, t: float, ctx) -> Cue | None:
+        phase = self.phase_at(t)
+        if phase is None or phase is COUNTDOWN:
+            return None
+        room = ctx.seconds_until_next_hard
+        if room < MIN_LOOK_SECONDS:
+            return None   # an anchor is about to cut in: keep the current look rather than flash a new one
+        if phase.name != self.phase_name:
+            self._enter(phase, t)
+        elif not self.queue and t >= self.family_until and len(phase.families) > 1:
+            self._choose_family(phase, t, change=True)   # block over: one title card, then a new family
+        if self.queue:
+            pass   # finish what is queued (a moment, a piece, a transition) first
+        elif phase.moments and t >= self.next_moment and room > 60:
+            self._moment(phase)
+        elif self.fill_since_piece >= 6 and room > 90 and self.rng.random() < 0.35:
+            self._queue_piece(phase, t)
+        if self.queue:
+            cue = self.queue.pop(0)
+        else:
+            cue = self._fill(phase, t, ctx)
+            self.fill_since_piece += 1
+        if cue is not None:
+            self.recent.append(cue.id)
+        return cue
+
+    def inject(self, piece: str, t: float) -> None:
+        phase = self.phase_at(t)
+        if phase is None or phase is COUNTDOWN:
+            phase = PHASES[-1]
+        steps = beams.beam_storm() if self.haze else brand.echo(phase.palette)
+        self.queue = self._steps(steps, "go big") + self.queue
+        self.level = phase.energy[1]
+
+    def message_cue(self, text: str) -> Cue:
+        text = text.upper().strip()
+        words_ = text.split()
+        if len(text) > 12 and len(words_) > 1:
+            half = (len(words_) + 1) // 2
+            points = two_lines(" ".join(words_[:half]), " ".join(words_[half:]), "white", "cyan", 130, 130)
+        else:
+            points = words(text, "white", 160)
+        return frame(0, f"message: {text}", points, {8: 150}, hold=20, id="frame:message")
+
+    # -- generation ------------------------------------------------------------------
+
+    def _enter(self, phase: Phase, t: float) -> None:
+        """Phase change: dark beat -> logo sting -> the phase's opening piece."""
+        first = self.phase_name is None
+        self.phase_name = phase.name
+        self.level = phase.energy[0]
+        self.high_streak = 0
+        self.queue = []
+        if phase.name == "new_year":
+            self.family = nye_countdown.FAMILY   # the countdown left the projector in this family
+        self._choose_family(phase, t)
+        if phase.moments:
+            minutes = phase.moments
+            mark = (int((t - clock("00:00")) // (minutes * 60)) + 1) * minutes * 60
+            self.next_moment = mark
+        if not first and phase.name != "gather":
+            self.queue += self._steps(brand.logo_sting(phase.palette), "transition")
+        self._queue_piece(phase, t)
+
+    def _moment(self, phase: Phase) -> None:
+        """Quarter-hour moments: :00 logo, :15/:45 a brand look, :30 a haze showcase."""
+        minute = int(round((self.next_moment % H) / 60)) % 60
+        self.next_moment += phase.moments * 60
+        calm = phase.energy[1] <= 2
+        if minute == 0:
+            steps = brand.signature_reveal(phase.palette) if self.moment_count % 2 else brand.logo_sting(phase.palette)
+        elif minute == 30 and self.haze:
+            steps = beams.haze_calm() if calm else (beams.beam_storm() if phase.energy[1] >= 5 else beams.haze_sweep())
+        elif calm:
+            steps = brand.badge(phase.palette)
+        else:
+            name = self.brand_cycle[self.moment_count % len(self.brand_cycle)]
+            steps = brand.SET_PIECES[name][0](phase.palette)
+        self.moment_count += 1
+        self.queue += self._steps(steps, f"moment :{minute:02d}")
+
+    def _queue_piece(self, phase: Phase, t: float) -> None:
+        """An authored mini-sequence built from the picks."""
+        self.fill_since_piece = 0
+        lo, hi = phase.energy
+        pool = self._eligible(phase, t)
+        by = lambda *tags: [i for i in pool if i.tags & set(tags)]
+        if hi <= 2:
+            animals = sorted(self.rng.sample(by("animal", "safari") or pool, k=min(3, len(by("animal", "safari") or pool))),
+                             key=lambda i: i.energy)
+            items, label = animals, "animal parade"
+        elif t >= 0 and by("festive") and self.rng.random() < 0.5:
+            items, label = self.rng.sample(by("festive"), k=min(3, len(by("festive")))), "burst volley"
+        else:
+            geo = by("geometry", "peak", "beam")
+            rising = sorted(self.rng.sample(geo, k=min(4, len(geo))), key=lambda i: i.energy)
+            items, label = rising, "geometry build"
+        cues = []
+        for n, item in enumerate(items):
+            cue = self._item_cue(item, phase, t, hold=self.rng.uniform(14, 22))
+            cue.label = f"{label} {n + 1}/{len(items)}: {cue.label}"
+            cues.append(cue)
+            if label == "geometry build" and n == len(items) - 2:
+                cues.append(blackout(0, f"{label}: dark beat", hold=1.5, id="blackout:beat"))
+        self.queue += cues
+
+    def _choose_family(self, phase: Phase, t: float, change: bool = False) -> None:
+        """Keep the current family while allowed (no title card); otherwise switch once, for a block."""
+        def usable(family):
+            return sum(1 for i in self._eligible(phase, t, family=family) if i.family) >= 6
+        if not change and self.family in phase.families and usable(self.family):
+            if t >= self.family_until:
+                self.family_until = t + FAMILY_BLOCK_SECONDS
+            return
+        options = [f for f in phase.families if f != self.family and usable(f)] or \
+                  [f for f in phase.families if usable(f)] or list(phase.families)
+        new = self.rng.choice(options) if change else options[0]
+        if new != self.family:
+            self.family_switches.append((t, new))
+        self.family, self.family_until = new, t + FAMILY_BLOCK_SECONDS
+
+    def _eligible(self, phase: Phase, t: float, family: str | None = "current") -> list[Item]:
+        family = self.family if family == "current" else family
+        out = []
+        for item in self.items:
+            if item.family is not None and family is not None and item.family != family:
+                continue
+            if phase.tags is not None and not (item.tags & phase.tags):
+                continue
+            if item.tags & phase.exclude:
+                continue
+            if item.not_before is not None and t < item.not_before:
+                continue
+            if "reserved" in item.tags and clock("23:00") <= t < self._lock[1]:
+                continue
+            out.append(item)
+        return out
+
+    def _fill(self, phase: Phase, t: float, ctx) -> Cue | None:
+        lo, hi = phase.energy
+        hi = min(5, hi + ctx.energy_bias)
+        if self.high_streak >= 4:                     # forced breather after a run of high cues
+            self.level, self.high_streak = lo, 0
+        else:
+            self.level = max(lo, min(hi, (self.level or lo) + self.rng.choice((-1, 0, 0, 1))))
+        pool = self._eligible(phase, t)
+        if not pool:
+            return None
+        recent = set(ctx.recent[-12:]) | set(self.recent[-12:])
+        fresh = [i for i in pool if i.id not in recent] or pool
+        weights = [3 if i.energy == self.level else 1 if abs(i.energy - self.level) == 1 else 0 for i in fresh]
+        if not any(weights):
+            weights = [1] * len(fresh)
+        if self.haze:  # with haze in the room, beam-friendly looks are the stars of the night
+            weights = [w * HAZE_WEIGHT if "haze" in i.tags else w for w, i in zip(weights, fresh)]
+        item = self.rng.choices(fresh, weights)[0]
+        self.high_streak = self.high_streak + 1 if item.energy >= 4 else 0
+        hold = self.rng.uniform(*phase.hold) * (0.8 if item.energy >= 4 else 1.0)
+        return self._item_cue(item, phase, t, hold)
+
+    def _item_cue(self, item: Item, phase: Phase, t: float, hold: float) -> Cue:
+        if item.id.startswith("look:"):
+            step = beams.look_step(item.id[5:], hold)
+            return frame(0, f"{phase.name}: haze {step.label}", step.points, step.motion,
+                         hold=hold, id=item.id, energy=item.energy)
+        if item.id.startswith("prog:"):
+            e = self.program_looks[item.id]
+            scene = Scene(e["group"], e["picture"], 25, e.get("channels", {}))
+            return program(0, f"{phase.name}: {item.note}", scene, hold=hold, id=item.id, energy=item.energy)
+        family, index = item.id.split(":")
+        jump = item.energy >= 3 and self.rng.random() < phase.jump
+        sound = item.sound_ok and self.rng.random() < phase.sound
+        return builtin(0, f"{phase.name}: {item.note or item.id}", family, int(index),
+                       color="jump" if jump else "original", size=phase.size, speed=phase.speed,
+                       sound=sound, hold=hold, id=item.id, energy=item.energy)
+
+    def _steps(self, steps: list[brand.Step], why: str) -> list[Cue]:
+        cues = []
+        for step in steps:
+            if step.points is None:
+                cues.append(blackout(0, f"{why}: dark beat", hold=step.hold, id="blackout:beat"))
+            else:
+                key = "frame:" + step.label.lower().replace(" ", "_")[:40]
+                cues.append(frame(0, f"{why}: {step.label}", step.points, step.motion, hold=step.hold, id=key))
+        return cues

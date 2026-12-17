@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>laser-projector-art: driving a Light Elf BLE laser from a Mac</title>
+<style>
+:root{color-scheme:dark;--bg:#07080c;--panel:#10121a;--line:#222633;--ink:#eef0f6;--dim:#a4abbd;--accent:#4de3ff}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
+h1 span{color:var(--accent)}
+h2{font-size:22px;margin:56px 0 6px}
+p{color:var(--dim);max-width:72ch;margin:0 0 14px}
+a{color:var(--accent)}
+code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:.9em}
+figure{margin:18px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{display:block;width:100%;height:auto;background:#000}
+figcaption{padding:10px 14px;color:var(--dim);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.grid figure{margin:0}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}
+.links a{border:1px solid var(--line);border-radius:999px;padding:6px 14px;text-decoration:none;background:var(--panel)}
+.note{border-left:3px solid var(--accent);padding:2px 0 2px 14px}
+footer{margin-top:64px;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Laser art on a <span>cheap Bluetooth projector</span></h1>
+  <p>Python tools that drive a "Light Elf" BLE laser projector from a Mac. They draw vector frames and
+    single-stroke text, play built-in effects, use Program mode, and run timed shows: a 6-minute New Year's
+    Eve countdown that lands every cue on the second, and an 11-hour party set with a live operator console.
+    The images below are the tools' own offline previews, rendered from the same point lists that are sent to the laser.</p>
+  <div class="links">
+    <a href="https://github.com/amirldn/laser-projector-art">Source on GitHub</a>
+    <a href="https://github.com/amirldn/laser-projector-art/blob/main/docs/FINDINGS.md">Hardware findings</a>
+    <a href="https://github.com/amirldn/laser-projector-art/blob/main/docs/DRAWING.md">Drawing techniques</a>
+    <a href="https://github.com/aderusha/lightelf_laser">Built on aderusha/lightelf_laser</a>
+  </div>
+
+  <h2>The countdown, cue by cue</h2>
+  <p>59 cues over six minutes. Each cue is one frame or one built-in effect, sent once. The projector supplies all
+    the motion (coin flips, warps, zoom pulses). Empty tiles are built-in effects. The trefoil knot is the
+    placeholder that stands in for your own logo.</p>
+  <figure>
+    <img src="img/countdown-sheet.webp" alt="Contact sheet of all 59 countdown cues" loading="lazy">
+    <figcaption><code>tools.countdown</code> dry run: the contact sheet of the whole show.</figcaption>
+  </figure>
+
+  <h2>Ten seconds, ten looks</h2>
+  <p>Each digit is at most 45 points (≤ 0.42 s on the wire), so it draws itself in the half-second before its beat.
+    10 to 4 each move differently. 3, 2, 1 stop moving and grow, and the stillness is the anticipation.</p>
+  <div class="grid">
+    <figure><img src="img/10-white-ring-slow-coin.webp" alt="10 in a blue ring" loading="lazy"><figcaption>10: ring, slow coin flip</figcaption></figure>
+    <figure><img src="img/9-cyan-script-fast-coin.webp" alt="9 in script" loading="lazy"><figcaption>9: script font, fast coin</figcaption></figure>
+    <figure><img src="img/4-blue-in-a-diamond-scroll.webp" alt="4 in a diamond" loading="lazy"><figcaption>4: diamond, horizontal scroll</figcaption></figure>
+    <figure><img src="img/1-red-still-huge-freeze.webp" alt="1 in red" loading="lazy"><figcaption>1: still, huge, red (10 points)</figcaption></figure>
+    <figure><img src="img/30-in-a-ring-zoom-pulse.webp" alt="30 in a ring" loading="lazy"><figcaption>T-30: zoom pulse</figcaption></figure>
+    <figure><img src="img/clock-at-11-59-slow-spin.webp" alt="clock face at 11:59" loading="lazy"><figcaption>Clock at 11:59, slow spin</figcaption></figure>
+  </div>
+
+  <h2>Release</h2>
+  <div class="grid">
+    <figure><img src="img/happy-new-year-multi-colour.webp" alt="HAPPY NEW YEAR" loading="lazy"><figcaption>HAPPY NEW YEAR, a colour per word</figcaption></figure>
+    <figure><img src="img/peony-burst-zoom-pulse.webp" alt="peony firework" loading="lazy"><figcaption>Peony burst, zoom pulse</figcaption></figure>
+    <figure><img src="img/willow-burst-release.webp" alt="willow firework" loading="lazy"><figcaption>Willow: sparks bent by "gravity"</figcaption></figure>
+    <figure><img src="img/giant-burst-fast-zoom.webp" alt="giant burst" loading="lazy"><figcaption>Finale burst, fast zoom</figcaption></figure>
+    <figure><img src="img/rainbow-2027-chaos-spin.webp" alt="rainbow 2027" loading="lazy"><figcaption>2027, a colour per digit, chaos spin</figcaption></figure>
+    <figure><img src="img/a-knot-viewfinder-zoom-pulse.webp" alt="logo in viewfinder brackets" loading="lazy"><figcaption>Logo in a viewfinder (placeholder knot)</figcaption></figure>
+  </div>
+
+  <h2>Designing for haze</h2>
+  <p>In haze you see the beam's whole path: a line becomes a sheet of light, a circle becomes a cone, rays become
+    a fan. These looks use very few points, so they send instantly and every beam stays bright. Keep them above head height.</p>
+  <figure>
+    <img src="img/haze-sheet.webp" alt="Haze beam looks: sheets, fans, cones, tunnel, dot beams" loading="lazy">
+    <figcaption><code>shows/beams.py</code>: point count and projector-side motion per look.</figcaption>
+  </figure>
+
+  <h2>Eleven hours, one energy curve</h2>
+  <p>The all-night plan walks energy up and down inside each phase, puts set pieces on the quarter hours, and
+    protects the countdown with a lock window that no other cue may enter.</p>
+  <figure>
+    <img src="img/night-energy.webp" alt="Energy of every cue from 18:00 to 05:00" loading="lazy">
+    <figcaption><code>tools.night</code> dry run: soft-cue energy (yellow), hard cues (cyan), lock window (red).</figcaption>
+  </figure>
+
+  <h2>The projector's own effects</h2>
+  <p class="note">Each built-in family opens with a title card ("线条 Line" is top-left below). The projector plays
+    that card every time it changes family, and nothing masks it. So the shows stay in one family and use Program
+    mode for everything else. Thumbnails: <a href="https://github.com/aderusha/lightelf_laser">aderusha/lightelf_laser</a> (MIT).</p>
+  <figure><img src="img/family-line.webp" alt="Line family effects" loading="lazy"><figcaption>Line family</figcaption></figure>
+  <figure><img src="img/family-animation.webp" alt="Animation family effects" loading="lazy"><figcaption>Animation family</figcaption></figure>
+  <figure><img src="img/family-outdoor.webp" alt="Outdoor family effects" loading="lazy"><figcaption>Outdoor family</figcaption></figure>
+  <figure><img src="img/family-christmas.webp" alt="Christmas family effects" loading="lazy"><figcaption>Christmas family</figcaption></figure>
+
+  <footer>MIT licensed. Never aim a laser at people. Not affiliated with the projector's maker.</footer>
+</main>
+</body>
+</html>

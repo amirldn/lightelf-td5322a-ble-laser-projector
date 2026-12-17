@@ -1,0 +1,738 @@
+{
+ "_note": "Program-mode looks (no family title cards). Ids prog:<group>:<picture>[:variant]; channels as lightelf.program.CHANNELS. Webcam survey 2026-12-17. Dots group dropped: too faint on the wall (rehearsal 2026-12-17).",
+ "looks": {
+  "prog:animation_a:15": {
+   "group": "animation_a",
+   "picture": 15,
+   "energy": 5,
+   "tags": [
+    "peak",
+    "geometry",
+    "pick"
+   ],
+   "note": "lightning"
+  },
+  "prog:animation_a:6": {
+   "group": "animation_a",
+   "picture": 6,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari",
+    "pick"
+   ],
+   "note": "eagle"
+  },
+  "prog:animation_a:12": {
+   "group": "animation_a",
+   "picture": 12,
+   "energy": 3,
+   "tags": [
+    "festive",
+    "time",
+    "pick"
+   ],
+   "note": "calendar flip"
+  },
+  "prog:animation_a:26": {
+   "group": "animation_a",
+   "picture": 26,
+   "energy": 1,
+   "tags": [
+    "calm",
+    "pick"
+   ],
+   "note": "lotus"
+  },
+  "prog:animation_a:41": {
+   "group": "animation_a",
+   "picture": 41,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari",
+    "pick"
+   ],
+   "note": "snake"
+  },
+  "prog:animation_b:11": {
+   "group": "animation_b",
+   "picture": 11,
+   "energy": 4,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze",
+    "pick"
+   ],
+   "note": "3D cube (green)"
+  },
+  "prog:animation_b:12": {
+   "group": "animation_b",
+   "picture": 12,
+   "energy": 4,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze",
+    "pick"
+   ],
+   "note": "3D cube (blue)"
+  },
+  "prog:animation_a:1": {
+   "group": "animation_a",
+   "picture": 1,
+   "energy": 2,
+   "tags": [
+    "calm",
+    "pick"
+   ],
+   "note": "world map"
+  },
+  "prog:animation_a:3": {
+   "group": "animation_a",
+   "picture": 3,
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari",
+    "pick"
+   ],
+   "note": "flamingo"
+  },
+  "prog:animation_a:21": {
+   "group": "animation_a",
+   "picture": 21,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari",
+    "pick"
+   ],
+   "note": "leaping fish"
+  },
+  "prog:animation_a:22": {
+   "group": "animation_a",
+   "picture": 22,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari",
+    "pick"
+   ],
+   "note": "lizard"
+  },
+  "prog:animation_a:32": {
+   "group": "animation_a",
+   "picture": 32,
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari",
+    "pick"
+   ],
+   "note": "whale"
+  },
+  "prog:animation_a:33": {
+   "group": "animation_a",
+   "picture": 33,
+   "energy": 4,
+   "tags": [
+    "animal",
+    "safari",
+    "pick"
+   ],
+   "note": "kangaroo"
+  },
+  "prog:animation_a:35": {
+   "group": "animation_a",
+   "picture": 35,
+   "energy": 2,
+   "tags": [
+    "calm",
+    "safari",
+    "pick"
+   ],
+   "note": "palm beach"
+  },
+  "prog:animation_a:36": {
+   "group": "animation_a",
+   "picture": 36,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari",
+    "pick"
+   ],
+   "note": "octopus"
+  },
+  "prog:animation_a:46": {
+   "group": "animation_a",
+   "picture": 46,
+   "energy": 5,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze",
+    "pick"
+   ],
+   "note": "hexagon tunnel"
+  },
+  "prog:animation_a:34": {
+   "group": "animation_a",
+   "picture": 34,
+   "energy": 4,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "big cat prowling"
+  },
+  "prog:animation_a:2": {
+   "group": "animation_a",
+   "picture": 2,
+   "energy": 4,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "winged lion"
+  },
+  "prog:animation_a:7": {
+   "group": "animation_a",
+   "picture": 7,
+   "energy": 4,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "galloping horse"
+  },
+  "prog:animation_a:5": {
+   "group": "animation_a",
+   "picture": 5,
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "parrot"
+  },
+  "prog:animation_a:10": {
+   "group": "animation_a",
+   "picture": 10,
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "parrot in flight"
+  },
+  "prog:animation_a:20": {
+   "group": "animation_a",
+   "picture": 20,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "bird of prey swooping"
+  },
+  "prog:animation_a:19": {
+   "group": "animation_a",
+   "picture": 19,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "bat"
+  },
+  "prog:animation_a:38": {
+   "group": "animation_a",
+   "picture": 38,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "bats"
+  },
+  "prog:animation_a:40": {
+   "group": "animation_a",
+   "picture": 40,
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "ram"
+  },
+  "prog:animation_a:37": {
+   "group": "animation_a",
+   "picture": 37,
+   "energy": 2,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "dove"
+  },
+  "prog:animation_b:9": {
+   "group": "animation_b",
+   "picture": 9,
+   "energy": 3,
+   "tags": [
+    "animal",
+    "safari"
+   ],
+   "note": "giraffe-like grazer"
+  },
+  "prog:animation_a:27": {
+   "group": "animation_a",
+   "picture": 27,
+   "energy": 1,
+   "tags": [
+    "calm",
+    "safari"
+   ],
+   "note": "leaves"
+  },
+  "prog:animation_a:42": {
+   "group": "animation_a",
+   "picture": 42,
+   "energy": 1,
+   "tags": [
+    "calm"
+   ],
+   "note": "flowers"
+  },
+  "prog:animation_a:0": {
+   "group": "animation_a",
+   "picture": 0,
+   "energy": 2,
+   "tags": [
+    "calm",
+    "festive"
+   ],
+   "note": "sparkle trail"
+  },
+  "prog:animation_b:10": {
+   "group": "animation_b",
+   "picture": 10,
+   "energy": 2,
+   "tags": [
+    "calm",
+    "festive"
+   ],
+   "note": "sparkles"
+  },
+  "prog:animation_a:39": {
+   "group": "animation_a",
+   "picture": 39,
+   "energy": 4,
+   "tags": [
+    "festive",
+    "geometry",
+    "haze"
+   ],
+   "note": "sunburst ring",
+   "channels": {
+    "rotate": 200
+   }
+  },
+  "prog:animation_a:50": {
+   "group": "animation_a",
+   "picture": 50,
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "wavy ring"
+  },
+  "prog:animation_a:23": {
+   "group": "animation_a",
+   "picture": 23,
+   "energy": 4,
+   "tags": [
+    "festive",
+    "peak"
+   ],
+   "note": "comet"
+  },
+  "prog:animation_b:2": {
+   "group": "animation_b",
+   "picture": 2,
+   "energy": 3,
+   "tags": [
+    "party"
+   ],
+   "note": "dancer"
+  },
+  "prog:animation_b:3": {
+   "group": "animation_b",
+   "picture": 3,
+   "energy": 3,
+   "tags": [
+    "party"
+   ],
+   "note": "dancer (green)"
+  },
+  "prog:animation_b:8": {
+   "group": "animation_b",
+   "picture": 8,
+   "energy": 3,
+   "tags": [
+    "party"
+   ],
+   "note": "dancer with sparks"
+  },
+  "prog:animation_b:1": {
+   "group": "animation_b",
+   "picture": 1,
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "building lines"
+  },
+  "prog:animation_b:13": {
+   "group": "animation_b",
+   "picture": 13,
+   "energy": 2,
+   "tags": [
+    "calm"
+   ],
+   "note": "swirl"
+  },
+  "prog:christmas:76": {
+   "group": "christmas",
+   "picture": 76,
+   "energy": 4,
+   "tags": [
+    "festive",
+    "reserved"
+   ],
+   "note": "Happy New Year (built-in)",
+   "channels": {
+    "flow": 150
+   },
+   "not_before": "00:05"
+  },
+  "prog:christmas:70": {
+   "group": "christmas",
+   "picture": 70,
+   "energy": 3,
+   "tags": [
+    "festive",
+    "time"
+   ],
+   "note": "Time Flies (built-in)"
+  },
+  "prog:christmas:75": {
+   "group": "christmas",
+   "picture": 75,
+   "energy": 2,
+   "tags": [
+    "festive",
+    "calm"
+   ],
+   "note": "balloon",
+   "channels": {
+    "vmove": 140
+   }
+  },
+  "prog:christmas:16": {
+   "group": "christmas",
+   "picture": 16,
+   "energy": 1,
+   "tags": [
+    "calm"
+   ],
+   "note": "small star",
+   "channels": {
+    "rotate": 140
+   }
+  },
+  "prog:lines:39:spin": {
+   "group": "lines",
+   "picture": 39,
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze",
+    "geometry"
+   ],
+   "note": "8-ray star, spinning",
+   "channels": {
+    "rotate": 220
+   }
+  },
+  "prog:lines:40:spin": {
+   "group": "lines",
+   "picture": 40,
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze",
+    "geometry"
+   ],
+   "note": "pinwheel, spinning",
+   "channels": {
+    "rotate": 200,
+    "flow": 150
+   }
+  },
+  "prog:lines:25:drift": {
+   "group": "lines",
+   "picture": 25,
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "5-ray fan, drifting",
+   "channels": {
+    "hmove": 140,
+    "flow": 140
+   }
+  },
+  "prog:lines:21:flip": {
+   "group": "lines",
+   "picture": 21,
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "3-ray fan, coin flip",
+   "channels": {
+    "vflip": 150
+   }
+  },
+  "prog:lines:33:tumble": {
+   "group": "lines",
+   "picture": 33,
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze",
+    "geometry"
+   ],
+   "note": "4-point star, tumbling",
+   "channels": {
+    "hflip": 150,
+    "flow": 140
+   }
+  },
+  "prog:lines:18:sweep": {
+   "group": "lines",
+   "picture": 18,
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "bar row, sweeping",
+   "channels": {
+    "hmove": 200
+   }
+  },
+  "prog:lines:45:spin": {
+   "group": "lines",
+   "picture": 45,
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze",
+    "geometry"
+   ],
+   "note": "bow tie, fast spin",
+   "channels": {
+    "rotate": 250
+   }
+  },
+  "prog:lines:23:spin": {
+   "group": "lines",
+   "picture": 23,
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "X beams, spinning",
+   "channels": {
+    "rotate": 230,
+    "flow": 200
+   }
+  },
+  "prog:lines:38:pulse": {
+   "group": "lines",
+   "picture": 38,
+   "energy": 5,
+   "tags": [
+    "peak",
+    "geometry",
+    "haze"
+   ],
+   "note": "12-point star, pulsing",
+   "channels": {
+    "zoom": 250,
+    "flow": 250
+   }
+  },
+  "prog:lines:31:warp": {
+   "group": "lines",
+   "picture": 31,
+   "energy": 4,
+   "tags": [
+    "beam",
+    "haze",
+    "geometry"
+   ],
+   "note": "star blades, warped",
+   "channels": {
+    "wave": 140,
+    "rotate": 180
+   }
+  },
+  "prog:arcs:19:spin": {
+   "group": "arcs",
+   "picture": 19,
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "spiral, spinning",
+   "channels": {
+    "rotate": 200
+   }
+  },
+  "prog:arcs:33:pulse": {
+   "group": "arcs",
+   "picture": 33,
+   "energy": 4,
+   "tags": [
+    "geometry",
+    "haze",
+    "peak"
+   ],
+   "note": "sawtooth ring, pulsing",
+   "channels": {
+    "zoom": 200,
+    "flow": 200
+   }
+  },
+  "prog:arcs:41:spin": {
+   "group": "arcs",
+   "picture": 41,
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "tornado",
+   "channels": {
+    "rotate": 220
+   }
+  },
+  "prog:arcs:36:draw": {
+   "group": "arcs",
+   "picture": 36,
+   "energy": 4,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "starburst, drawing on",
+   "channels": {
+    "draw": 150,
+    "flow": 140
+   }
+  },
+  "prog:arcs:45:turn": {
+   "group": "arcs",
+   "picture": 45,
+   "energy": 2,
+   "tags": [
+    "calm",
+    "geometry"
+   ],
+   "note": "flower petals, slow turn",
+   "channels": {
+    "rotate": 140
+   }
+  },
+  "prog:arcs:46:spin": {
+   "group": "arcs",
+   "picture": 46,
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "rainbow petals, spinning",
+   "channels": {
+    "rotate": 210
+   }
+  },
+  "prog:arcs:32:spin": {
+   "group": "arcs",
+   "picture": 32,
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "swirl arms, spinning",
+   "channels": {
+    "rotate": 220
+   }
+  },
+  "prog:arcs:0:wave": {
+   "group": "arcs",
+   "picture": 0,
+   "energy": 2,
+   "tags": [
+    "beam",
+    "haze",
+    "calm"
+   ],
+   "note": "ring, slow wave",
+   "channels": {
+    "wave": 140
+   }
+  },
+  "prog:bright_dots:18:spin": {
+   "group": "bright_dots",
+   "picture": 18,
+   "energy": 3,
+   "tags": [
+    "beam",
+    "haze"
+   ],
+   "note": "dashed ring, spinning",
+   "channels": {
+    "rotate": 230,
+    "flow": 150
+   }
+  },
+  "prog:bright_dots:16:flip": {
+   "group": "bright_dots",
+   "picture": 16,
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze"
+   ],
+   "note": "hexagon, coin flip",
+   "channels": {
+    "vflip": 160,
+    "flow": 150
+   }
+  }
+ }
+}

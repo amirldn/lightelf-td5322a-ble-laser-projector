@@ -1,0 +1,216 @@
+"""Offline tests for the show engine and the all-night live runner. No Bluetooth.
+
+  .venv/bin/python -m unittest discover -s tests -v
+"""
+
+from __future__ import annotations
+
+import asyncio
+import unittest
+
+from lightelf import art, live, show
+from lightelf.client import COMMAND_GAP_SECONDS
+from lightelf.live import LiveRunner, SimLink, VirtualClock
+from lightelf.protocol import power_command
+from lightelf.show import blackout, builtin, frame
+from tests.stub_plan import StubPlan
+
+POWER_OFF = power_command(False, cmd_new_type=False)
+
+
+def digit(n: int, at: float):
+    return frame(at, f"digit {n}", art.to_points(art.text(str(n), height=250), 7, steps=2, budget=45), hold=1)
+
+
+def countdown_like():
+    """Stub countdown: digits 10..1 on the second, a built-in at 0 (independent of the real show's times)."""
+    return [digit(n, -float(n)) for n in range(10, 0, -1)] + [builtin(0, "zero", "line", 48, hold=30)]
+
+
+def simulate(plan, start, *, end=None, script=(), jumps=(), drops=(), connect_seconds=0.0, fail_connects=0):
+    clock = VirtualClock(start, script=script, jumps=jumps)
+    link = SimLink(clock, connect_seconds=connect_seconds, drops=drops, fail_connects=fail_connects)
+    logs: list[tuple[float, str]] = []
+    runner = LiveRunner(plan, clock, link, log=lambda m: logs.append((clock.now(), m)), end=end)
+    asyncio.run(runner.run())
+    return runner, link, logs
+
+
+def texts(logs, needle):
+    return [(t, m) for t, m in logs if needle in m]
+
+
+class EngineTests(unittest.TestCase):
+    def test_cue_identity_semantics(self):
+        a, b = blackout(0, "x"), blackout(0, "x")
+        self.assertNotEqual(a, b)
+        self.assertEqual([a, b].index(b), 1)
+
+    def test_fits_before(self):
+        hard = show.build([frame(100, "hard", art.to_points(art.spark(), 1, steps=4))])[0]
+        soft = show.encode(builtin(0, "soft", "line", 25))
+        room = hard.send_start - COMMAND_GAP_SECONDS - show.SOFT_MARGIN_SECONDS - soft.seconds
+        self.assertTrue(show.fits_before(soft, room - 0.01, hard))
+        self.assertFalse(show.fits_before(soft, room + 0.01, hard))
+        self.assertTrue(show.fits_before(soft, 1e9, None))
+
+    def test_build_refuses_overlap(self):
+        with self.assertRaisesRegex(show.ShowError, "overlaps"):
+            show.build([builtin(-1.0, "burst", "line", 19), digit(1, -0.6)])
+
+    def test_play_catch_up_is_index_based(self):
+        """Identical-looking cues must not confuse catch-up (the old `in` test used dataclass ==)."""
+        cues = show.build([blackout(t, "same") for t in (-20, -10, 0)])
+
+        class Fake:
+            sent = []
+
+            async def send(self, hex_command):
+                self.sent.append(hex_command)
+
+        class FrozenClock:  # T-5 forever: the -20 and -10 cues are past, -10 gets re-sent
+            def now(self):
+                return -5.0
+
+            async def sleep_until(self, t):
+                return None
+
+        clock = FrozenClock()
+        fake = Fake()
+        logs = []
+        asyncio.run(show.play(fake, cues, clock, log=logs.append))
+        self.assertIn("catch-up: re-sending 'same'", logs[0])
+        self.assertEqual(len(fake.sent), 2)  # catch-up + the T+0 cue
+
+    def test_real_countdown_builds_as_hard_cues(self):
+        from shows import nye_countdown
+        cues = show.build(nye_countdown.cues(), assume_builtin_before=True)
+        self.assertTrue(all(len(c.points) <= 160 for c in cues if c.points is not None))
+
+
+class LiveRunnerTests(unittest.TestCase):
+    def _yield_scenario(self):
+        hard_frame = lambda: [frame(100, "HARD", art.to_points(art.spark(radius=230), 1, steps=4), hold=20)]
+        plan = StubPlan(hard=hard_frame, locks=[], big_frames=True)
+        plan.phase_at = lambda t: type("P", (), {"name": "test", "hold": (33, 33), "energy": (1, 5)})()
+        # The first soft frame lands at ~0.97 s; a 97.03 s hold makes the next one due at ~98.0 s.
+        # The hard cue must start sending at ~99.36 s, so 98.0 + 0.64 s + gap + margin (1.44 s) does not fit in the 1.36 s left.
+        plan.rng.uniform = lambda a, b: 97.03
+        runner, link, logs = simulate(plan, 0.0, end=140)
+        hard = next(s for s in runner.timeline if s.source == "hard")
+        self.assertAlmostEqual(hard.late, 0.0, delta=0.01)
+        # No command (other than the hard cue's own) may be on the air within the gap before it.
+        hard_hex = hard.cue.commands[-1]
+        for start, end, hex_command in link.sent:
+            if hex_command != hard_hex:
+                self.assertFalse(hard.cue.send_start - COMMAND_GAP_SECONDS < end <= hard.cue.at,
+                                 f"command ending at {end:.2f} crowds the hard cue")
+        self.assertFalse([s for s in runner.timeline if s.source == "soft" and 97.5 < s.t < 100])
+        # Soft fill resumes after the hard cue's hold.
+        self.assertTrue(any(s.source == "soft" and s.t > 100 for s in runner.timeline))
+        return plan, logs
+
+    def test_soft_cue_yields_to_hard_cue(self):
+        """Normal path: too little room for any cue, so the plan isn't even asked (no cue wasted)."""
+        plan, logs = self._yield_scenario()
+        self.assertFalse(texts(logs, "yields to the next hard cue"))
+
+    def test_soft_cue_yields_to_hard_cue_safety_net(self):
+        """If the plan IS asked and its cue doesn't fit, the cue is dropped, never sent late or early."""
+        saved = live.MAX_CUE_SECONDS
+        live.MAX_CUE_SECONDS = 0.0
+        try:
+            plan, logs = self._yield_scenario()
+        finally:
+            live.MAX_CUE_SECONDS = saved
+        self.assertTrue(texts(logs, "yields to the next hard cue"))
+
+    def test_override_refused_inside_lock_window_but_panic_and_resume_work(self):
+        plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)])
+        plan.phase_at = lambda t: None  # no soft fill: just the countdown
+        script = [(-8.7, "b"), (-8.6, "m HELLO"), (-8.5, "n"), (-8.4, "h"), (-6.5, "!"), (-3.7, "r")]
+        runner, link, logs = simulate(plan, -20.0, end=10, script=script)
+        self.assertEqual(len(texts(logs, "refused: lock window")), 4)
+        self.assertFalse([s for s in runner.timeline if s.source == "override"])
+        self.assertEqual(plan.injected, [])
+        self.assertIn(POWER_OFF, [h for _, _, h in link.sent])
+        self.assertTrue(texts(logs, "suppressed (panic is on"))
+        zero = next(s for s in runner.timeline if s.cue.label == "zero")
+        self.assertAlmostEqual(zero.late, 0.0, delta=0.01)
+
+    def test_resync_jump_warns_and_never_resyncs_inside_lock(self):
+        plan = StubPlan(hard=lambda: [blackout(1000, "end")], locks=[(200.0, 260.0)])
+        plan.phase_at = lambda t: type("P", (), {"name": "p", "hold": (20, 20), "energy": (1, 5)})()
+        runner, link, logs = simulate(plan, 0.0, end=1000, jumps=[(100.0, 2.0), (210.0, 3.0)])
+        warnings = texts(logs, "WARNING: clock jumped")
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("+2.00s", warnings[0][1])
+        self.assertIn("+3.00s", warnings[1][1])
+        self.assertGreaterEqual(warnings[1][0], 260.0)  # applied only after the lock window
+        self.assertFalse([s for s in runner.timeline if s.source == "soft" and 200 <= s.t < 260])
+
+    def test_link_drop_at_t_minus_10_still_lands_midnight(self):
+        plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)])
+        plan.phase_at = lambda t: None
+        runner, link, logs = simulate(plan, -20.0, end=10, drops=[-10.0], connect_seconds=3.0)
+        self.assertTrue(texts(logs, "link problem"))
+        self.assertEqual(link.opens, 2)
+        landed = {s.cue.label: s for s in runner.timeline}
+        self.assertNotIn("digit 9", landed)                 # lost during the outage
+        self.assertIn("digit 3", landed)
+        self.assertAlmostEqual(landed["zero"].late, 0.0, delta=0.01)
+        for s in runner.timeline:
+            self.assertLessEqual(abs(s.late), show.LATE_TOLERANCE_SECONDS)
+
+    def test_reconnect_retries_and_shouts(self):
+        plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)])
+        plan.phase_at = lambda t: None
+        runner, link, logs = simulate(plan, -60.0, end=10, fail_connects=6, connect_seconds=1.0)
+        self.assertTrue(texts(logs, "LINK DOWN 5x"))
+        self.assertAlmostEqual(next(s for s in runner.timeline if s.cue.label == "zero").late, 0.0, delta=0.01)
+
+    def test_plan_errors_switch_off_soft_but_hard_still_runs(self):
+        plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)], soft_error=RuntimeError("bug"))
+        runner, link, logs = simulate(plan, -400.0, end=10)
+        self.assertTrue(texts(logs, "PLAN FAILED 5x"))
+        self.assertAlmostEqual(next(s for s in runner.timeline if s.cue.label == "zero").late, 0.0, delta=0.01)
+
+    def test_operator_keys_outside_lock(self):
+        plan = StubPlan(hard=lambda: [blackout(600, "end")], locks=[])
+        plan.phase_at = lambda t: type("P", (), {"name": "p", "hold": (60, 60), "energy": (1, 3)})()
+        script = [(10, "b"), (40, "m happy birthday"), (80, "p"), (200, "r"), (230, "x")]
+        runner, link, logs = simulate(plan, 0.0, end=400, script=script)
+        self.assertEqual(plan.injected[0][0], "go_big")
+        self.assertTrue(any(s.cue.label.startswith("go big") for s in runner.timeline))
+        self.assertTrue(any(s.source == "override" and "HAPPY BIRTHDAY" in s.cue.label.upper() for s in runner.timeline))
+        self.assertFalse([s for s in runner.timeline if s.source == "soft" and 80 < s.t < 200])  # paused
+        self.assertTrue([s for s in runner.timeline if s.source == "soft" and s.t >= 200])
+        self.assertTrue(texts(logs, "unknown"))
+
+    def test_mid_countdown_start_catches_up(self):
+        """Starting (or reconnecting) inside a lock window re-sends the look that should be up now."""
+        cues = lambda: [frame(-30, "A", digit(1, 0).points, hold=60), frame(-10, "B", digit(2, 0).points, hold=60)]
+        plan = StubPlan(hard=cues, locks=[(-35.0, 10.0)])
+        plan.phase_at = lambda t: None
+        runner, link, logs = simulate(plan, -25.0, end=5, connect_seconds=0.5)
+        self.assertEqual([(s.source, s.cue.label) for s in runner.timeline], [("catch-up", "A"), ("hard", "B")])
+
+    def test_whole_night_with_real_countdown(self):
+        """18:00 -> 05:00 on the stub plan: deterministic, every hard cue on time, nothing soft in locks."""
+        def run():
+            return simulate(StubPlan(seed=7), -6 * 3600.0 - 5)
+
+        runner, link, logs = run()
+        again, _, _ = run()
+        self.assertEqual([(round(s.t, 3), s.cue.key) for s in runner.timeline],
+                         [(round(s.t, 3), s.cue.key) for s in again.timeline])
+        hard = [s for s in runner.timeline if s.source == "hard"]
+        self.assertEqual(len(hard), len(runner.hard))
+        self.assertLess(max(abs(s.late) for s in hard), 0.01)
+        (lock_start, lock_end), = runner.locks
+        self.assertFalse([s for s in runner.timeline if s.source == "soft" and lock_start <= s.t - s.cue.seconds < lock_end])
+        self.assertGreater(len([s for s in runner.timeline if s.source == "soft"]), 300)
+
+
+if __name__ == "__main__":
+    unittest.main()
