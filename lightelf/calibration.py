@@ -12,7 +12,11 @@ Saved per room in calibration.json at the repo root (not in git: it's about your
 crop_bottom / crop_top / crop_left / crop_right (projector units, -400..400, after all the above): nothing of
 our drawings is drawn past them, so a picture can be large without coming down to eye level. Lines that cross
 a crop edge are cut exactly at it. The projector's built-in graphics ignore the crop: keep those above heads by
-aiming the projector high.
+aiming the projector high, and/or cap their size with builtin_size.
+
+builtin_size (0-255): the smallest the projector's Program size channel may be (0 = full size, larger = smaller,
+~60 = about 60 %). Every Program scene in a show is held at least this small, so the built-in graphics stay
+inside a centred area you choose. (Built-in effect families have no size channel: only `size` shrinks those.)
 
 Keystone is a true perspective correction: keystone_v > 0 narrows the top (a projector tilted up draws its top
 wider), keystone_h > 0 narrows the right. Typical values are under 0.3. Tune it all with tools.calibrate.
@@ -42,6 +46,7 @@ class Calibration:
     crop_top: float | None = None
     crop_left: float | None = None
     crop_right: float | None = None
+    builtin_size: int | None = None    # Program scenes' size channel held at least this (larger = smaller)
 
     @property
     def identity(self) -> bool:
@@ -78,8 +83,14 @@ class Calibration:
             x, y = self.point(p[0], p[1])
             moved.append([max(-LIMIT, min(LIMIT, x)), max(-LIMIT, min(LIMIT, y)), *p[2:]])
         if self.cropped:
-            moved = crop(moved, self.window())
+            moved = same_count(crop(moved, self.window()), len(moved))
         return [[round(p[0]), round(p[1]), *p[2:]] for p in moved]
+
+    def scene_channels(self, channels: dict) -> dict:
+        """A Program scene's channels with its size held to builtin_size (never made bigger)."""
+        if not self.builtin_size:
+            return channels
+        return {**channels, "size": min(255, max(int(channels.get("size", 0)), int(self.builtin_size)))}
 
     def save(self, path: Path = PATH) -> None:
         path.write_text(json.dumps({k: v for k, v in asdict(self).items()}, indent=1) + "\n")
@@ -94,8 +105,8 @@ def crop(points, window):
     inside = lambda x, y: left <= x <= right and bottom <= y <= top
     out = []
 
-    def dark_to(x, y):
-        out.append([x, y, 0, 0])
+    def dark_to(x, y, entry=False):
+        out.append([x, y, 0, 0, "entry"] if entry else [x, y, 0, 0])
 
     prev = None
     for p in points:
@@ -109,12 +120,31 @@ def crop(points, window):
         if seg is not None:
             (ax, ay), (bx, by) = seg
             if not out or (out[-1][0], out[-1][1]) != (ax, ay):
-                dark_to(ax, ay)                       # came back in (or started outside): move dark to the entry
+                dark_to(ax, ay, entry=bool(out))      # came back in (or started outside): move dark to the entry
             out.append([bx, by, *p[2:]])
         prev = (x, y)
     if not out:
         out = [[(left + right) / 2, (bottom + top) / 2, 0, 0]]
     return out
+
+
+def same_count(points, n):
+    """`points` (from crop) made exactly n long, so a calibrated frame takes exactly as long to send as the one
+    the show was timed with. Short: padded with dark points where the path ends. Long (each re-entry into the
+    window costs one dark point): the shortest re-entering strokes are given up (moved over dark instead)."""
+    points = [list(p) for p in points]
+    while len(points) > n:
+        entries = [i for i, p in enumerate(points[:-1]) if len(p) > 4]
+        if not entries:
+            points = points[:n]
+            break
+        i = min(entries, key=lambda k: math.dist(points[k][:2], points[k + 1][:2]))
+        points[i + 1][2] = 0
+        del points[i]
+    points = [p[:4] if len(p) > 4 else p for p in points]
+    while len(points) < n:
+        points.append([points[-1][0], points[-1][1], 0, 0])
+    return points
 
 
 def _clip(x0, y0, x1, y1, window):

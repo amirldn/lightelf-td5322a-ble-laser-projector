@@ -121,7 +121,9 @@ def program(at: float, label: str, scene, **live) -> Cue:
     by itself (keyframed animation, see shows/choreo.py). Never changes the projector's remembered built-in
     family, so it never plays a title card. Enters Program mode each time (idempotent)."""
     from lightelf.program import enter_command, scenes_command
+    import dataclasses
     scenes = scene if isinstance(scene, list) else [scene]
+    scenes = [dataclasses.replace(sc, channels=_ROOM.scene_channels(sc.channels)) for sc in scenes]
     first = scenes[0]
     extra = " ".join(f"{k}={v}" for k, v in first.channels.items())
     if len(scenes) > 1:
@@ -183,7 +185,9 @@ def fits_before(cue: Cue, now: float, next_hard: Cue | None, margin: float = SOF
 
 # --- build + validate -----------------------------------------------------------
 
-def _frame_problems(cue: Cue) -> list[str]:
+def _frame_problems(cue: Cue, sent: list | None = None) -> list[str]:
+    """Checks a frame as authored (budget, bounds) and as sent (`sent`: after the room calibration)."""
+    sent = cue.points if sent is None else sent
     problems = []
     if len(cue.points) > art.DRAW_POINT_BUDGET:
         problems.append(f"{len(cue.points)} points > {art.DRAW_POINT_BUDGET}")
@@ -192,8 +196,8 @@ def _frame_problems(cue: Cue) -> list[str]:
     if cue.cnf is not None and (len(cue.cnf) != 13 or not all(0 <= v <= 255 for v in cue.cnf)):
         problems.append(f"bad cnf block {cue.cnf}")
     state = parse_draw_block(cue.commands[-1])
-    if state.point_count != max(2, len(cue.points)):  # empty frame = 2 blanked points
-        problems.append(f"round-trip point count {state.point_count} != {len(cue.points)}")
+    if state.point_count != max(2, len(sent)):  # empty frame = 2 blanked points
+        problems.append(f"round-trip point count {state.point_count} != {len(sent)}")
     if list(state.config_values[:13]) != (cue.cnf or [0] * 13):
         problems.append("round-trip cnf block mismatch")
     return problems
@@ -212,8 +216,9 @@ def encode(cue: Cue, *, draw_mode_switch: bool = False, after_builtin: bool = Tr
         cue.commands = []
         if draw_mode_switch and after_builtin:
             cue.commands.append(mode_command(mode="draw"))
-        cue.commands.append(draw_points_command(_ROOM.apply(cue.points), cnf_values=cue.cnf, cmd_new_type=False))
-        problems = _frame_problems(cue)
+        sent = _ROOM.apply(cue.points) if cue.points else cue.points
+        cue.commands.append(draw_points_command(sent, cnf_values=cue.cnf, cmd_new_type=False))
+        problems = _frame_problems(cue, sent)
         if problems:
             raise ShowError(f"{_when(cue.at)} {cue.label}: " + "; ".join(problems))
     elif not cue.commands:

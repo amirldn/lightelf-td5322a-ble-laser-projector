@@ -14,6 +14,8 @@ centre and an arrow pointing up. Make the green box fit your wall and its corner
   keystone-h  > 0 narrows the right; < 0 narrows the left
   floor       nothing of our drawings below this height (projector units, -400 bottom .. 400 top); shown as a
               red line. Also ceiling, left-edge, right-edge. 'floor off' removes it.
+  builtins N  cap the projector's built-in graphics (Program size channel: 0 full, larger = smaller); shows a
+              big built-in graphic at that size so you can see where it reaches. 'builtins off' removes it.
 Aim the projector as square-on as you can first: x, y, rotate and keystone only straighten our own drawings, not
 the projector's built-in graphics. Saved values apply to every show and tool from then on.
 """
@@ -59,6 +61,15 @@ def crop_lines(room: calibration.Calibration) -> list[list[int]]:
     return lines
 
 
+async def show_builtin(laser: LaserClient, room: calibration.Calibration) -> None:
+    """One of the projector's largest built-in graphics at the room's built-in cap, to see how far they reach."""
+    from lightelf.program import Scene, enter_command, scenes_command
+    scene = Scene("lines", 40, seconds=25, channels=room.scene_channels({"color": 80}))
+    await laser.send(scenes_command([scene]))
+    await laser.send(enter_command())
+    print(f"  built-in graphic at size channel {scene.channels.get('size', 0)} (type any other change to go back)")
+
+
 async def show(laser: LaserClient, room: calibration.Calibration) -> None:
     if room.size is not None:
         _, raw = await laser.query()
@@ -72,7 +83,7 @@ async def show(laser: LaserClient, room: calibration.Calibration) -> None:
 
 FIELDS = {"size": "size", "x": "x", "y": "y", "rotate": "rotate", "scale": "scale",
           "kv": "keystone_v", "keystone-v": "keystone_v", "kh": "keystone_h", "keystone-h": "keystone_h",
-          "floor": "crop_bottom", "ceiling": "crop_top", "left-edge": "crop_left", "right-edge": "crop_right"}
+          "builtins": "builtin_size", "floor": "crop_bottom", "ceiling": "crop_top", "left-edge": "crop_left", "right-edge": "crop_right"}
 
 
 def adjust(room: calibration.Calibration, line: str) -> calibration.Calibration:
@@ -82,6 +93,8 @@ def adjust(room: calibration.Calibration, line: str) -> calibration.Calibration:
     if field is None or not value:
         raise ValueError(f"say one of {', '.join(sorted(FIELDS))} and a number, e.g. 'size 60' or 'x +20'")
     current = getattr(room, field)
+    if field == "builtin_size":
+        return dataclasses.replace(room, builtin_size=None if value == "off" else max(0, min(255, int(float(value)))))
     if field.startswith("crop_"):
         if value == "off":
             return dataclasses.replace(room, **{field: None})
@@ -97,7 +110,7 @@ def adjust(room: calibration.Calibration, line: str) -> calibration.Calibration:
 async def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--address", required=True)
-    for flag in ("size", "x", "y", "rotate", "scale", "keystone-v", "keystone-h", "floor", "ceiling", "left-edge", "right-edge"):
+    for flag in ("size", "x", "y", "rotate", "scale", "keystone-v", "keystone-h", "floor", "ceiling", "left-edge", "right-edge", "builtins"):
         p.add_argument(f"--{flag}", type=float)
     p.add_argument("--save", action="store_true", help="write the result to calibration.json")
     p.add_argument("--reset", action="store_true", help="start from no calibration (size back to 100)")
@@ -107,7 +120,8 @@ async def main() -> None:
     room = calibration.Calibration(size=100) if args.reset else calibration.load()
     for flag, field in (("size", "size"), ("x", "x"), ("y", "y"), ("rotate", "rotate"), ("scale", "scale"),
                         ("keystone_v", "keystone_v"), ("keystone_h", "keystone_h"), ("floor", "crop_bottom"),
-                        ("ceiling", "crop_top"), ("left_edge", "crop_left"), ("right_edge", "crop_right")):
+                        ("ceiling", "crop_top"), ("left_edge", "crop_left"), ("right_edge", "crop_right"),
+                        ("builtins", "builtin_size")):
         value = getattr(args, flag)
         if value is not None:
             room = dataclasses.replace(room, **{field: int(value) if field == "size" else value})
@@ -132,7 +146,10 @@ async def main() -> None:
                 except ValueError as error:
                     print(f"  {error}")
                     continue
-                await show(laser, room)
+                if line.startswith("builtins"):
+                    await show_builtin(laser, room)
+                else:
+                    await show(laser, room)
     if args.save:
         room.save()
         print(f"Saved to {calibration.PATH.name}: every show and tool uses it from now on.")

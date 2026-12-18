@@ -38,6 +38,13 @@ class Crop(unittest.TestCase):
         out = Calibration(crop_bottom=-100).apply([[0, -300, 0, 0], [0, 300, 7, 0]])
         self.assertEqual(out, [[0, -100, 0, 0], [0, 300, 7, 0]])
 
+    def test_a_cropped_frame_keeps_its_point_count(self):
+        dip = [[-300, 0, 0, 0], [-100, 0, 1, 0], [0, -300, 1, 0], [100, 0, 1, 0], [300, 0, 1, 0]]
+        for room in (Calibration(crop_bottom=-100), Calibration(crop_bottom=200), Calibration(crop_left=0)):
+            out = room.apply(dip)
+            self.assertEqual(len(out), len(dip))
+            self.assertTrue(all(len(p) == 4 for p in out))
+
     def test_a_line_wholly_below_is_gone_and_nothing_lit_goes_below(self):
         out = Calibration(crop_bottom=-100).apply([[-300, -300, 0, 0], [300, -300, 2, 0], [300, 300, 2, 0], [-300, 300, 2, 0]])
         self.assertTrue(all(p[1] >= -100 for p in out))
@@ -48,10 +55,25 @@ class Crop(unittest.TestCase):
         out = Calibration(crop_right=0).apply([[-100, 0, 0, 0], [100, 0, 1, 0], [100, 100, 1, 0], [-100, 100, 1, 0]])
         self.assertEqual(out, [[-100, 0, 0, 0], [0, 0, 1, 0], [0, 100, 0, 0], [-100, 100, 1, 0]])
 
-    def test_everything_outside_leaves_one_dark_point(self):
+    def test_room_is_made_by_giving_up_the_shortest_reentry(self):
+        # leaves below the floor twice; the second way back in is the shorter stroke, so that one goes dark
+        path = [[-300, 0, 0, 0], [-250, -300, 1, 0], [0, 200, 1, 0], [100, -300, 1, 0], [120, 0, 1, 0]]
+        out = Calibration(crop_bottom=-100).apply(path)
+        self.assertEqual(len(out), len(path))
+        self.assertTrue(all(p[1] >= -100 for p in out if p[2]))
+
+    def test_everything_outside_goes_dark(self):
         out = Calibration(crop_bottom=0).apply([[0, -300, 0, 0], [100, -300, 1, 0]])
-        self.assertEqual(len(out), 1)
-        self.assertEqual(out[0][2], 0)
+        self.assertEqual(len(out), 2)
+        self.assertTrue(all(p[2] == 0 for p in out))
+
+
+class Builtins(unittest.TestCase):
+    def test_program_scenes_are_held_small_never_made_bigger(self):
+        room = Calibration(builtin_size=60)
+        self.assertEqual(room.scene_channels({"color": 80})["size"], 60)
+        self.assertEqual(room.scene_channels({"size": 120})["size"], 120)
+        self.assertEqual(Calibration().scene_channels({"color": 80}), {"color": 80})
 
 
 class Settings(unittest.TestCase):
