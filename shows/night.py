@@ -104,16 +104,16 @@ PROGRAM_FILE = Path(__file__).with_name("program_picks.json")
 # --- signage ----------------------------------------------------------------------
 # (time, signage scene). Every slot sits at :07, :22, :37 or :52, the trough between two quarter-hour moments,
 # and clear of every anchor and of the countdown's lock (tests/test_signage.py checks). The board leads the
-# evening, with the hours left to draw this year's you after each hours-to-go anchor; the chips are introduced
+# evening; the chips are introduced
 # twice early, come back once the celebration is over, and take over as people start to leave (from ~01:00),
 # closing the night with three last calls. No scene repeats within ~90 minutes.
 SIGNS = [
     ("18:37", "draw_portrait"), ("19:22", "draw_ask"), ("20:07", "draw_beam"), ("20:37", "chip_flip"),
-    ("20:52", "draw_frame"), ("21:07", "draw_hours"), ("21:52", "draw_portrait"), ("22:07", "draw_hours"),
-    ("22:37", "chip_door"), ("22:52", "draw_ask"), ("23:07", "draw_hours"), ("23:37", "draw_beam"),
-    ("00:22", "chip_flip"), ("00:37", "draw_hours"), ("01:07", "chip_route"), ("01:22", "draw_frame"),
+    ("20:52", "draw_frame"), ("21:52", "draw_portrait"),
+    ("22:37", "chip_door"), ("22:52", "draw_ask"), ("23:37", "draw_beam"),
+    ("00:22", "chip_flip"), ("01:07", "chip_door"), ("01:22", "draw_frame"),
     ("01:37", "chip_exit"), ("02:07", "chip_forgot"), ("02:22", "draw_portrait"), ("02:37", "chip_door"),
-    ("03:07", "chip_route"), ("03:37", "chip_exit"), ("04:07", "chip_flip"), ("04:22", "chip_route"),
+    ("03:07", "draw_ask"), ("03:37", "chip_exit"), ("04:07", "chip_flip"), ("04:22", "chip_forgot"),
     ("04:37", "chip_last_call"), ("04:47", "chip_exit"), ("04:54", "chip_last_call"),
 ]
 SIGN_LATE_SECONDS = 8 * 60   # a slot that could not play within this long (an anchor, a late start) is dropped

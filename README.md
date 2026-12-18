@@ -213,7 +213,6 @@ DRAW_BOARD_SIDE = "right"                  # as you face the wall: "left", "righ
 DRAW_BOARD_LOCATION = "BY THE WINDOW"
 CHIP_SIDE = "left"                         # also "behind"
 CHIP_LOCATION = "BY THE FRONT DOOR"
-CHIP_ROUTE = [("left", "HALLWAY"), ("ahead", "TO THE END")]   # optional turn-by-turn
 SIGNAGE = False                            # no signage at all
 ```
 

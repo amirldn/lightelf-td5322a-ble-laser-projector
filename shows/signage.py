@@ -384,38 +384,6 @@ def walker(cx: float, stride: int, sign: int = 1, color: str = WAY, s: float = 1
     return art.combine(pts([head], color), pts([body, arms, legs], color, steps=2))
 
 
-def route_map(route: list, color: str = WAY, end: str = GOLD):
-    """The way to the chips as a tube-map line: it starts at the bottom facing the wall, turns as the route
-    turns, and ends on a chip. Drawn with plenty of points on purpose, so it traces itself in like a pen."""
-    heading, pos = 90, (0.0, 0.0)
-    path = [pos, (0.0, 0.6)]
-    pos = path[-1]
-    for turn, _ in route:
-        heading += {"right": -90, "left": 90}.get(turn, 0)
-        pos = (pos[0] + math.cos(math.radians(heading)), pos[1] + math.sin(math.radians(heading)))
-        path.append(pos)
-    xs, ys = [p[0] for p in path], [p[1] for p in path]
-    k = min(520 / max(max(xs) - min(xs), 1e-6), 380 / max(max(ys) - min(ys), 1e-6))
-    mx, my = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
-    line = [[(x - mx) * k, (y - my) * k] for x, y in path]
-    stops = [art.polygon(13, 4, cx=x, cy=y) for x, y in line[1:-1]]
-    ex, ey = line[-1]
-    return art.combine(pts([line], color, steps=9, budget=96), pts(stops, "white", steps=2),
-                       pts([art.circle(36, cx=line[0][0], cy=line[0][1] - 36, segments=3, start_deg=90)], "white"),
-                       chip_small(ex, ey, 58, color=end, mark="white"))
-
-
-def route_beat(turn: str, caption: str, index: int, total: int):
-    """One instruction of the route, like a sign in a station: a bold arrow, the words, and where you are in it."""
-    heading = turn if turn in ("left", "right", "ahead") else "ahead"
-    if settings.MIRROR_X and heading in ("left", "right"):
-        heading = "left" if heading == "right" else "right"
-    lines = wrap(caption.upper(), 11)[:2]
-    text = stack(lines, ("white", "white"), top=-70 if len(lines) > 1 else -150, gap=140, height=105, budget=104)
-    dots = [art.polygon(15 if i == index else 5, 4, cx=(i - (total - 1) / 2) * 60, cy=-300) for i in range(total)]
-    return art.combine(arrow(heading, cy=185, size=120), text, pts(dots, WAY, steps=2))
-
-
 # --- motion ---------------------------------------------------------------------------------------
 
 M = {
@@ -529,19 +497,6 @@ def draw_beam(ctx: Ctx) -> list[Step]:
               or _march(board_sign(), say("draw_go", ctx), (BOARD_HI, BOARD), "Board: try it out"))]
 
 
-def draw_hours(ctx: Ctx) -> list[Step]:
-    """Before midnight: the hours left to draw this year's you. After: new year, new face."""
-    sign = board_sign()
-    lines = say("draw_hours" if ctx.t < 0 else "draw_new", ctx)
-    face = art.shift(portrait(5, budget=70), dy=-20, scale=0.8)
-    return [dark(1.5), *_beats(lines, (PENCIL, BOARD_HI, BOARD), 1.3, label="Board: "),
-            _s("Board: a scribble, turning", scribble(), "spin", 2.8),
-            _s("Board: ...and becomes a face", face, hold=1.8),
-            _s("Board: the face, turning", face, "coin_slow", 4),
-            *_march(sign, say("draw_title", ctx), (BOARD_HI, BOARD), "Board: draw yourself"),
-            *_where("draw_where", sign, (BOARD_HI, BOARD), ctx, "Board")]
-
-
 def draw_frame(ctx: Ctx) -> list[Step]:
     """An empty picture frame asks YOU?; a scribble fills it and turns into a face; the frame points the way."""
     sign = board_sign()
@@ -599,21 +554,6 @@ def chip_flip(ctx: Ctx) -> list[Step]:
             *_roll(_chip_sign()), *_chip_way(ctx)]
 
 
-def chip_route(ctx: Ctx) -> list[Step]:
-    """Station signage: the route a turn a beat, the whole line tracing itself in, the chip at the end of it."""
-    route = [(str(turn).lower(), str(caption)) for turn, caption in settings.CHIP_ROUTE]
-    if not route:
-        return chip_flip(ctx)
-    beats = [_s(f"Route {n + 1}/{len(route)}: {turn}, {caption}", route_beat(turn, caption, n, len(route)), hold=1.9)
-             for n, (turn, caption) in enumerate(route)]
-    shown = [(("left" if t == "right" else "right") if settings.MIRROR_X and t in ("left", "right") else t, c)
-             for t, c in route]
-    return [dark(1.5), *_beats(say("chip_ask", ctx), CHIP_TEXT, 1.1, label="Chip: "), *beats,
-            _s("Route: the whole way, drawn like a tube line, a chip at the end", route_map(shown), hold=4.5),
-            _s("Chip: the face", chip_front(), hold=1.6), _s("Chip: coin flip", chip_front(), "coin", 4),
-            *_chip_way(ctx)]
-
-
 def chip_door(ctx: Ctx) -> list[Step]:
     """A door opens, light falls out of it, and a chip rolls out towards you."""
     roll = [(0, -120, 46, 0), (-30, -150, 70, 70), (-10, -110, 110, 150)]
@@ -664,10 +604,8 @@ SCENES = {  # name -> (builder, energy, family)
     "draw_ask": (draw_ask, 3, "draw"),
     "draw_portrait": (draw_portrait, 2, "draw"),
     "draw_beam": (draw_beam, 2, "draw"),
-    "draw_hours": (draw_hours, 3, "draw"),
     "draw_frame": (draw_frame, 2, "draw"),
     "chip_flip": (chip_flip, 2, "chip"),
-    "chip_route": (chip_route, 2, "chip"),
     "chip_door": (chip_door, 2, "chip"),
     "chip_forgot": (chip_forgot, 3, "chip"),
     "chip_exit": (chip_exit, 2, "chip"),

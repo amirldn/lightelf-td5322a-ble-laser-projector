@@ -16,7 +16,6 @@ Wayfinding signage (shows/signage.py) is personalised here too: where things are
     DRAW_BOARD_LOCATION = "BY THE WINDOW"
     CHIP_SIDE = "right"
     CHIP_LOCATION = "BY THE FRONT DOOR"
-    CHIP_ROUTE = [("right", "HALLWAY"), ("ahead", "TO THE END"), ("left", "FRONT DOOR")]
     SIGNAGE_TEXT = {"draw_go": ("HAVE A", "GO")}      # only the lines you want to change
 """
 
@@ -38,17 +37,14 @@ DRAW_BOARD_SIDE = "right"         # the "draw yourself" board: "left" | "right" 
 DRAW_BOARD_LOCATION = ""          # optional, said after the arrows: "IN THE CORNER", "BY THE WINDOW"
 CHIP_SIDE = "none"                # where guests collect their take-home chip: "left" | "right" | "behind" | "none"
 CHIP_LOCATION = ""                # optional: "BY THE FRONT DOOR"
-CHIP_ROUTE: list = []             # optional turn-by-turn beats: [("right" | "left" | "ahead", "CAPTION"), ...]
 CHIP_CODE = "A01"                 # the sample identifier drawn on the back of the chip
 CHIP_BAND = "NYE '26"             # the lettering round the bottom of the chip (the party name goes round the top)
 SIGNAGE_TEXT = {                  # every line the signage says. {board} / {chips} = the locations above,
-    "draw_ask": ("HAVE YOU", "DRAWN", "YOURSELF", "YET?"),         # {hours} = "3 HOURS" (to midnight)
+    "draw_ask": ("HAVE YOU", "DRAWN", "YOURSELF", "YET?"),         # also {hours}, {old}, {new}
     "draw_go": ("TRY IT", "OUT"),
     "draw_title": ("DRAW", "YOURSELF"),
     "draw_turn": ("YOUR", "TURN"),
     "draw_you": "YOU?",
-    "draw_hours": ("{hours} LEFT", "TO DRAW", "{old} YOU"),
-    "draw_new": ("NEW YEAR", "NEW FACE"),
     "draw_where": ("THE BOARD'S", "{board}"),
     "chip_ask": ("GOT YOUR", "CHIP?"),
     "chip_name": ("YOUR NAME", "IS ON IT"),

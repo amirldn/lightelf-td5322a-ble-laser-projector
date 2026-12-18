@@ -14,7 +14,7 @@ from lightelf import show
 from shows import night, settings, signage
 
 DEFAULTS = dict(SIGNAGE=True, MIRROR_X=False, DRAW_BOARD_SIDE="right", DRAW_BOARD_LOCATION="", CHIP_SIDE="none",
-                CHIP_LOCATION="", CHIP_ROUTE=[], CHIP_CODE="A01", CHIP_BAND="NYE '26", PARTY_NAME="NYE PARTY",
+                CHIP_LOCATION="", CHIP_CODE="A01", CHIP_BAND="NYE '26", PARTY_NAME="NYE PARTY",
                 LOGO_DIR=Path("/nonexistent/logo/dir"))
 
 
@@ -55,7 +55,6 @@ class SettingsTests(SignageCase):
     def test_defaults_need_no_private_file(self):
         s = load_settings(None)
         self.assertEqual((s.DRAW_BOARD_SIDE, s.CHIP_SIDE, s.DRAW_BOARD_LOCATION, s.CHIP_LOCATION), ("right", "none", "", ""))
-        self.assertEqual(s.CHIP_ROUTE, [])
         self.assertIn("draw_ask", s.SIGNAGE_TEXT)
 
     def test_local_overrides_and_partial_text(self):
@@ -69,9 +68,6 @@ class SettingsTests(SignageCase):
         self.assertEqual(signage.say("draw_where"), ["THE BOARD'S", "IN THE CORNER", "BY THE DECKS"])
         self.assertEqual(signage.say("chip_where"), ["GRAB YOURS", "BY THE", "FRONT DOOR"])
         self.assertEqual(signage.pairs(signage.say("chip_where")), [["GRAB YOURS"], ["BY THE", "FRONT DOOR"]])
-        self.assertEqual(signage.say("draw_hours", signage.Ctx(t=-52 * 60))[0], "1 HOUR LEFT")
-        self.assertEqual(signage.say("draw_hours", signage.Ctx(t=-3 * 3600 + 400))[0], "3 HOURS LEFT")
-        self.assertIn(str(night.EVENT_MIDNIGHT.year - 1), " ".join(signage.say("draw_hours")))
         with mock.patch.dict(settings.SIGNAGE_TEXT, {"draw_go": "over here"}):
             self.assertTrue(any("OVER HERE" in step.label.upper() or step.points for step in signage.build("draw_ask")))
             self.assertEqual(signage.say("draw_go"), ["OVER HERE"])
@@ -129,11 +125,10 @@ class DirectionTests(SignageCase):
 
 class LibraryTests(SignageCase):
     def test_every_scene_valid_for_every_setting(self):
-        route = [("right", "HALLWAY"), ("ahead", "THROUGH THE DOOR"), ("left", "A VERY LONG CAPTION INDEED"), ("up", "?")]
         cases = [dict(), dict(DRAW_BOARD_SIDE="left", CHIP_SIDE="left", MIRROR_X=True),
                  dict(DRAW_BOARD_SIDE="none", CHIP_SIDE="behind", CHIP_LOCATION="BY THE FRONT DOOR"),
                  dict(DRAW_BOARD_LOCATION="IN THE CORNER BY THE WINDOW BEHIND THE BIG SOFA", CHIP_SIDE="right",
-                      CHIP_LOCATION="ON THE TABLE BY THE FRONT DOOR", CHIP_ROUTE=route, CHIP_CODE="Z99",
+                      CHIP_LOCATION="ON THE TABLE BY THE FRONT DOOR", CHIP_CODE="Z99",
                       PARTY_NAME="SAM AND ALEX'S NYE ROOFTOP PARTY", CHIP_BAND="NEW YEAR'S EVE 2026")]
         for case in cases:
             with self.subTest(case=case):

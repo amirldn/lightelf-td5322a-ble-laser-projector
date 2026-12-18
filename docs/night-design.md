@@ -195,20 +195,19 @@ The host wants wayfinding "every now and then": to the **draw-yourself board** a
   so they are validated and previewed with everything else but only ever play at their own times.
 * **Where in the wave.** Slots sit at :07, :22, :37, :52: the trough between two quarter-hour moments, so a sign
   never competes with a crest, and the energy wave carries on as if it had not happened.
-* **Cadence** (27 scenes of 30–40 s in 11 hours, about one every 25 minutes, no scene twice within ~90 minutes):
+* **Cadence** (23 scenes of 30–40 s in 11 hours, about one every 30 minutes, no scene twice within ~90 minutes):
 
   | When | What |
   |---|---|
-  | 18:37 → 23:37 | The board, ten times. After each hours-to-go anchor (21:07, 22:07, 23:07) it is "N HOURS LEFT TO DRAW 2026 YOU". |
+  | 18:37 → 23:37 | The board, seven times. |
   | 20:37, 22:37 | The chip is introduced twice while everyone is still here. |
-  | 00:22 | The chip again, once the celebration is over. 00:37: the board, now "NEW YEAR, NEW FACE". |
-  | 01:07 → 04:22 | Chips every half hour as people start to leave; the board twice more (01:22, 02:22). |
+  | 00:22 | The chip again, once the celebration is over. |
+  | 01:07 → 04:22 | Chips every half hour as people start to leave; the board three more times (01:22, 02:22, 03:07). |
   | 04:37, 04:47, 04:54 | Last calls: "DON'T LEAVE WITHOUT YOUR CHIP", the exit sign, the last call again. |
 
 * **Two visual languages**, because both places may be on the same side. The board is cyan and white, drawn by
   a yellow pencil (a face that draws itself and winks, a scribble, an empty frame asking "YOU?", an easel).
-  The chip is a green disc with gold lettering, and its way out is a door (exit-sign green, a walking figure,
-  a route in station-signage arrows, a tube-map line that traces itself in). Signage keeps these colours in
+  The chip is a green disc with gold lettering, and its way out is a door (exit-sign green, a walking figure). Signage keeps these colours in
   every phase: it must read as signage, not as the phase's palette.
 * **Motion.** Chevrons march as three small frames a beat apart (a horizontal scroll would mirror them: see
   FINDINGS §4). A sheet of light steps across the wall and lands on the board's side. The chip coin-flips
@@ -217,5 +216,5 @@ The host wants wayfinding "every now and then": to the **draw-yourself board** a
 * **Settings** (`shows/settings.py`, overridden in the gitignored `settings_local.py`): `SIGNAGE` (off switch),
   `DRAW_BOARD_SIDE` and `CHIP_SIDE` (`left` / `right` / `none`, chips also `behind`; `none` drops the arrows and
   keeps the reminder), `DRAW_BOARD_LOCATION` and `CHIP_LOCATION` (said after the arrows when given),
-  `CHIP_ROUTE` (turn-by-turn beats), `CHIP_CODE`, `CHIP_BAND`, `SIGNAGE_TEXT` (every line; a local dict only
+  `CHIP_CODE`, `CHIP_BAND`, `SIGNAGE_TEXT` (every line; a local dict only
   needs the lines it changes) and `MIRROR_X` (honoured in one place, `signage.side_sign`).
