@@ -24,3 +24,7 @@ lightelf/data/program_graphics.json
 previews/
 picker/
 renders/
+
+# private: purchased songs and local backups
+music/
+backups/

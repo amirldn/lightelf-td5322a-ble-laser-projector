@@ -218,6 +218,22 @@ SIGNAGE = False                            # no signage at all
 
 Every line it says is in `SIGNAGE_TEXT` (`shows/settings.py`); override only the ones you want to change.
 
+**A show synced to a song.** `shows/delilah.py` is written bar by bar to *Delilah (pull me out of this)* by Fred
+again..: beams multiplying through the intro, a held breath before each drop, the rainbow saved for the last one.
+The projector steps each look on the beat by itself (Program-mode lists timed 0.4 s / 0.5 s, which average out to
+a bar at 134 BPM), and a new look lands on a downbeat every few bars. Bring your own copy of the song: put it at
+`music/delilah.mp3` (gitignored). The Mac plays it and the laser follows on the same clock:
+
+```bash
+.venv/bin/python -u -m tools.music --simulate                           # the song + a fake laser
+.venv/bin/python -u -m tools.music --send --address <address> --audio-delay 0.2   # Bluetooth speaker lag
+.venv/bin/python -u -m tools.render_video --delilah                     # preview video with the song
+```
+
+To write one for another song, measure its grid first (`pip install librosa` once):
+`.venv/bin/python -u -m tools.beatgrid your-song.mp3` prints the tempo, the first beat and a per-bar bass / mids /
+highs map, where the drops and breakdowns stand out.
+
 ---
 
 ## Troubleshooting

@@ -265,7 +265,10 @@ def render(cues, t0, t1, out: Path, fps: int = 20, header=None):
         t_cue = t - cue.at if cue else 0.0
         still = cue is None or cue.kind == show.BLACKOUT or (
             cue.kind == show.FRAME and not any(v >= 128 for v in (cue.cnf or [])) and not (cue.cnf or [0] * 13)[11])
-        key = (idx, None if still else round(t_cue * fps))
+        sign = "-" if t < 0 else "+"
+        rel = abs(t)
+        head = header(t) if header else f"{clock(t)}   T{sign}{int(rel // 60)}:{int(rel % 60):02d}"
+        key = (idx, None if still else round(t_cue * fps), head)
         if key != cache_key:
             canvas = Image.new("RGB", (W, H), (4, 4, 8))
             sq = laser_square(cue, t_cue)
@@ -273,9 +276,6 @@ def render(cues, t0, t1, out: Path, fps: int = 20, header=None):
                 canvas.paste(sq, ((W - SQUARE) // 2, 0))
             d = ImageDraw.Draw(canvas)
             d.rectangle([0, SQUARE, W, H], fill=(16, 16, 22))
-            sign = "-" if t < 0 else "+"
-            rel = abs(t)
-            head = header(t) if header else f"{clock(t)}   T{sign}{int(rel // 60)}:{int(rel % 60):02d}"
             d.text((14, SQUARE + 8), head, fill=(255, 220, 90), font=font)
             label = cue.label if cue else ""
             d.text((14, SQUARE + 34), f"#{idx + 1}  {label}"[:110], fill=(220, 220, 230), font=small)
@@ -309,6 +309,32 @@ def signage_reel(gap: float = 2.0):
     return cues, t
 
 
+def render_song(fps: int = 20):
+    """The Delilah show from the song's first sample to its end, then the song muxed in as the soundtrack."""
+    from shows import delilah
+    cues = delilah.cues()
+    silent = ROOT / "renders" / "delilah-silent.mp4"
+    out = ROOT / "renders" / "delilah.mp4"
+
+    def head(t):
+        b = (t - delilah.BAR0) / delilah.BAR
+        name = next((s for first, s in reversed(delilah.SECTIONS) if b >= first), "intro")
+        bar_beat = f"bar {int(b // 1)}  beat {int(b % 1 * 4) + 1}" if b >= 0 else "count-in"
+        return f"Delilah   {int(t // 60)}:{int(t % 60):02d}   {bar_beat}   {name}"
+
+    print(f"Rendering Delilah: {len(cues)} cues, {delilah.DURATION:.0f} s -> {silent}")
+    render(cues, 0, delilah.DURATION, silent, fps, header=head)
+    song = ROOT / delilah.AUDIO
+    if not song.is_file():
+        print(f"No {song}: kept the silent video only.")
+        return silent
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(silent), "-i", str(song), "-map", "0:v", "-map",
+                    "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+                    str(out)], check=True)
+    print(f"Saved {out} (with the song)")
+    return out
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--from", dest="start", type=float, help="start, seconds from midnight (default: first cue - 2)")
@@ -316,6 +342,8 @@ def main(argv=None):
     p.add_argument("--fps", type=int, default=20)
     p.add_argument("--out", type=Path, default=ROOT / "renders" / "countdown.mp4")
     p.add_argument("--signage", action="store_true", help="render every wayfinding sign once instead")
+    p.add_argument("--delilah", action="store_true", help="render the Delilah music show, with the song if "
+                                                         "music/delilah.mp3 is there")
     a = p.parse_args(argv)
     _attach_scenes()
     if a.signage:
@@ -325,6 +353,8 @@ def main(argv=None):
         render(cues, 0, end + 1, out, a.fps, header=lambda t: f"Signage reel   {int(t // 60)}:{int(t % 60):02d}")
         print(f"Saved {out}")
         return
+    if a.delilah:
+        return render_song(a.fps)
     from shows import nye_countdown
     cues = nye_countdown.cues()
     t0 = a.start if a.start is not None else min(c.at for c in cues) - 2
