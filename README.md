@@ -220,10 +220,16 @@ SIGNAGE = False                            # no signage at all
 Every line it says is in `SIGNAGE_TEXT` (`shows/settings.py`); override only the ones you want to change.
 
 **A show synced to a song.** `shows/delilah.py` is written bar by bar to *Delilah (pull me out of this)* by Fred
-again..: beams multiplying through the intro, a held breath before each drop, the rainbow saved for the last one.
-The projector steps each look on the beat by itself (Program-mode lists timed 0.4 s / 0.5 s, which average out to
-a bar at 134 BPM), and a new look lands on a downbeat every few bars. Bring your own copy of the song: put it at
-`music/delilah.mp3` (gitignored). The Mac plays it and the laser follows on the same clock:
+again.. and Delilah Montagu (see [Credits](#credits-and-licence)). The beams never stop moving and the arrangement
+changes every bar or two. Each build speeds up into a strobe and a ¾-second blackout before the drop, the rainbow is
+saved for the last drop, and the vocal lines appear on the wall, each time in a different font, colour and
+entrance. The outro thanks the artists by name. The projector steps each look on the beat by itself (Program-mode
+lists snapped to the song's 134 BPM grid), and a new look lands every half bar to two bars.
+
+Bring your own copies, both gitignored: the song at `music/delilah.mp3`, and the lyrics at
+`music/delilah-lyrics.txt`. For the lyrics, paste the song's page from a lyrics site such as Genius as it is: the
+`[Intro]` / `[Drop]` / `[Refrain]` headers place each line, and lines in `(brackets)` are shown as asides. Without
+the file, the show uses the song's title words. The Mac plays the song and the laser follows on the same clock:
 
 ```bash
 .venv/bin/python -u -m tools.music --simulate                           # the song + a fake laser
@@ -305,6 +311,12 @@ Built on **[aderusha/lightelf_laser](https://github.com/aderusha/lightelf_laser)
 first reverse-engineered this protocol. `lightelf/protocol.py`, `svg.py`, `hershey.py`, the Hershey fonts and the effect
 thumbnails in the gallery come from it, and its licence is kept in
 [`lightelf/LICENSE-lightelf_laser`](lightelf/LICENSE-lightelf_laser). Thank you!
+
+**Music.** The example music show is choreographed to *Delilah (pull me out of this)* by **Fred again..** and
+**Delilah Montagu**, from Fred again..'s album *Actual Life 3 (January 1 – September 9 2022)* (2022), written by
+Fred Gibson, Benjamin James Gibson and Delilah Montagu. The song and its lyrics belong to their writers and rights
+holders and aren't included here: only the choreography is. Please listen to and buy the song from the artists.
+The show's outro credits them on the wall.
 
 This project: MIT, see [LICENSE](LICENSE). It isn't affiliated with the projector's maker, and the vendor app and
 anything extracted from it aren't included.
