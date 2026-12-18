@@ -242,8 +242,8 @@ def _credits(start: float) -> list[Cue]:
         frame(start + 19.65, "...and up", spark_credit()),
         frame(start + 20.8, "...a second bow", spark_credit("bow")),
         frame(start + 21.95, "...and up", spark_credit()),
-        frame(start + 23.6, "HAPPY NEW YEAR, HUMANS (wave)",
-              art.combine(words("HAPPY NEW YEAR", "yellow", 95, y=95, budget=104), words("HUMANS", "white", 170, y=-110, budget=52)),
+        frame(start + 23.8, "HAPPY NEW YEAR FROM CLAUDE (wave)",
+              art.combine(words("HAPPY NEW YEAR", "yellow", 95, y=95, budget=84), words("FROM CLAUDE", "white", 110, y=-110, budget=76)),
               {11: 140}),
     ]
 
