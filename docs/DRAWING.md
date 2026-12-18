@@ -72,6 +72,12 @@ Send one frame with a **cnf motion block** and the projector animates it smoothl
 | tumble / chaos | `{7: 160, 8: 230}`, plus `11` | combined spins, plus warp for the wildest look |
 | ticker / scroll | `{9: 150}` / `{10: 140}` | horizontal / vertical drift |
 | warp | `{11: 110–220}` | barrel wave; above ~200 text stops being readable |
+| roll | `{6: 150}` / `{6: 220}` | 2D rotation about the centre: clockwise / anticlockwise |
+| grow / pulse | `{5: 30}` / `{5: 110}` | grows out of a point on a loop / breathes |
+| smaller | `{4: 100}` | a fixed size (about half) |
+
+The horizontal scroll brings the frame back **mirrored**, so never scroll an arrow or a word you need read one
+way: step it across in a few small frames instead (`shows/signage.py`).
 
 Use motion like a lighting designer: hold it back early in a show, give big moments a still beat first (3-2-1 stop
 moving and grow), and follow peaks with a calm look or darkness.

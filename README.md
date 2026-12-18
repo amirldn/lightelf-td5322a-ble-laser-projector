@@ -205,6 +205,20 @@ LOGO_MARK = "my-logo.svg"
 
 Without a logo, the shows draw a placeholder knot.
 
+**Signage.** Every now and then the night plays wayfinding: to a "draw yourself" board and to a take-home chip for
+each guest (`shows/signage.py`). Say where they are, in the same file, or switch it off:
+
+```python
+DRAW_BOARD_SIDE = "right"                  # as you face the wall: "left", "right" or "none" (no arrows)
+DRAW_BOARD_LOCATION = "BY THE WINDOW"
+CHIP_SIDE = "left"                         # also "behind"
+CHIP_LOCATION = "BY THE FRONT DOOR"
+CHIP_ROUTE = [("left", "HALLWAY"), ("ahead", "TO THE END")]   # optional turn-by-turn
+SIGNAGE = False                            # no signage at all
+```
+
+Every line it says is in `SIGNAGE_TEXT` (`shows/settings.py`); override only the ones you want to change.
+
 ---
 
 ## Troubleshooting

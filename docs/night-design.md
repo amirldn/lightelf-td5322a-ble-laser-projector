@@ -29,7 +29,8 @@ This file is the contract between `shows/night.py` (the plan) and `lightelf/live
 ## Motion vocabulary (cnf block = DMX channels CH4..CH16)
 
 The draw command's 13 cnf values line up with the manual's DMX channels CH4–CH16 (13 channels).
-Indices 7–11 match what was observed on this unit, so the mapping is strong; 4, 5, 6 and 12 are **untested**.
+Indices 7–11 match what was observed on this unit. Update 2026-12-18: 4 (size), 5 (grow / shrink / pulse) and 6 (2D
+rotation) are now confirmed too and 12 (draw-on) does nothing: see [FINDINGS.md](FINDINGS.md) §4. The table below is the manual's.
 
 | cnf | DMX | Manual says | Status |
 |---|---|---|---|
@@ -159,7 +160,7 @@ Deviations from / additions to the interface above, as built in `lightelf/live.p
 
 Supersedes the "Shape", "Moments" and "Countdown fit" rows above. Principles: [show-craft.md](show-craft.md).
 
-* **The night is built from authored scenes** (`shows/scenes.py`, 58 of them): 2–8 steps each, with an arc
+* **The night is built from authored scenes** (`shows/scenes.py`, 58 of them, plus the 11 signage scenes below): 2–8 steps each, with an arc
   (still → slow → fast) and dark beats. A step is a drawn frame, a Program sequence the projector plays itself
   (`shows/choreo.py`), or darkness. Kinds: `beam` (haze aerials, `shows/beams.py`), `geometry`
   (`shows/geometry.py`), `knot` and `type` (`shows/brand.py`), `safari` (`shows/safari.py`), `fire` (after
@@ -181,3 +182,40 @@ Supersedes the "Shape", "Moments" and "Countdown fit" rows above. Principles: [s
   wave), paw prints appearing one a second, a striped sun climbing frame by frame and then shimmering, rain,
   wind in grass, and the projector's own animated creatures galloping across with `hmove`.
 * `tools.gallery` renders every look and scene to `previews/library/` and validates that each can be sent.
+
+## Signage: the board and the chips (2026-12-18)
+
+The host wants wayfinding "every now and then": to the **draw-yourself board** and to the **take-home chips**
+(a 3D-printed chip per guest, their name on it). `shows/signage.py`; every word and direction is a setting.
+
+* **Soft, scheduled, never hard.** `night.SIGNS` is a list of (time, scene). When a slot comes due and the queue is
+  empty, the plan queues that scene, provided the whole of it fits before the next hard cue (otherwise it waits;
+  after 8 minutes it is dropped). So signage cannot displace an anchor and cannot enter the countdown's lock
+  (23:49:45 → 00:05:52). Signage scenes are registered in `scenes.SCENES` with kind `sign`, which no phase lists,
+  so they are validated and previewed with everything else but only ever play at their own times.
+* **Where in the wave.** Slots sit at :07, :22, :37, :52: the trough between two quarter-hour moments, so a sign
+  never competes with a crest, and the energy wave carries on as if it had not happened.
+* **Cadence** (27 scenes of 30–40 s in 11 hours, about one every 25 minutes, no scene twice within ~90 minutes):
+
+  | When | What |
+  |---|---|
+  | 18:37 → 23:37 | The board, ten times. After each hours-to-go anchor (21:07, 22:07, 23:07) it is "N HOURS LEFT TO DRAW 2026 YOU". |
+  | 20:37, 22:37 | The chip is introduced twice while everyone is still here. |
+  | 00:22 | The chip again, once the celebration is over. 00:37: the board, now "NEW YEAR, NEW FACE". |
+  | 01:07 → 04:22 | Chips every half hour as people start to leave; the board twice more (01:22, 02:22). |
+  | 04:37, 04:47, 04:54 | Last calls: "DON'T LEAVE WITHOUT YOUR CHIP", the exit sign, the last call again. |
+
+* **Two visual languages**, because both places may be on the same side. The board is cyan and white, drawn by
+  a yellow pencil (a face that draws itself and winks, a scribble, an empty frame asking "YOU?", an easel).
+  The chip is a green disc with gold lettering, and its way out is a door (exit-sign green, a walking figure,
+  a route in station-signage arrows, a tube-map line that traces itself in). Signage keeps these colours in
+  every phase: it must read as signage, not as the phase's palette.
+* **Motion.** Chevrons march as three small frames a beat apart (a horizontal scroll would mirror them: see
+  FINDINGS §4). A sheet of light steps across the wall and lands on the board's side. The chip coin-flips
+  (cnf 8), rolls (redrawn a little further round at each step; the projector's own rotation, cnf 6, when it is
+  centred) and grows out of a point (cnf 5). A face is drawn stroke by stroke with the pencil on the end of the line.
+* **Settings** (`shows/settings.py`, overridden in the gitignored `settings_local.py`): `SIGNAGE` (off switch),
+  `DRAW_BOARD_SIDE` and `CHIP_SIDE` (`left` / `right` / `none`, chips also `behind`; `none` drops the arrows and
+  keeps the reminder), `DRAW_BOARD_LOCATION` and `CHIP_LOCATION` (said after the arrows when given),
+  `CHIP_ROUTE` (turn-by-turn beats), `CHIP_CODE`, `CHIP_BAND`, `SIGNAGE_TEXT` (every line; a local dict only
+  needs the lines it changes) and `MIRROR_X` (honoured in one place, `signage.side_sign`).

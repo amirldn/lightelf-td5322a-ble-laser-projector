@@ -60,7 +60,8 @@ family**. It can't be masked (blackouts, double-sends and blank frames all faile
 - Points `[x, y, colour, control]`, inside ±340, colour 0 = blanked travel.
 - ≤ 160 points per frame (≈ 1.3 s to send). Countdown digits ≤ 45. Haze beams 6–40.
 - Single-stroke Hershey text (`art.text`, Futural cheapest). Prefer one continuous stroke over many pieces.
-- Motion presets: coin `{8:160}`, flip `{7:170}`, zoom `{7:170, 8:170}`, scroll `{9:150}`, warp `{11:140}`.
+- Motion presets: coin `{8:160}`, flip `{7:170}`, zoom `{7:170, 8:170}`, scroll `{9:150}` (comes back mirrored),
+  warp `{11:140}`, rotate `{6:150}`, grow `{5:30}`, fixed size `{4:100}`. All act about the centre of the frame.
 
 ## Verify on the wall, not in the log
 

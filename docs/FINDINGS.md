@@ -133,7 +133,22 @@ The draw command carries 13 "cnf" values that line up with the manual's DMX chan
 | 7 + 8 | both flipping reads as a zoom pulse | confirmed |
 | 9 / 10 | horizontal / vertical scroll (128–255 circular movement) | confirmed |
 | 11 | barrel warp / wave (2–255, 8 gears of 32) | confirmed |
-| 4, 5, 6, 12 | size, scale pulse, 2D rotation, auto draw-on (per the manual) | untested / "no visible effect" so far |
+| 4 | size: 0 full, 100 about half, 200 tiny | confirmed |
+| 5 | size animation: ~30 grows from a point to full size on a loop, ~70 shrinks on a loop, ~110 pulses | confirmed (160: no visible change) |
+| 6 | 2D rotation about the centre of the frame: 0–127 a fixed angle (32 = a quarter turn anticlockwise), 128–191 clockwise, 192–255 anticlockwise | confirmed |
+| 12 | auto draw-on (per the manual) | **no visible effect** at 40, 100, 140, 165, 190 or 230 |
+
+Two things to know before using these (webcam, `shows/signage.py`):
+
+- **The horizontal scroll (cnf 9) is a carousel, not a conveyor.** The frame travels right, wraps, and comes back
+  **mirrored**, travelling left. Fine for symmetric shapes; an arrow or a word points the wrong way half the time.
+  Values 0–127 freeze it somewhere on that carousel (a half-folded frame), so they aren't a usable x offset.
+  The vertical scroll (cnf 10) rolls the frame upwards and keeps left and right as drawn.
+- **Rotation and the size animations act on the whole frame about the centre of the wall.** A small shape drawn
+  off-centre orbits the centre instead of turning on the spot.
+
+**Orientation:** on this unit +x is the viewer's right and text reads normally (checked with an arrow and a
+letter). `shows/settings.py` has `MIRROR_X` for a projector that is set up mirrored.
 
 A frame "traces in" by itself as it arrives, which works as a free reveal effect.
 

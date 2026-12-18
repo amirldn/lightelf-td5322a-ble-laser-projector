@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import math
 import sys
+from pathlib import Path
 
 from lightelf import art
 from lightelf.program import Scene
@@ -246,6 +247,57 @@ def claude_lockup(pose: str = "up"):
     return art.combine(art.fit_point_budget(mark, 30), art.shift(word, left + 2 * radius + gap - min(xs), 0))
 
 
+# Anthropic's official Claude artwork, if you have it: put the press-kit SVGs (anthropic.com/press-kit) in this
+# gitignored folder as claude-spark.svg and claude-wordmark.svg. They are trademarks, so they are never committed;
+# without them the credits fall back to the drawn spark and the serif lockup above.
+CLAUDE_ART_DIR = Path(__file__).resolve().parent.parent / "logos" / "claude"
+
+
+def _claude_svg(name: str):
+    path = CLAUDE_ART_DIR / name
+    return path if path.is_file() else None
+
+
+def _warm(points: list[list[int]], radius: float, cx: float = 0, cy: float = 0):
+    """Colour a spark like the clay original as near as the laser can: yellow heart, red tips."""
+    return [[x, y, (C["yellow"] if math.hypot(x - cx, y - cy) < radius * 0.5 else C["red"]) if c else 0, *rest]
+            for x, y, c, *rest in points]
+
+
+def official_spark(radius: float = 230):
+    """The press-kit Claude spark traced from its SVG outline; the drawn spark if the file is missing."""
+    path = _claude_svg("claude-spark.svg")
+    if path is None:
+        return spark(radius)
+    return _warm(art.svg_points(str(path), 7, size=round(radius * 2), budget=120), radius)
+
+
+def claude_wordmark():
+    """The real Claude lettering on its own (outline, traced from the press-kit wordmark), kept near 100 points so
+    it sits solid on the wall (the 150-point lockup flickered on camera); the serif lockup if the file is missing."""
+    path = _claude_svg("claude-wordmark.svg")
+    if path is None:
+        return claude_lockup()
+    from dataclasses import replace
+    from lightelf import svg
+    drawing = svg.read_svg(str(path))
+    letters = replace(drawing, segments=tuple(s for s in drawing.segments
+                                             if min(px for px, _ in s.points) > drawing.view_box[2] * 0.2))
+    segments = svg.prepare_laser_segments(svg.transform_segments(letters, size=670, y=0),
+                                          color_map={c: C["white"] for c in range(1, 8)})
+    fitted = svg.fit_segments_to_point_budget(segments, max_points=105, steps_per_segment=2, initial_tolerance=1.0)
+    return svg.drawing_to_points(fitted, steps_per_segment=2)
+
+
+def spark_pose(pose: str = "up", radius: float = 150):
+    """The official spark alone, upright or taking a bow (squashed and tipped forward), about 90 points."""
+    path = _claude_svg("claude-spark.svg")
+    mark = _warm(art.svg_points(str(path), 7, size=round(radius * 2), budget=92), radius) if path else spark(radius)
+    if pose == "bow":
+        mark = [[round(x + 0.4 * y), round(y * 0.5) - 40, c, *rest] for x, y, c, *rest in mark]
+    return mark
+
+
 def happy_new_year_card():
     """The sign-off: a small spark over "Happy New Year" in script."""
     return art.combine(mini_spark(48, y=150), fine_words("Happy New Year", "yellow", 125, "Script", 134, y=-40))
@@ -266,7 +318,7 @@ def _hype(start: float) -> list[Cue]:
 
 def _credits(start: float) -> list[Cue]:
     """The sign-off, played like film credits: two title cards, a drum-roll of dark, then the spark pops in,
-    spins, bounces, stands beside its serif name, takes a bow and wishes the room a happy new year. About 26 s."""
+    spins, bounces, shows its name, takes a bow and wishes the room a happy new year. About 26 s."""
     return [
         blackout(start, "Credits: dark"),
         frame(start + 2, "this laser show...", fine_words("this laser show", "white", 125, "Times Italic", 158)),
@@ -274,11 +326,11 @@ def _credits(start: float) -> list[Cue]:
         blackout(start + 8, "Drum roll: dark"),
         frame(start + 9.5, "A spark appears", spark(60)),
         frame(start + 10.2, "...grows", spark(140)),
-        frame(start + 10.9, "The Claude spark, spinning in", spark(260), {8: 235}),
-        frame(start + 13.6, "The spark bounces (zoom pulse)", spark(230), {7: 185, 8: 185}),
-        frame(start + 16.6, "...and takes its place beside its name: Claude", claude_lockup()),
-        frame(start + 18.6, "The spark takes a bow", claude_lockup("bow")),
-        frame(start + 20.3, "...and up", claude_lockup()),
+        frame(start + 11.6, "The Claude spark, spinning in", official_spark(260), {8: 235}),
+        frame(start + 13.6, "The spark bounces (zoom pulse)", official_spark(230), {7: 185, 8: 185}),
+        frame(start + 16.6, "...and its name: Claude", claude_wordmark()),
+        frame(start + 18.6, "The spark takes a bow", spark_pose("bow")),
+        frame(start + 20.3, "...and up", spark_pose()),
         frame(start + 22.2, "Happy New Year, from Claude (gentle wave)", happy_new_year_card(), {11: 110}),
     ]
 

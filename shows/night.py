@@ -9,6 +9,9 @@ Layers
                15-minute waves: build to a crest, land a "moment" on the quarter hour (:00 the A-Knot, :15/:45
                the name or the mark, :30 a haze showcase), drop back to calm. Every phase change is a dark beat,
                a logo sting and the new phase's quietest scene. See docs/show-craft.md.
+  * signage    every now and then, in the trough between two moments (SIGNS below): wayfinding to the
+               "draw yourself" board, mostly before midnight, and to the take-home chips, mostly after
+               (shows/signage.py). Soft, so it can never displace a hard cue or enter the countdown's lock.
 Deterministic for a given SEED, so a dry run equals the night until the first live override.
 """
 
@@ -23,7 +26,7 @@ from pathlib import Path
 from lightelf import art, show
 from lightelf.program import Scene
 from lightelf.show import Cue, blackout, builtin, frame, program
-from shows import beams, brand, choreo, geometry, nye_countdown
+from shows import beams, brand, choreo, geometry, nye_countdown, settings, signage
 from shows.scenes import SCENES, SceneDef
 from shows.nye_countdown import words
 from shows.settings import PARTY_NAME
@@ -96,6 +99,28 @@ FAMILY_BLOCK_SECONDS = 45 * 60
 # Program-mode equivalents in shows/program_picks.json.
 BANNED_FAMILIES = {"christmas", "animation", "outdoor"}
 PROGRAM_FILE = Path(__file__).with_name("program_picks.json")
+
+
+# --- signage ----------------------------------------------------------------------
+# (time, signage scene). Every slot sits at :07, :22, :37 or :52, the trough between two quarter-hour moments,
+# and clear of every anchor and of the countdown's lock (tests/test_signage.py checks). The board leads the
+# evening, with the hours left to draw this year's you after each hours-to-go anchor; the chips are introduced
+# twice early, come back once the celebration is over, and take over as people start to leave (from ~01:00),
+# closing the night with three last calls. No scene repeats within ~90 minutes.
+SIGNS = [
+    ("18:37", "draw_portrait"), ("19:22", "draw_ask"), ("20:07", "draw_beam"), ("20:37", "chip_flip"),
+    ("20:52", "draw_frame"), ("21:07", "draw_hours"), ("21:52", "draw_portrait"), ("22:07", "draw_hours"),
+    ("22:37", "chip_door"), ("22:52", "draw_ask"), ("23:07", "draw_hours"), ("23:37", "draw_beam"),
+    ("00:22", "chip_flip"), ("00:37", "draw_hours"), ("01:07", "chip_route"), ("01:22", "draw_frame"),
+    ("01:37", "chip_exit"), ("02:07", "chip_forgot"), ("02:22", "draw_portrait"), ("02:37", "chip_door"),
+    ("03:07", "chip_route"), ("03:37", "chip_exit"), ("04:07", "chip_flip"), ("04:22", "chip_route"),
+    ("04:37", "chip_last_call"), ("04:47", "chip_exit"), ("04:54", "chip_last_call"),
+]
+SIGN_LATE_SECONDS = 8 * 60   # a slot that could not play within this long (an anchor, a late start) is dropped
+
+
+def sign_slots() -> list[tuple[float, str]]:
+    return sorted((clock(hhmm), name) for hhmm, name in SIGNS) if settings.SIGNAGE else []
 
 
 # --- the pool -------------------------------------------------------------------
@@ -211,6 +236,7 @@ class NightPlan:
         self.interlude = 0
         self.scene_plays = {name: 0 for name in SCENES}
         self.last_kind: str | None = None
+        self.signs = sign_slots()
         built = show.build(countdown())
         self._lock = (built[0].send_start - 15, built[-1].at + 120)
 
@@ -240,6 +266,8 @@ class NightPlan:
             self._choose_family(phase, t, change=True)   # block over: one title card, then a new family
         if self.queue:
             pass   # finish what is queued (a moment, a piece, a transition) first
+        elif self._sign_due(t) and room > self._sign_seconds(phase, t) + 5:
+            self._queue_sign(phase, t)
         elif phase.moments and t >= self.next_moment and room > 60:
             self._moment(phase, t)
         elif self.fill_since_piece >= INTERLUDES[self.interlude % 2] and room > 75:
@@ -313,6 +341,21 @@ class NightPlan:
             kinds = ("type", "knot")[self.moment_count % 2:][:1]
         self.moment_count += 1
         self._queue_scene(phase, t, kinds=kinds, energy=hi, why=f"moment :{minute:02d}")
+
+    def _sign_due(self, t: float) -> bool:
+        while self.signs and t - self.signs[0][0] > SIGN_LATE_SECONDS:
+            self.signs.pop(0)
+        return bool(self.signs) and t >= self.signs[0][0]
+
+    def _sign_seconds(self, phase: Phase, t: float) -> float:
+        return signage.seconds(signage.build(self.signs[0][1], phase.palette, t))
+
+    def _queue_sign(self, phase: Phase, t: float) -> None:
+        """Signage between two scenes: it keeps its own colours, and leaves the energy wave where it was."""
+        _, name = self.signs.pop(0)
+        self.scene_plays[name] += 1
+        energy = min(phase.energy[1], signage.SCENES[name][1])
+        self.queue += self._steps(signage.build(name, phase.palette, t), f"signage {name}", energy, name)
 
     def _queue_scene(self, phase: Phase, t: float, *, kinds: tuple | None = None, energy: float | None = None,
                      name: str | None = None, why: str | None = None) -> None:

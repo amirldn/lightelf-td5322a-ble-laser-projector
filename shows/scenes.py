@@ -3,7 +3,8 @@
 A scene is a short run of Steps (drawn frames, Program sequences, dark beats) with its own small arc. The night
 (shows/night.py) is built from scenes, with single looks only as interludes between them (docs/show-craft.md A1).
 
-Kinds: beam (haze aerials), geometry, knot (the A-Knot), type (the party name), safari, fire (after midnight).
+Kinds: beam (haze aerials), geometry, knot (the A-Knot), type (the party name), safari, fire (after midnight),
+and sign (wayfinding, shows/signage.py: no phase lists that kind, so the night only plays it at its own times).
 `after_midnight` scenes are held back until the countdown is over; `only` limits a scene to named phases.
 """
 
@@ -12,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable
 
-from shows import beams, brand, geometry, safari
+from shows import beams, brand, geometry, safari, signage
 from shows.brand import Step, dark, seq
 
 
@@ -68,6 +69,8 @@ def _build() -> dict[str, SceneDef]:
     for name, (factory, energy, tags) in safari.SET_PIECES.items():
         only = ("sunrise",) if "dawn" in tags else ("sundowner",) if "dusk" in tags else ()
         add(name, (lambda palette, f=factory: f()), energy, "safari", tags, only=only)
+    for name, (_, energy, family) in signage.SCENES.items():
+        add(name, (lambda palette, n=name: signage.build(n, palette)), energy, "sign", {"signage", family})
     add("fireworks_show", fireworks_show, 5, "fire", {"festive"}, after_midnight=True)
     add("year_one", year_one, 4, "type", {"festive", "brand"}, after_midnight=True)
     add("last_orders", last_orders, 2, "type", {"time", "brand"}, only=("sundowner", "into_the_wild", "build"))

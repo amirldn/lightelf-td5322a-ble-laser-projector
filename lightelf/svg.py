@@ -257,6 +257,14 @@ def path_segments(d: str, color: int, curve_samples: int, arc_samples: int) -> l
     start = (0.0, 0.0)
     current_points: list[tuple[float, float]] = []
     segments: list[SvgSegment] = []
+    last_cubic: tuple[float, float] | None = None  # second control point of the previous C/S, for S
+    last_quad: tuple[float, float] | None = None   # control point of the previous Q/T, for T
+
+    def reflect(control: tuple[float, float] | None) -> tuple[float, float]:
+        """Smooth curves (S/T) mirror the previous control point about the current point."""
+        if control is None:
+            return current
+        return 2 * current[0] - control[0], 2 * current[1] - control[1]
 
     def is_command(value: str) -> bool:
         return bool(re.match(r"^[A-Za-z]$", value))
@@ -288,6 +296,10 @@ def path_segments(d: str, color: int, curve_samples: int, arc_samples: int) -> l
             raise ValueError("path data starts without a command")
         relative = command.islower()
         op = command.upper()
+        if op not in ("C", "S"):
+            last_cubic = None
+        if op not in ("Q", "T"):
+            last_quad = None
 
         if op == "M":
             finish()
@@ -315,13 +327,26 @@ def path_segments(d: str, color: int, curve_samples: int, arc_samples: int) -> l
                 p2 = point(relative)
                 p3 = point(relative)
                 current_points.extend(cubic(current, p1, p2, p3, curve_samples))
-                current = p3
+                current, last_cubic = p3, p2
+        elif op == "S":
+            while index < len(tokens) and not is_command(tokens[index]):
+                p1 = reflect(last_cubic)
+                p2 = point(relative)
+                p3 = point(relative)
+                current_points.extend(cubic(current, p1, p2, p3, curve_samples))
+                current, last_cubic = p3, p2
         elif op == "Q":
             while index < len(tokens) and not is_command(tokens[index]):
                 p1 = point(relative)
                 p2 = point(relative)
                 current_points.extend(quadratic(current, p1, p2, curve_samples))
-                current = p2
+                current, last_quad = p2, p1
+        elif op == "T":
+            while index < len(tokens) and not is_command(tokens[index]):
+                p1 = reflect(last_quad)
+                p2 = point(relative)
+                current_points.extend(quadratic(current, p1, p2, curve_samples))
+                current, last_quad = p2, p1
         elif op == "A":
             while index < len(tokens) and not is_command(tokens[index]):
                 rx = number()
