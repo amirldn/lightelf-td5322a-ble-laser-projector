@@ -242,7 +242,7 @@ class Score(motion.Score):
         y, h = (0, 200) if digits == 4 else (150, 190)
         if hands:
             laser = {"gold": "yellow", "violet": "purple", "fire": "red"}   # scheme names -> the projector's own
-            frames = [P("fingers", i, (laser.get(colors[i % len(colors)], colors[i % len(colors)]),) * 2, 210 if digits == 4 else 170, y=(0 if digits == 4 else 120))
+            frames = [P("fingers", i, (laser.get(colors[i % len(colors)], colors[i % len(colors)]),) * 2, 210 if digits == 4 else 170, y=(0 if digits == 4 else 160))
                       for i in range(digits)]
         else:
             frames = [digit(i + 1, xs[i], colors[i % len(colors)], h, y, budget=10) for i in range(digits)]
@@ -258,7 +258,7 @@ class Score(motion.Score):
             # one, landing between them (the 3 a touch late, the word a touch early)
             text, look = shout
             # 26 points is the least that keeps every letter whole; under a hand it sits a little lower
-            word = art.shift(motion.lettering(text, look.font, look.scheme, 210, budget=26, width=300), dy=-120 if hands else -90)
+            word = art.shift(motion.lettering(text, look.font, look.scheme, 210, budget=26, width=300), dy=-160 if hands else -90)
             named = f"'{text}'" if text == SHOUT else "the page's word"   # a word from the lyrics page stays out of labels
             frames[-1] = frames[-1] + word
             lands[-1] += 0.5 * (bar(n, SHOUT_AT[n] if shout_at is None else shout_at) - lands[-1])
