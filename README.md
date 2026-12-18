@@ -303,6 +303,10 @@ Read more:
   artists and the big NYE countdowns) and how each principle is applied on this hardware.
 - **[docs/countdown-design.md](docs/countdown-design.md)** and **[docs/night-design.md](docs/night-design.md)**: how
   the shows were designed.
+- **[The look library](https://amirldn.github.io/lightelf-td5322a-ble-laser-projector/library.html)**: every reusable
+  look (383 of them: pictograms, beam patterns, text entrances, haze looks, geometry, sequences, logo looks, scenes)
+  in one registry, `shows/library.py`, with a searchable gallery. Every music show and the all-night set draw from
+  it; [docs/LIBRARY.md](docs/LIBRARY.md) says how to use it.
 - **Claude Code skills** (`.claude/skills/`), so an AI agent can pick up where we left off:
   - [lightelf-laser](.claude/skills/lightelf-laser/SKILL.md): drive the projector safely, and find out new things
     about it (reading the vendor app, labelled webcam tests).

@@ -40,6 +40,26 @@ other reusable looks rather than drawing one-offs; a look made for one song or m
 the whole night. `music-laser-show` → "Pictures first, on the words" has the mechanics and its
 `references/run-pictures.md` the worked example.
 
+## The shared look library (`shows/library.py`)
+
+Every reusable look (pictograms, beam patterns, text entrances, haze looks, geometry, reel looks, Program
+sequences, logo/name looks, safari pieces, countdown pieces, whole scenes) is registered once with a stable id
+(`icon:heart`, `beam:lattice`, `text:coin`, `haze:liquid_sky`, `seq:lighthouse`, `logo:knot_halo`), an energy
+1-5 and tags, and builds the same way: `library.get(id).cues(at, colors=..., text=...)`. Find and pick with
+`library.find(kind=..., tags=..., energy=...)` and the seeded `library.pick(seed, ..., avoid=recent)`.
+
+- **Reach for the library first**, and add to it rather than writing a one-off: a look made for one song or one
+  moment of the night is then there for every show. Register new looks in `shows/library.py` and refresh the id
+  snapshot (`python -m tools.library ids --write`); a test fails if a look in the source modules isn't registered.
+- **Browse it**: `python -m tools.library list --kind icon --tag party`, `python -m tools.library show icon:heart`,
+  or the gallery page (`docs/library.html`, on the Pages site) with stills, animations, filters and search.
+  `docs/LIBRARY.md` has the guide and the generated catalogue.
+- After adding looks, regenerate the public gallery with `python -m tools.library gallery`: it renders from a clean
+  checkout so nothing private can leak (see `publish-laser-repo`), then check the contact sheets by eye.
+
+The all-night set already draws its fill from it (`shows/night.py`: haze/geometry/sequence looks by energy and
+tags, plus short icon, beam and reel "stings" between them; `STINGS = False` turns those off).
+
 ## Hype, credits and sign-off moments
 
 - A hype line ("ARE YOU READY") works in the last minutes before the count: short words, big, one per beat, with

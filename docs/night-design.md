@@ -165,6 +165,10 @@ Supersedes the "Shape", "Moments" and "Countdown fit" rows above. Principles: [s
   (`shows/choreo.py`), or darkness. Kinds: `beam` (haze aerials, `shows/beams.py`), `geometry`
   (`shows/geometry.py`), `knot` and `type` (`shows/brand.py`), `safari` (`shows/safari.py`), `fire` (after
   midnight). Single looks from the picks only play as **interludes**, one or two between scenes.
+  Our own interludes come from the look library (`shows/library.py`, [LIBRARY.md](LIBRARY.md)): sequences, haze
+  looks and geometry at full length, and now and then a short **sting** (a pictogram stepping through its
+  animation for 8-12 s, a beam pattern for 8 s, a reel sequence for 16 s; nothing that strobes). `STINGS = False`
+  in `shows/night.py` turns them off.
 * **Scene choice**: must fit the phase's energy range and kinds; then weighted towards the energy wanted now,
   the least-played scene, and a different kind from the last one (beams lead, then a picture, then beams).
 * **Energy runs in waves, not a ramp.** Inside a phase the target climbs from the phase's low to its high across

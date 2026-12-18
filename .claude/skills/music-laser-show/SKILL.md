@@ -98,6 +98,26 @@ Build a new song on this kit rather than from scratch. `shows/delilah.py` scores
 - **Songs by name.** Register the module in `shows/songs.py`; then `tools.render_video --song <name>` and
   `tools.music --song <name>` find it.
 
+## The shared look library (`shows/library.py`)
+
+Every reusable look (pictograms, beam patterns, text entrances, haze looks, geometry, reel looks, Program
+sequences, logo/name looks, safari pieces, countdown pieces, whole scenes) is registered once with a stable id
+(`icon:heart`, `beam:lattice`, `text:coin`, `haze:liquid_sky`, `seq:lighthouse`, `logo:knot_halo`), an energy
+1-5 and tags, and builds the same way: `library.get(id).cues(at, colors=..., text=...)`. Find and pick with
+`library.find(kind=..., tags=..., energy=...)` and the seeded `library.pick(seed, ..., avoid=recent)`.
+
+- **Reach for the library first**, and add to it rather than writing a one-off: a look made for one song or one
+  moment of the night is then there for every show. Register new looks in `shows/library.py` and refresh the id
+  snapshot (`python -m tools.library ids --write`); a test fails if a look in the source modules isn't registered.
+- **Browse it**: `python -m tools.library list --kind icon --tag party`, `python -m tools.library show icon:heart`,
+  or the gallery page (`docs/library.html`, on the Pages site) with stills, animations, filters and search.
+  `docs/LIBRARY.md` has the guide and the generated catalogue.
+- After adding looks, regenerate the public gallery with `python -m tools.library gallery`: it renders from a clean
+  checkout so nothing private can leak (see `publish-laser-repo`), then check the contact sheets by eye.
+
+In a song, `Score.look(bar, id, beats=..., colors=..., text=...)` places any library look on a bar, fitted to the
+tempo.
+
 ## Lessons from the Delilah rebuild
 
 - **A full line of text costs about 1.25 s to send**, and the projector draws it in as it arrives. So:

@@ -1,7 +1,8 @@
 """The whole party night, 18:00 -> 05:00, no gaps. The plan side of docs/night-design.md.
 
 Layers
-  * curation   shows/night_picks.json: energy 1-5 + tags + gates per effect (the only file the show reads)
+  * curation   shows/night_picks.json: energy 1-5 + tags + gates per built-in effect; every look of our own
+               comes from the shared library (shows/library.py), picked by kind, tags and energy
   * hard cues  anchors at exact times (welcome, hours-to-go, minutes-to-go, the countdown, 2027, goodbye)
   * soft cues  generated live, one at a time, by next_soft(). The night is built from authored SCENES
                (shows/scenes.py: haze, geometry, A-Knot, party-name type, safari, fireworks), with one or two
@@ -9,6 +10,8 @@ Layers
                15-minute waves: build to a crest, land a "moment" on the quarter hour (:00 the A-Knot, :15/:45
                the name or the mark, :30 a haze showcase), drop back to calm. Every phase change is a dark beat,
                a logo sting and the new phase's quietest scene. See docs/show-craft.md.
+  * stings     among the interludes, short looks from the library tagged `sting` (STINGS below): a pictogram
+               that steps through its animation, a beam pattern or a reel sequence on the 120 BPM pulse.
   * signage    every now and then, in the trough between two moments (SIGNS below): wayfinding to the
                "draw yourself" board, mostly before midnight, and to the take-home chips, mostly after
                (shows/signage.py). Soft, so it can never displace a hard cue or enter the countdown's lock.
@@ -26,7 +29,7 @@ from pathlib import Path
 from lightelf import art, show
 from lightelf.program import Scene
 from lightelf.show import Cue, blackout, builtin, frame, program
-from shows import beams, brand, choreo, geometry, nye_countdown, settings, signage
+from shows import brand, choreo, library, nye_countdown, settings, signage
 from shows.scenes import SCENES, SceneDef
 from shows.nye_countdown import words
 from shows.settings import PARTY_NAME
@@ -35,6 +38,10 @@ EVENT_MIDNIGHT = datetime(2027, 1, 1, 0, 0)   # local; never inferred
 HAZE = True                                    # haze machine confirmed: beam looks + outdoor effects on
 HAZE_WEIGHT = 2                                # haze-tagged picks are this many times likelier with haze on
 SEED = 2027
+STINGS = True                                  # short library looks (icons, beam patterns, reel sequences) in the fill
+STING_WEIGHT = 0.5                             # how likely a sting is next to a full-length look of the same energy
+STING_SECONDS = {"icon": 4.0, "beam": 8.0, "reel": 16.0}   # icon: per step (three at most); the others: in all
+FILL_KINDS = ("seq", "haze", "geo")            # library kinds that fill the gaps between scenes at full length
 PICKS_FILE = Path(__file__).with_name("night_picks.json")
 H = 3600.0
 
@@ -127,7 +134,7 @@ def sign_slots() -> list[tuple[float, str]]:
 
 @dataclass
 class Item:
-    id: str                          # "line:25" (built-in) or "look:fan_swing" (our frame)
+    id: str                          # "line:25" (built-in), or a library id: "haze:fan_swing", "icon:heart"
     energy: int
     tags: set
     sound_ok: bool = True
@@ -137,7 +144,8 @@ class Item:
     @property
     def family(self) -> str | None:
         """Built-in family ("line", ...), or None for our own frames (which never change family)."""
-        return None if self.id.startswith(("look:", "geo:", "prog:", "seq:")) else self.id.partition(":")[0]
+        family = self.id.partition(":")[0]
+        return family if family in ("line", "animation", "christmas", "outdoor") else None
 
 
 def load_items() -> list[Item]:
@@ -156,12 +164,12 @@ def load_items() -> list[Item]:
     for key, e in json.loads(PROGRAM_FILE.read_text())["looks"].items():
         items.append(Item(key, e["energy"], set(e["tags"]), False,
                           clock(e["not_before"]) if "not_before" in e else None, e["note"]))
-    for name, (_, energy, tags, note) in choreo.SEQUENCES.items():   # keyframed loops the projector plays itself
-        items.append(Item(f"seq:{name}", energy, set(tags) | {"seq"}, False, note=note))
-    for name, (_, energy, _) in beams.LOOKS.items():
-        items.append(Item(f"look:{name}", energy, {"beam", "haze", "look"}, False, note=name.replace("_", " ")))
-    for name, (_, energy, _, tags) in geometry.LOOKS.items():
-        items.append(Item(f"geo:{name}", energy, {"geometry", "look"} | set(tags), False, note=name.replace("_", " ")))
+    for kind in FILL_KINDS:                          # keyframed loops, haze looks, geometry: our own looks
+        for entry in library.find(kind=kind):
+            items.append(Item(entry.id, entry.energy, set(entry.base), False, note=entry.note))
+    if STINGS:                                       # no flashing: an all-night fill is not a drop
+        for entry in library.find(kind=tuple(STING_SECONDS), tags={"sting"}, exclude={"strobe"}):
+            items.append(Item(entry.id, entry.energy, set(entry.base), False, note=entry.note))
     return items
 
 
@@ -441,22 +449,21 @@ class NightPlan:
             weights = [1] * len(fresh)
         if self.haze:  # with haze in the room, beam-friendly looks are the stars of the night
             weights = [w * HAZE_WEIGHT if "haze" in i.tags else w for w, i in zip(weights, fresh)]
+        weights = [w * STING_WEIGHT if "sting" in i.tags else w for w, i in zip(weights, fresh)]
         item = self.rng.choices(fresh, weights)[0]
         self.high_streak = self.high_streak + 1 if item.energy >= 4 else 0
         hold = self.rng.uniform(*phase.hold) * (0.8 if item.energy >= 4 else 1.0)
         return self._item_cue(item, phase, t, hold)
 
     def _item_cue(self, item: Item, phase: Phase, t: float, hold: float) -> Cue:
-        if item.id.startswith("look:"):
-            step = beams.look_step(item.id[5:], hold)
-            return frame(0, f"{phase.name}: haze {step.label}", step.points, step.motion,
-                         hold=hold, id=item.id, energy=item.energy)
-        if item.id.startswith("geo:"):
-            points, motion, _ = geometry.look(item.id[4:])
-            return frame(0, f"{phase.name}: {item.note}", points, motion, hold=hold, id=item.id, energy=item.energy)
-        if item.id.startswith("seq:"):
-            return program(0, f"{phase.name}: {item.note}", choreo.scenes(item.id[4:]), hold=hold, id=item.id,
-                           energy=item.energy)
+        kind = item.id.partition(":")[0]
+        if "sting" in item.tags:
+            return self._sting(item, phase)
+        if kind in FILL_KINDS:
+            cue = library.get(item.id).cues(0, hold=hold)[0]
+            look = cue.label.partition(": ")[2]
+            cue.label = f"{phase.name}: haze {look}" if kind == "haze" else f"{phase.name}: {look}"
+            return cue
         if item.id.startswith("prog:"):
             e = self.program_looks[item.id]
             scene = Scene(e["group"], e["picture"], 25, e.get("channels", {}))
@@ -467,6 +474,19 @@ class NightPlan:
         return builtin(0, f"{phase.name}: {item.note or item.id}", family, int(index),
                        color="jump" if jump else "original", size=phase.size, speed=phase.speed,
                        sound=sound, hold=hold, id=item.id, energy=item.energy)
+
+    def _sting(self, item: Item, phase: Phase) -> Cue:
+        """A short look from the library between two longer ones: a pictogram stepping through its animation in
+        the phase's colours (its later steps are queued behind the first), or beams on the 120 BPM pulse."""
+        entry, kind = library.get(item.id), item.id.partition(":")[0]
+        if kind == "icon":
+            steps = min(3, entry.step_count)
+            cues = entry.cues(0, hold=STING_SECONDS[kind] * steps, beats=2 * steps, label=f"{phase.name}: sting",
+                              colors=(brand.PALETTES[phase.palette][0], "white"), size=260)
+        else:
+            cues = entry.cues(0, hold=STING_SECONDS[kind], label=f"{phase.name}: sting", k=self.rng.randrange(3))
+        self.queue += cues[1:]
+        return cues[0]
 
     def _steps(self, steps: list[brand.Step], why: str, energy: int = 0, scene: str = "") -> list[Cue]:
         cues = []

@@ -828,6 +828,18 @@ class Score:
             self.frame(n, f"{label}:{quote} {step.note} ({look.font}, {look.scheme})", step.points, step.motion,
                        beat + step.beat, text=text)
 
+    def look(self, n: float, look_id: str, beat: float = 0, beats: float = 4, label: str | None = None, **how) -> list[show.Cue]:
+        """A look from the shared library (shows/library.py) by its id, landing on bar n + beat and given
+        `beats` at the song's tempo: s.look(16, "beam:lattice", colors=("blue", "white"), k=1),
+        s.look(24, "icon:heart", beats=4, colors=("red", "white")), s.look(32, "text:coin", beats=8, text=line).
+        how: colors, text, k, palette and anything else the entry takes. Returns the cues it added."""
+        from shows import library                  # the library wraps this module: imported here, not at the top
+        entry = library.get(look_id)
+        cues = entry.cues(self.bar(n, beat), grid=self.grid, beats=beats, label=label, **how)
+        for cue in cues:
+            self._add(cue, **({"text": how.get("text") if entry.kind == "text" else None} if cue.kind == show.FRAME else {}))
+        return cues
+
     def dark(self, at: float, label: str) -> show.Cue:
         return self._add(show.blackout(at, label))
 
