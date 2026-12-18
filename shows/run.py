@@ -227,7 +227,7 @@ class Score(motion.Score):
         return self._add(show.frame(at, f"{label}:{quote} ({font}, {look.scheme})", word + burst, motion_ or {5: 110}), text=text)
 
     def count(self, n: int, digits: int, label: str, colors, shout: tuple[str, Look] | None = None, shout_at: float | None = None,
-              pre: tuple[float, list] | None = None) -> None:
+              pre: tuple[float, list] | None = None, hands: bool = False) -> None:
         """The count into bar n + 1: every counted number its own small frame, complete as its syllable is heard
         (COUNT / COUNT4, measured). One frame per number, not one frame paced with blanked points: on the real
         laser a frame that is still arriving loops everything received so far, waits included, so numbers drawn
@@ -235,13 +235,19 @@ class Score(motion.Score):
         the projector wants 0.35 s between commands, and the syllables can be closer than that, so the numbers
         are placed back from the last one: each lands on its syllable or a little before it, never after.
         shout: the word shouted after a count of three, sharing the 3's frame (`shout_at` beats is when it is
-        heard; SHOUT_AT, measured, by default). pre: (seconds, points) of a picture that comes up with the 1, in its frame."""
+        heard; SHOUT_AT, measured, by default). pre: (seconds, points) of a picture that comes up with the 1, in its frame.
+        hands: count on a hand instead of digits, one more finger up on each number (the open hand is four)."""
         beats = COUNT4 if digits == 4 else COUNT
         xs = (-246, -82, 82, 246) if digits == 4 else (-200, 0, 200)
         y, h = (0, 200) if digits == 4 else (150, 190)
-        frames = [digit(i + 1, xs[i], colors[i % len(colors)], h, y, budget=10) for i in range(digits)]
+        if hands:
+            laser = {"gold": "yellow", "violet": "purple", "fire": "red"}   # scheme names -> the projector's own
+            frames = [P("fingers", i, (laser.get(colors[i % len(colors)], colors[i % len(colors)]),) * 2, 210 if digits == 4 else 170, y=(0 if digits == 4 else 120))
+                      for i in range(digits)]
+        else:
+            frames = [digit(i + 1, xs[i], colors[i % len(colors)], h, y, budget=10) for i in range(digits)]
         lands = [bar(n, b) for b in beats[:digits]]
-        whats = [str(i + 1) for i in range(digits)]
+        whats = [f"{i + 1} finger{'s' if i else ''} up" if hands else str(i + 1) for i in range(digits)]
         if pre:
             frames[0], whats[0] = pre[1] + frames[0], "1, with the picture"
         # a gentle wave, not the size pulse (cnf 5): a frame up for half a second is caught mid-pulse, sometimes as
@@ -251,11 +257,12 @@ class Score(motion.Score):
             # the voice puts the 3 and the shout ~0.27 s apart, closer than two frames can land: they share
             # one, landing between them (the 3 a touch late, the word a touch early)
             text, look = shout
-            word = art.shift(motion.lettering(text, look.font, look.scheme, 210, budget=26, width=300), dy=-90)
+            # 26 points is the least that keeps every letter whole; under a hand it sits a little lower
+            word = art.shift(motion.lettering(text, look.font, look.scheme, 210, budget=26, width=300), dy=-120 if hands else -90)
             named = f"'{text}'" if text == SHOUT else "the page's word"   # a word from the lyrics page stays out of labels
             frames[-1] = frames[-1] + word
             lands[-1] += 0.5 * (bar(n, SHOUT_AT[n] if shout_at is None else shout_at) - lands[-1])
-            whats[-1] = f"3 and {named} as it is shouted ({look.font}, {look.scheme})"
+            whats[-1] = f"{'3 fingers' if hands else '3'} and {named} as it is shouted ({look.font}, {look.scheme})"
             motions[-1] = {11: 60}
         send = [show.build([show.frame(10.0, "", f, m)])[0].seconds for f, m in zip(frames, motions)]
         room = show.COMMAND_GAP_SECONDS + show.MIN_SLACK_SECONDS + 0.01
@@ -617,7 +624,8 @@ def _closing_in(s: Score) -> None:
     s.riser(68, "Closing in: the box strobes, a step smaller every flash", wall(0), 4, 0.3, 0.2, between=echo)
     s.riser(69, "Closing in: tighter", wall(1), 4, 0.2, 0.1, between=echo)
     s.riser(70, "Closing in: flat out, red in it", wall(2), 3.3, 0.1, 0.1)
-    s.count(71, 3, "The count", ("white", "violet", "red"), (_shout_word(s, "shout 1"), Look("hit", "Futural", "fire")))
+    s.count(71, 3, "The count, on a hand", ("white", "violet", "red"), (_shout_word(s, "shout 1"), Look("hit", "Futural", "fire")),
+            hands=True)
     s.dark(s.last(bar(72)).at + SEND_GAP + 0.07, "the fake drop: nothing")
 
 

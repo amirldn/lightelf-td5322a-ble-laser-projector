@@ -1,7 +1,8 @@
 """The music shows, by name: `tools.render_video --song run`, `tools.music --song delilah`.
 
-Two tiers. A bespoke show is a module scored by hand (shows/delilah.py and shows/run.py are the two to copy
-from). A lite show is an entry in shows/lite_songs.json, built by rule from the song's analysis and the look
+Two tiers. Story ("full max story mode", shows/delilah.py) is scored by hand round a storyboard. Lite is the
+standard, held to MPH's Run (shows/run.py, also scored by hand, the benchmark); a lite song is an entry in
+shows/lite_songs.json, built by rule from the song's analysis and the look
 library (shows/lite.py, `python -m tools.lite <slug>`). Either way `load(name)` gives TITLE, ARTIST, AUDIO (the
 private MP3's path), DURATION, BPM, BAR0, BAR, SECTIONS, and the functions cues(lyrics=None), where(seconds) and
 slot_report(lyrics, words). SPOTIFY maps a Spotify track id to the show that plays when that track is playing

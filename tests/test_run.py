@@ -5,6 +5,8 @@ text shaped like the pasted lyrics page (torn first header included): the song's
 import re
 import unittest
 
+from lightelf import art
+
 from lightelf import show
 from shows import lyrics, motion, run, songs
 
@@ -174,7 +176,7 @@ def counted(n: int) -> list:
 class Count(unittest.TestCase):
     def test_each_number_is_its_own_frame_on_its_syllable(self):
         """One frame per number (a frame paced with blanked points showed its numbers late or not at all on
-        the real laser): each whole on its counted syllable or up to 0.15 s before it, never after."""
+        the real laser): each whole on its counted syllable or up to 0.15 s before it (0.2 s on a hand), never after."""
         for n, beats in ((23, run.COUNT), (71, run.COUNT), (31, run.COUNT4), (83, run.COUNT4)):
             frames = counted(n)
             self.assertEqual([c.text.split()[0] for c in frames], [str(i + 1) for i in range(len(beats))], f"bar {n}")
@@ -183,11 +185,14 @@ class Count(unittest.TestCase):
                 if len(beats) == 3 and i == 2:                  # the 3 shares its frame with the shout
                     self.assertTrue(run.bar(n, beat) < cue.at < run.bar(n, run.SHOUT_AT[n]), f"bar {n}: 3")
                 else:
-                    self.assertTrue(-0.005 <= early <= 0.15, f"bar {n}: {i + 1} lands {early:+.2f} s early")
+                    # a hand is heavier to send than a digit, so a count on a hand starts up to 0.2 s ahead (never late)
+                    limit = 0.2 if "on a hand" in cue.label else 0.15
+                    self.assertTrue(-0.005 <= early <= limit, f"bar {n}: {i + 1} lands {early:+.2f} s early")
 
     def test_the_heart_comes_up_with_the_first_count(self):
         one = counted(23)[0]
-        self.assertGreater(len(one.points), 2 * len(counted(23)[1].points))   # the heart and the 1
+        self.assertTrue(any(p[2] == art.COLORS["red"] for p in one.points))     # the red heart rides with the 1
+        self.assertFalse(any(p[2] == art.COLORS["red"] for p in counted(23)[1].points))
         # it rides with the 1 (no room for a frame of its own), so it can be a little after its own word
         self.assertAlmostEqual(one.at, run.bar(22, 3.0), delta=0.15)
 

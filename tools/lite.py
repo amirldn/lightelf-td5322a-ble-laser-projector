@@ -152,7 +152,7 @@ def listing(log=print) -> None:
     have = shown()
     for path in sorted(MUSIC.glob("*.mp3")):
         name = have.get(path.name)
-        kind = "bespoke" if name in songs.BESPOKE else "lite" if name else "no show yet"
+        kind = ("story" if name == "delilah" else "lite, hand-scored") if name in songs.BESPOKE else "lite" if name else "no show yet"
         lyrics = "lyrics" if (MUSIC / f"{path.stem}-lyrics.txt").is_file() else "no lyrics"
         log(f"  {path.name:40s} {kind:12s} {name or '':20s} {lyrics}")
     for slug, config in lite.registry().items():

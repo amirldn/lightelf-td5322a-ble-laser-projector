@@ -266,12 +266,18 @@ pre-drop hook half a bar early. Measure the singing instead:
 
 ## Lite shows: the playlist tier
 
-A whole playlist cannot be scored by hand, so there are two tiers. **Bespoke** (`shows/delilah.py`, `shows/run.py`)
-is everything above: a storyboard, pictures drawn for the song, every bar placed. **Lite** (`shows/lite.py`) is
-built by rule from a measured analysis and the look library, and is meant to look like a bespoke show that nobody
-storyboarded: a picture and the word on most sung lines, patterns that change every bar or half bar in the drops,
-a riser and a blackout into every drop, the rainbow kept for the biggest one, credits at the end. Reach for it
-first for any new song; promote a song to bespoke only when it deserves a story.
+A whole playlist cannot be scored by hand, so there are two tiers, named the way the user names them:
+
+- **Lite** is the standard: MPH's Run (`shows/run.py`, hand-scored) is the benchmark it is held to, and
+  `shows/lite.py` builds it by rule. "Lite" is not "less": every lite song still gets the full analysis of its MP3
+  (tempo, bars, sections, drops, risers, vocal onsets) and its lyrics, a picture and the word on most sung lines,
+  patterns that change every bar or half bar in the drops, a riser and a blackout into every drop, the rainbow
+  kept for the biggest one, credits at the end.
+- **Story** ("full max story mode") is Fred again..'s Delilah (`shows/delilah.py`): a storyboard, a recurring
+  character, pictures drawn for that song, every bar placed by hand. Promote a song to story only when the user
+  asks or it plainly deserves one.
+
+Every song in the user's NYE playlist gets at least a lite show; the user supplies each MP3 and lyrics file.
 
 Per song (about 20 s of computer time, plus a look at the result):
 
