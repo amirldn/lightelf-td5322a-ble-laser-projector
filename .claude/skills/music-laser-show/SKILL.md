@@ -30,10 +30,17 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
    runs, its blackouts and where its changes sit within the beat, plus contact sheets to look at. Watch it in
    motion; stills hide the most important property (constant movement). See `references/reel-lessons.md` for
    what one strong reference taught us.
-5. **Write the show module** (`shows/<song>.py`, modelled on `shows/delilah.py`): constants for the grid,
+5. **Storyboard the pictures before writing cues.** Lay out the lyrics by section and index and, for each sung
+   line, write down the word that can be drawn, its picture (an existing icon, or a new one to draw), how that
+   picture changes on each repeat, and the beams that sit between the lines. Map the song's story onto pictures
+   across passes (in Run! the heart beats, then breaks, then becomes a skull on the line that asks if they're
+   dead). It's far cheaper to fix a storyboard than a scored show. See `references/run-pictures.md` for how
+   the first picture-led show was made.
+6. **Write the show module** (`shows/<song>.py`, modelled on `shows/run.py` for a picture-led show or
+   `shows/delilah.py` for a text-led one): constants for the grid,
    `bar(n, beat)`, the section list, then `cues()` returning the cue list. Keep text that belongs to the user
    (party name, logo) in `shows/settings_local.py`, never in the module.
-6. **Render and measure**:
+7. **Render and measure**:
    - Render the video with the song as its soundtrack: `.venv/bin/python -u -m tools.render_video --song delilah`
      (add `--haze` to see beams in the air, as in a hazy room). A new song is found by the name it has in
      `shows/songs.py`.
@@ -42,13 +49,14 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
      the lit figure to compare them with a phone clip.
    - Targets from a strong reference: lit motion **20-30** and **3-9** visible changes per second in every
      active section; only deliberate blackouts and breaths go quiet.
-   - Then extract frames around each drop and hook and look at them.
-7. **Validate**: `.venv/bin/python -m unittest discover`, the song's tests (copy `tests/test_delilah.py`), then a
+   - Then extract frames around each drop, hook and picture moment and look at them. For a picture-led show
+     also print the line-by-line picture table (`python -m shows.<song> --pictures`) and check each landing.
+8. **Validate**: `.venv/bin/python -m unittest discover`, the song's tests (copy `tests/test_delilah.py`), then a
    fake-laser run `.venv/bin/python -m tools.music --simulate` (it plays the audio, so only when the user is
    there to hear it).
-8. **Put the video in front of the user** (the review page artifact with timestamped notes works well when they
+9. **Put the video in front of the user** (the review page artifact with timestamped notes works well when they
    are away) and iterate on their notes.
-9. **On the real laser**, only when the user asks: `tools.music --send --address ...` from the Bluetooth-enabled
+10. **On the real laser**, only when the user asks: `tools.music --send --address ...` from the Bluetooth-enabled
    Terminal tab. If they use Bluetooth speakers, measure the speaker lag once and pass `--audio-delay`.
 
 ## The kit: `shows/motion.py`

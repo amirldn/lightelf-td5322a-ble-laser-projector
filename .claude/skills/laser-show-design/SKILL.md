@@ -30,6 +30,16 @@ hardware rules are in the `lightelf-laser` skill: one command per look, motion c
   anything Christmas and static, simple line illustrations ("tacky"), and liked motion-rich logo looks and a
   multi-colour year wave. Static pictures should at least move (draw on, sink, rise, flip).
 
+## Pictures and animation, not slideshows of words
+
+The same lesson as the music shows: words are expensive to send and read as slow, pictures are cheap and land
+fast. Messages, signs, hype and sign-offs work best as a picture plus a key word (a runner and "RUN", a heart
+that cracks, a map pin and "BY THE DOOR"), animated by sending its next step a beat or two later while the
+projector's own motion (pulse, warp, spin) moves it in between. Use the pictogram kit `shows/icons.py` and the
+other reusable looks rather than drawing one-offs; a look made for one song or moment should be available to
+the whole night. `music-laser-show` → "Pictures first, on the words" has the mechanics and its
+`references/run-pictures.md` the worked example.
+
 ## Hype, credits and sign-off moments
 
 - A hype line ("ARE YOU READY") works in the last minutes before the count: short words, big, one per beat, with
