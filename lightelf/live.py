@@ -8,6 +8,10 @@ The one invariant: a soft or operator cue is sent only if it finishes (plus the
 across the start of a lock window. Hard cues are never moved; one that can no
 longer land within show.LATE_TOLERANCE_SECONDS is skipped.
 
+Music (optional, lightelf/music.py): while Spotify plays a song that has a show, that song's cues take the
+soft layer's place, on the song's own clock. The set list's own hard cues give way to a playing song; lock windows
+(the countdown) and the hard cues inside them still win. The fill resumes when the song ends or stays paused.
+
 Clocks and links are swappable so the same runner drives the real night
 (ShowClock + BleLink) and offline simulation (VirtualClock + SimLink).
 """
@@ -40,6 +44,7 @@ GO_BIG_SECONDS = 300.0
 PLAN_ERROR_LIMIT = 5         # identical plan errors in a row before soft fill is switched off
 LINK_RETRY_MAX = 10.0        # backoff cap between reconnect attempts
 LINK_LOUD_EVERY = 5          # shout every N identical link failures
+MUSIC_POLL_CLEAR = 0.6       # no player read this close to a hard cue
 
 HELP = "keys: n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off)"
 
@@ -218,8 +223,10 @@ class BleLink:
 
 class LiveRunner:
     def __init__(self, plan, clock, link, *, log=print, end: float | None = None,
-                 draw_mode_switch: bool = False, pre_lock_check=None) -> None:
+                 draw_mode_switch: bool = False, pre_lock_check=None, music=None) -> None:
         self.plan = plan
+        self.music = music                            # lightelf.music.MusicLayer or None
+        self._music_active = False
         self.clock = clock
         self.link = link
         self.draw_mode_switch = draw_mode_switch
@@ -278,6 +285,10 @@ class LiveRunner:
                 await self._connect()
                 continue
             if nh is not None and now >= nh.send_start - 1e-6:
+                if self._song_owns(nh):
+                    self.hi += 1
+                    self.log(f"hard     {nh.label}: skipped, a song is playing (only the countdown beats a song)")
+                    continue
                 await self._play_hard(nh)
                 continue
             lock = self._lock_at(now)
@@ -287,6 +298,16 @@ class LiveRunner:
             if lock is None and now >= self.next_resync:
                 self._resync()
                 continue
+            if self.music is not None and lock is None:
+                if now >= self.music.next_poll:
+                    if self._clear_of_hard(now, MUSIC_POLL_CLEAR) or (nh is not None and self._song_owns(nh)):
+                        await self._poll_music(now)
+                    else:  # a read can take ~0.1 s: never just before a hard cue
+                        self.music.next_poll = (nh.at if nh else now) + 0.1
+                    continue
+                if self._music_active and not self.held and not self.panicked and now >= self.music.due() - 1e-6:
+                    await self._play_song()
+                    continue
             if lock is None and self._soft_active() and now >= self.soft_due:
                 await self._play_soft()
                 continue
@@ -325,12 +346,18 @@ class LiveRunner:
             return False
         return now + cue.seconds + COMMAND_GAP_SECONDS + show.SOFT_MARGIN_SECONDS <= self._next_lock_start(now)
 
+    def _song_owns(self, cue: Cue) -> bool:
+        """A playing song outranks the set list's own hard cues; only those inside a lock window (the countdown)
+        still win."""
+        return (self._music_active and self.music.playing
+                and not any(start <= cue.at < end for start, end in self.locks))
+
     def _clear_of_hard(self, now: float, seconds: float) -> bool:
         nh = self._next_hard()
         return (nh is None or nh.send_start - now > seconds) and self._next_lock_start(now) - now > seconds
 
     def _soft_active(self) -> bool:
-        return self.soft_enabled and not self.held and not self.panicked
+        return self.soft_enabled and not self.held and not self.panicked and not self._music_active
 
     def _wake(self, now: float, nh: Cue | None, lock) -> float:
         times = [self.end]
@@ -344,6 +371,10 @@ class LiveRunner:
             times += [self.next_resync, self.next_heartbeat]
             if self._soft_active():
                 times.append(self.soft_due)
+            if self.music is not None:
+                times.append(self.music.next_poll)
+                if self._music_active and not self.held and not self.panicked:
+                    times.append(self.music.due())
         wake = min(times)
         return wake if wake > now else now + 0.05
 
@@ -366,8 +397,13 @@ class LiveRunner:
         self.last_kind = cue.kind
         self.recent.append(cue.key)
         del self.recent[:-50]
+        if self.music is not None and not source.startswith("song"):
+            hold = (cue.hold or DEFAULT_HARD_HOLD) if source in ("hard", "override") else None
+            self.music.interrupted(now, hold)
         if source == "hard":
             extra = f" late {late:+.2f}s"
+        elif source.startswith("song"):
+            extra = f" {late:+.2f}s"
         elif source == "catch-up":
             extra = f" (re-sent: it was due {late:.1f}s ago and should be on the wall now)"
         else:
@@ -439,6 +475,38 @@ class LiveRunner:
         if await self._send(cue.commands):
             self._record(cue, "soft")
             self.soft_due = self.clock.now() + (cue.hold or DEFAULT_SOFT_HOLD)
+
+    async def _poll_music(self, now: float) -> None:
+        try:
+            await self.music.poll(now)
+        except Exception as error:
+            self.log(f"music    could not read the player: {error}")
+        was, self._music_active = self._music_active, self.music.active
+        if was and not self._music_active:
+            self.soft_due = self.clock.now()     # the song is over (or paused too long): the fill comes back
+
+    async def _play_song(self) -> None:
+        now = self.clock.now()
+        item = self.music.take(now)
+        if item is None:
+            return
+        cue, commands, lands, catch_up = item
+        seconds = show.cue_seconds(commands)
+        if now + seconds > lands + show.LATE_TOLERANCE_SECONDS:
+            self.log(f"song     {cue.label}: skipped, would land {now + seconds - lands:+.2f}s late")
+            self.music.skipped()
+            return
+        nh = self._next_hard()
+        if nh is not None and self._song_owns(nh):
+            nh = None              # it will be skipped: only the lock (the countdown) bounds the song
+        room = min(nh.send_start if nh else math.inf, self._next_lock_start(now)) - now
+        if seconds + COMMAND_GAP_SECONDS + show.SOFT_MARGIN_SECONDS > room:
+            self.log(f"song     {cue.label}: yields to the next hard cue / lock ({room:.1f}s left)")
+            self.music.skipped()
+            return
+        if await self._send(commands):
+            self.music.sent()
+            self._record(cue, "song catch-up" if catch_up else "song", self.clock.now() - lands)
 
     async def _send_override(self, cue: Cue, hold: float) -> None:
         now = self.clock.now()
@@ -556,6 +624,8 @@ class LiveRunner:
                 await self._catch_up()
             self.held = False
             self.soft_due = now
+            if self.music is not None and self.music.i > 0:
+                self.music.catch_up = True
         elif key == "n":
             self.held = False
             self.soft_due = now

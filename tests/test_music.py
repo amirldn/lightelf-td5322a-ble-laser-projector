@@ -1,0 +1,165 @@
+"""Song shows following Spotify (lightelf/music.py inside the live runner), offline: virtual clock, fake laser,
+scripted Spotify. No Bluetooth, no Spotify app.
+
+  .venv/bin/python -m unittest tests.test_music -v
+"""
+
+from __future__ import annotations
+
+import asyncio
+import unittest
+
+from lightelf import art, music, show
+from lightelf.live import LiveRunner, SimLink, VirtualClock
+from lightelf.show import frame
+from lightelf.spotify import FakePlayer, PlayerState, parse
+from shows import songs
+from tests.stub_plan import StubPlan
+
+LIB = songs.Library(log=lambda m: None)
+RUN = songs.load("run")
+RUN_ID = "16iHE1uKRvAKd1Mt13udlV"
+H = 3600.0
+
+
+def play(t, position=0.0, track=RUN_ID, title="Run", artist="MPH, EV, Chris Lorenzo", duration=RUN.DURATION):
+    return (t, "play", track, title, artist, duration, position)
+
+
+def simulate(events, start=-3 * H + 60, end=None, *, hard=None, locks=None, latency=0.0, with_countdown=False):
+    clock = VirtualClock(start)
+    link = SimLink(clock, connect_seconds=0.0)
+    logs: list[tuple[float, str]] = []
+    log = lambda m: logs.append((clock.now(), m))
+    LIB.log = log
+    layer = music.MusicLayer(FakePlayer(clock, events), LIB.find, latency=latency, log=log)
+    plan = StubPlan(seed=3, hard=hard, locks=locks, with_countdown=with_countdown)
+    runner = LiveRunner(plan, clock, link, log=log, end=end or start + 400, music=layer)
+    asyncio.run(runner.run())
+    return runner, logs
+
+
+def song_sends(runner):
+    return [s for s in runner.timeline if s.source == "song"]
+
+
+def lands(anchor, cue, latency=0.0):
+    return anchor + cue.at + latency
+
+
+class SongFollowingTests(unittest.TestCase):
+    def test_parse_reads_the_apple_script_answer(self):
+        s = parse("playing\x1fspotify:track:abc\x1fRun\x1fMPH\x1f193840\x1f12,5\n", 7.0)
+        self.assertEqual((s.playing, s.track_id, s.duration, s.position, s.sampled), (True, "abc", 193.84, 12.5, 7.0))
+        self.assertEqual(parse("not running", 1.0).status, "not running")
+
+    def test_a_whole_song_lands_on_its_beats_and_the_fill_waits(self):
+        start = -3 * H + 60
+        runner, logs = simulate([play(start + 20)], start, start + 20 + RUN.DURATION + 60)
+        # Spotify only says a song has started once it has (read twice a second), so the opening look or two can
+        # only be caught up; from 2 s in, every cue is sent ahead and lands on its beat
+        sent = [s for s in song_sends(runner) if s.cue.at > 2.0]
+        cues = LIB.shows["run"].cues
+        self.assertEqual(len(sent), len([c for c in cues if c.at > 2.0]))
+        self.assertLess(max(abs(s.late) for s in sent), 0.02)
+        for s in sent:
+            self.assertAlmostEqual(s.t, start + 20 + s.cue.at, delta=0.02)
+        during = [s for s in runner.timeline if s.source == "soft" and start + 20.6 < s.t < start + 20 + RUN.DURATION]
+        self.assertEqual(during, [])
+        after = [s for s in runner.timeline if s.source == "soft" and s.t > start + 20 + RUN.DURATION]
+        self.assertTrue(after, "the night's fill should come back when the song ends")
+
+    def test_starting_part_way_through_puts_up_the_current_look_first(self):
+        start = -3 * H + 60
+        runner, logs = simulate([play(start + 5, position=90.0)], start, start + 70)
+        cues = LIB.shows["run"].cues
+        first = [s for s in runner.timeline if s.source.startswith("song")][0]
+        current = [c for c in cues if c.at <= first.t - (start + 5 - 90.0)][-1]
+        # the look that should already be up (unless sending it would delay the next one), then on the beat
+        self.assertIn(first.cue, cues[cues.index(current):cues.index(current) + 2])
+        anchor = start + 5 - 90.0
+        for s in song_sends(runner):
+            self.assertAlmostEqual(s.t, lands(anchor, s.cue), delta=0.02)
+
+    def test_seeking_resyncs(self):
+        start = -3 * H + 60
+        runner, logs = simulate([play(start + 5), (start + 40, "seek", 120.0)], start, start + 70)
+        self.assertTrue([m for _, m in logs if "jumped to" in m])
+        anchor = start + 40 - 120.0
+        after = [s for s in song_sends(runner) if s.t > start + 41.5]
+        self.assertTrue(after)
+        for s in after[1:]:
+            self.assertAlmostEqual(s.t, lands(anchor, s.cue), delta=0.02)
+
+    def test_a_long_pause_hands_back_to_the_fill_and_resume_resyncs(self):
+        start = -3 * H + 60
+        events = [play(start + 5), (start + 30, "pause"), (start + 60, "resume")]
+        runner, logs = simulate(events, start, start + 100)
+        paused = [s for s in runner.timeline if start + 30.6 < s.t < start + 60]
+        self.assertFalse([s for s in paused if s.source == "song"])
+        self.assertTrue([s for s in paused if s.source == "soft" and s.t > start + 30 + music.PAUSE_GRACE],
+                        "after the grace period the fill should play")
+        anchor = start + 60 - 25.0
+        resumed = [s for s in song_sends(runner) if s.t > start + 61.5]
+        self.assertTrue(resumed)
+        for s in resumed[1:]:
+            self.assertAlmostEqual(s.t, lands(anchor, s.cue), delta=0.02)
+
+    def test_the_set_lists_own_moments_give_way_to_a_song(self):
+        """You asked for songs to outrank the set list; only the countdown (a lock window) outranks a song."""
+        start = -100.0 - 3 * H
+        marker = lambda: [frame(-3 * H, "3 HOURS TO GO", art.to_points(art.text("3 HRS", height=150), 7, steps=2),
+                                hold=30)]
+        runner, logs = simulate([play(start + 10)], start, start + 150, hard=marker)
+        self.assertEqual([s for s in runner.timeline if s.source == "hard"], [])
+        self.assertTrue([m for _, m in logs if "a song is playing" in m])
+        sent = [s for s in song_sends(runner) if s.cue.at > 2.0]
+        self.assertEqual(len(sent), len([c for c in LIB.shows["run"].cues if 2.0 < c.at < 140.0]))
+        self.assertLess(max(abs(s.late) for s in sent), 0.02)
+        # with no song playing, the same moment plays as usual
+        runner, _ = simulate([], start, start + 150, hard=marker)
+        self.assertEqual(len([s for s in runner.timeline if s.source == "hard"]), 1)
+
+    def test_nothing_from_the_song_inside_the_countdown_lock(self):
+        runner, logs = simulate([play(-700.0)], -760.0, -400.0, with_countdown=True)
+        (lock_start, lock_end), = runner.locks
+        songs_sent = [s for s in runner.timeline if s.source.startswith("song")]
+        self.assertTrue([s for s in songs_sent if s.t < lock_start], "the song plays until the lock")
+        self.assertEqual([s for s in songs_sent if s.t > lock_start - 0.5], [])
+        hard = [s for s in runner.timeline if s.source == "hard"]
+        self.assertLess(max(abs(s.late) for s in hard), 0.01)
+
+    def test_unknown_tracks_and_other_versions_play_the_fill(self):
+        start = -3 * H + 60
+        runner, _ = simulate([play(start + 5, track="zzz", title="Something Else", artist="Nobody")], start,
+                             start + 60)
+        self.assertEqual(song_sends(runner), [])
+        runner, logs = simulate([play(start + 5, duration=240.0)], start, start + 60)
+        self.assertEqual(song_sends(runner), [])
+        self.assertTrue([m for _, m in logs if "another edit" in m])
+
+    def test_audio_latency_moves_every_cue_later(self):
+        start = -3 * H + 60
+        runner, _ = simulate([play(start + 20)], start, start + 80, latency=0.2)
+        sent = [s for s in song_sends(runner) if s.cue.at > 2.0]
+        self.assertTrue(sent)
+        for s in sent:
+            self.assertAlmostEqual(s.t, start + 20 + s.cue.at + 0.2, delta=0.02)
+
+    def test_fake_player_reports_like_spotify(self):
+        clock = VirtualClock(0.0)
+        player = FakePlayer(clock, [play(1.0, 10.0, duration=20.0), (5.0, "pause"), (8.0, "resume")])
+        clock.t = 3.0
+        self.assertAlmostEqual(player.read().position, 12.0)
+        clock.t = 7.0
+        s = player.read()
+        self.assertEqual((s.playing, round(s.position, 3)), (False, 14.0))
+        clock.t = 9.0
+        self.assertAlmostEqual(player.read().position, 15.0)
+        clock.t = 30.0
+        self.assertFalse(player.read().has_track)
+        self.assertIsInstance(player.read(), PlayerState)
+
+
+if __name__ == "__main__":
+    unittest.main()

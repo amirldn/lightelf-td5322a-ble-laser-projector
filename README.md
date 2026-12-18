@@ -227,6 +227,23 @@ LOGO_MARK = "my-logo.svg"
 
 Without a logo, the shows draw a placeholder knot.
 
+**Follow the music.** Play Spotify on the same Mac and the night follows it: when a song that has a show starts
+(`shows/songs.py` lists them by Spotify track id, or matches title and artist), that show takes over the wall in
+time with the song, from wherever the song is, through skips, scrubs and pauses. The set list fills in between
+songs; only the countdown outranks a song.
+
+```bash
+.venv/bin/python -u -m tools.night --send --address <id> --spotify
+.venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 21:00   # try it: fake laser, fake Spotify
+.venv/bin/python -m lightelf.spotify                                           # just print what Spotify is playing
+```
+
+It reads the Spotify desktop app directly (macOS asks once whether the terminal may control Spotify), so no
+Spotify account setup is needed. Turn **crossfade off** in Spotify (Settings, Playback): the watcher warns if it
+is on. Add `--audio-latency 0.2` if the sound reaches the room later than Spotify thinks (Bluetooth speakers).
+The show must be made for the same version of the track: one whose length differs by more than 1.5 s is not
+played.
+
 **Signage.** Every now and then the night plays wayfinding: to a "draw yourself" board and to a take-home chip for
 each guest (`shows/signage.py`). Say where they are, in the same file, or switch it off:
 

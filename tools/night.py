@@ -7,6 +7,12 @@
   .venv/bin/python -u -m tools.night --send --address <id> --rehearse 600 # rehearsal: midnight = now + 600 s
   .venv/bin/python -u -m tools.night --send --address <id>    # THE NIGHT: plan's EVENT_MIDNIGHT, real clock
 
+Follow the music (song shows play while Spotify on this Mac plays their track; the countdown still wins):
+  .venv/bin/python -u -m tools.night --send --address <id> --spotify            # the night, following Spotify
+  .venv/bin/python -u -m tools.night --simulate --speed 1 --spotify --at 21:00  # fake laser, real Spotify: try it
+  .venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 21:00 # fake laser AND fake Spotify
+  --audio-latency 0.2 if the sound reaches the room later than Spotify's position (Bluetooth speakers).
+
 Operator keys while running (type, then Enter):
   n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off)
 Inside a lock window (the countdown) only ! and r are accepted.
@@ -193,7 +199,7 @@ async def simulate(args, module, plan_class) -> None:
     clock = live.VirtualClock(start, midnight_epoch, speed=args.speed)
     link = live.SimLink(clock, connect_seconds=1.0)
     runner = live.LiveRunner(plan, clock, link, log=lambda m: print(m, flush=True),
-                             draw_mode_switch=args.draw_mode_switch)
+                             draw_mode_switch=args.draw_mode_switch, music=music_layer(args, clock, print))
     print(f"SIMULATION at {args.speed:g}x from {args.at or 'the start'}: fake laser, nothing is sent.")
     start_operator_thread(asyncio.get_running_loop(), runner)
     await runner.run()
@@ -229,12 +235,36 @@ async def perform(args, module, plan_class) -> None:
 
     clock = show.ShowClock(midnight_epoch)
     runner = live.LiveRunner(plan_class(), clock, live.BleLink(args.address), log=log,
-                             draw_mode_switch=args.draw_mode_switch, pre_lock_check=pre_lock_check)
+                             draw_mode_switch=args.draw_mode_switch, pre_lock_check=pre_lock_check,
+                             music=music_layer(args, clock, log))
     start_operator_thread(asyncio.get_running_loop(), runner)
     try:
         await runner.run()
     finally:
         await runner.link.close()
+
+
+def music_layer(args, clock, log):
+    """--spotify: follow the Spotify app on this Mac. --play NAME: a fake Spotify that plays that song show from
+    10 s after the start (simulations only). Neither: no music layer."""
+    if not (args.spotify or args.play):
+        return None
+    from lightelf import music, spotify
+    from shows import songs
+
+    library = songs.Library(log=log)
+    log(f"music: {len(library.shows)} song show(s) ready: {', '.join(s.title for s in library.shows.values())}")
+    if args.play:
+        song = library.modules[args.play]
+        start = clock.now() + 10
+        player = spotify.FakePlayer(clock, [(start, "play", f"fake-{args.play}", song.TITLE, song.ARTIST,
+                                             song.DURATION, 0.0)])
+    else:
+        if (fade := spotify.crossfade_seconds()):
+            log(f"WARNING: Spotify crossfade is ON ({fade:.1f} s): turn it off in Spotify's Settings > Playback, "
+                "or every song change lands off the beat.")
+        player = spotify.SpotifyApp(now=clock.now)
+    return music.MusicLayer(player, library.find, latency=args.audio_latency, log=log)
 
 
 def keep_awake() -> None:
@@ -267,6 +297,10 @@ def main() -> None:
     p.add_argument("--draw-mode-switch", action="store_true",
                    help="send draw-mode before frames (only if frames fail to replace a running built-in)")
     p.add_argument("--no-previews", action="store_true", help="dry run: skip the phase contact sheets")
+    p.add_argument("--spotify", action="store_true", help="follow the Spotify app on this Mac: song shows play")
+    p.add_argument("--play", metavar="SONG", help="simulate only: a fake Spotify plays this song show")
+    p.add_argument("--audio-latency", type=float, default=0.0, metavar="SECONDS",
+                   help="how much later the sound reaches the room than Spotify's position (default 0)")
     args = p.parse_args()
     module, plan_class = load_plan(args.plan)
 
