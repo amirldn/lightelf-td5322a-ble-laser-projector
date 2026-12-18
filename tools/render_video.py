@@ -430,6 +430,20 @@ def render_song(fps: int = 20, haze: bool = False, lyrics: Path | None = None, s
     return out
 
 
+def write_cues(cues, path: Path, start: float = 0.0, reel: bool = True, bar=None):
+    """The cue list for the review page: {start, reel, cues: [{n, at, label, kind, motion}]}, `at` in the
+    render's own time base (seconds from midnight for the countdown, from the start for reels and songs).
+    bar: for a song, a function seconds -> bar number, shown as "[bar N]" so notes can name the bar."""
+    import json
+    tag = (lambda c: f"[bar {bar(c.at)}] ") if bar else (lambda c: "")
+    rows = [{"n": n, "at": round(c.at, 3), "label": tag(c) + c.label,
+             "kind": "program" if show.is_program(c) else c.kind, "motion": c.motion}
+            for n, c in enumerate(sorted(cues, key=lambda c: c.at), 1)]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"start": start, "reel": reel, "cues": rows}, indent=1))
+    print(f"Saved the cue list to {path}")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--from", dest="start", type=float, help="start, seconds from midnight (default: first cue - 2)")
@@ -441,21 +455,30 @@ def main(argv=None):
     p.add_argument("--delilah", action="store_true", help="render the Delilah music show, with the song if "
                                                          "music/delilah.mp3 is there")
     p.add_argument("--lyrics", type=Path, help="with --delilah: a text file of your own lines for the vocal phrases")
+    p.add_argument("--cues-json", type=Path, help="also write the cue list for the review page to this file")
     a = p.parse_args(argv)
     _attach_scenes()
     if a.signage:
         cues, end = signage_reel()
+        if a.cues_json:
+            write_cues(cues, a.cues_json)
         out = a.out if a.out != ROOT / "renders" / "countdown.mp4" else ROOT / "renders" / "signage.mp4"
         print(f"Rendering the signage reel: {len(cues)} cues, {end:.0f} s -> {out}")
         render(cues, 0, end + 1, out, a.fps, header=lambda t: f"Signage reel   {int(t // 60)}:{int(t % 60):02d}")
         print(f"Saved {out}")
         return
     if a.delilah:
+        if a.cues_json:
+            from shows import delilah
+            write_cues(delilah.cues(a.lyrics.read_text() if a.lyrics else None), a.cues_json,
+                       bar=lambda t: max(-1, math.floor((t - delilah.BAR0) / delilah.BAR + 1e-6)))
         return render_song(a.fps, a.haze, a.lyrics, a.start, a.until)
     from shows import nye_countdown
     cues = nye_countdown.cues()
     t0 = a.start if a.start is not None else min(c.at for c in cues) - 2
     t1 = a.until if a.until is not None else max(c.at for c in cues) + 20
+    if a.cues_json:
+        write_cues(cues, a.cues_json, start=t0, reel=False)
     print(f"Rendering {len(cues)} cues, {t1 - t0:.0f} s at {a.fps} fps -> {a.out}")
     render(cues, t0, t1, a.out, a.fps, haze=a.haze)
     print(f"Saved {a.out}")

@@ -148,6 +148,28 @@ Without a lyrics file, use the song's **title** words plus words of our own (202
 **Credit the artists** in the outro before the final blackout (artist and featured vocalist), animated in the
 show's style. The user sends these videos to the artists.
 
+## Landing words on the vocal
+
+Placing lyric slots from the song's structure ("the refrain starts at bar 35") put lines about a bar late, and a
+pre-drop hook half a bar early. Measure the singing instead:
+
+- Separate the harmonic part (`librosa.effects.hpss`), band-pass it to the voice (≈ 350-2500 Hz) and take its
+  energy per half beat on the song's grid. A sung word is a step up from the bar before. This works well in sparse
+  sections (intros, pre-drops, breakdowns); in dense drops synths fill the same band, so anchor on the first clear
+  onset of a phrase and count bars from there, or ask the user for a note at the moment.
+- A text frame should **finish arriving as the word starts**. Its send begins about its send time earlier
+  (≈ 1 s for a full line), and it traces itself in meanwhile, which looks right: the word writes itself as it's
+  sung. A second word group can sit on a quarter beat when the 0.3 s command gap needs the room.
+- When the word must stay up into a drop, shorten the pre-drop blackout (0.36 s worked) rather than cutting the
+  word early.
+- Pin every fixed landing with a test, so later rework can't drift it.
+
+## Reviewing with the user
+
+Render the show with its song (and `--haze` if the room has haze) and put it on the review page; the
+`laser-show-preview` skill covers rendering, the page, reading their timestamped notes and diagnosing "the video is
+out of sync" reports.
+
 ## Before calling it done
 
 - [ ] Per-section lit motion and changes per second measured, and in the reference's range.

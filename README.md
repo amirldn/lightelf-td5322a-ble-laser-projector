@@ -299,8 +299,15 @@ Read more:
   artists and the big NYE countdowns) and how each principle is applied on this hardware.
 - **[docs/countdown-design.md](docs/countdown-design.md)** and **[docs/night-design.md](docs/night-design.md)**: how
   the shows were designed.
-- **[.claude/skills/lightelf-laser](.claude/skills/lightelf-laser/SKILL.md)**: a Claude Code skill, so an AI agent can
-  drive the projector safely with this repo.
+- **Claude Code skills** (`.claude/skills/`), so an AI agent can pick up where we left off:
+  - [lightelf-laser](.claude/skills/lightelf-laser/SKILL.md): drive the projector safely, and find out new things
+    about it (reading the vendor app, labelled webcam tests).
+  - [laser-show-design](.claude/skills/laser-show-design/SKILL.md): countdowns, all-night sets, haze looks and signs.
+  - [music-laser-show](.claude/skills/music-laser-show/SKILL.md): a show synced to a song, from beat grid to lyrics.
+  - [laser-show-preview](.claude/skills/laser-show-preview/SKILL.md): render a show to video (in simulated haze),
+    review it with timestamped notes, and diagnose sync complaints.
+  - [publish-laser-repo](.claude/skills/publish-laser-repo/SKILL.md): publish code and previews without leaking
+    anything private.
 
 <details>
 <summary>Project layout</summary>
