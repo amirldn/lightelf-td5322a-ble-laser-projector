@@ -8,6 +8,7 @@ notify and write characteristics, and the E0 query/challenge before commands.
 from __future__ import annotations
 
 import asyncio
+import sys
 import random
 import time
 
@@ -44,10 +45,38 @@ class LaserError(RuntimeError):
     pass
 
 
+async def known_device(address: str):
+    """The projector as macOS already knows it, WITHOUT scanning (None if it can't).
+
+    Connecting by address normally starts with a scan, and while the Mac streams music to Bluetooth speakers its
+    scans hear almost nothing: the projector can stay invisible for as long as the music plays. CoreBluetooth can
+    hand back a peripheral it has met before by its id (retrievePeripheralsWithIdentifiers), and connecting to that
+    needs no discovery scan: the system connects the moment it hears the projector."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        from Foundation import NSUUID
+        from bleak.backends.corebluetooth.CentralManagerDelegate import CentralManagerDelegate
+        from bleak.backends.device import BLEDevice
+
+        manager = CentralManagerDelegate()
+        await manager.wait_until_ready()
+        found = manager.central_manager.retrievePeripheralsWithIdentifiers_(
+            [NSUUID.alloc().initWithUUIDString_(address)])
+    except Exception:
+        return None
+    if not found:
+        return None
+    peripheral = found[0]
+    return BLEDevice(address, peripheral.name(), (peripheral, manager))
+
+
 class LaserClient:
-    def __init__(self, address: str, timeout: float = 20.0, write_delay: float = DEFAULT_WRITE_DELAY) -> None:
+    def __init__(self, address: str, timeout: float = 20.0, write_delay: float = DEFAULT_WRITE_DELAY,
+                 device=None) -> None:
+        """device: a BLEDevice to connect to directly (see known_device); otherwise bleak scans for address."""
         self.address = address
-        self.ble = BleakClient(address, timeout=timeout)
+        self.ble = BleakClient(device or address, timeout=timeout)
         self.write_delay = write_delay
         self._last_send_end = 0.0
         self.profile: dict[str, str] | None = None

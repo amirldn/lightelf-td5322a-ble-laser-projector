@@ -185,6 +185,8 @@ Phone-camera exposure exaggerates brightness and smears motion. Judge shapes and
   160-point frame takes ~1.3 s. Plan cue timing around these.
 - **Bluetooth speakers or amplifiers hide the projector.** While the Mac streams music over Bluetooth, its BLE
   scans miss most devices: the projector didn't show up in 25 s of scanning, then appeared straight away
-  (signal -44) once the music was paused. Connect to the laser *before* starting the music. Once connected, the
+  (signal -44) once the music was paused. So the client doesn't scan: `known_device` asks CoreBluetooth for
+  the projector it has met before by its id (`retrievePeripheralsWithIdentifiers`) and connects straight to it,
+  which worked in 2 s with music playing (it falls back to a scan after two misses). Once connected, the
   link held for a whole song (194 cues, median +0.01 s from their beats). The sound itself came out 0.46 s after
   Spotify's position; measure your own setup with `tools.latency`.

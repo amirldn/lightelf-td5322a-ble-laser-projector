@@ -181,13 +181,22 @@ class BleLink:
     def __init__(self, address: str) -> None:
         self.address = address
         self.client = None
+        self.direct_failures = 0   # direct (no-scan) connects that failed in a row
 
     async def open(self) -> None:
-        from .client import LaserClient
+        from .client import LaserClient, known_device
 
         await self.close()
-        client = LaserClient(self.address)
-        await client.__aenter__()
+        # Connect straight to the projector macOS already knows (no scan, so music streaming to Bluetooth speakers
+        # can't hide it); after two direct misses in a row, try one ordinary scan in case its id changed.
+        device = await known_device(self.address) if self.direct_failures < 2 else None
+        client = LaserClient(self.address, device=device)
+        try:
+            await client.__aenter__()
+        except BaseException:
+            self.direct_failures = self.direct_failures + 1 if device is not None else 0
+            raise
+        self.direct_failures = 0
         try:
             if client.profile_name != "ff00":
                 raise SystemExit(f"{self.address} is not the laser (profile={client.profile_name})")
