@@ -8,12 +8,17 @@ written against a beat grid measured from the track: 135.0 BPM, the first downbe
 The song is two-step garage: fast, swung and punchy, with a panicking voice. So this show is not the Delilah one
 in new colours. What is its own:
 
-  * The words are the lead. The verse comes at a line a bar, and every line WRITES ITSELF IN AS IT IS SUNG: one
-    frame per line, its first point out a tenth of a beat before the measured vocal onset, the rest following at
-    the wire's own pace (125 points a second), so the last word arrives as it is sung. Each of the four verse
-    lines has a motion of its own that fits what it says (it swims, it turns, it shakes, it beats like a pulse),
-    and each time a line comes round it is hotter: frost and mint, then lime and gold, then fire and red, inside
-    a frame of beams that tightens.
+  * Pictures lead, on the words. Every sung line gets the thing it names, drawn as a single-stroke pictogram
+    (shows/icons.py) that is WHOLE on the wall as the word that names it starts, and its key word beside or after
+    it where there is room. The verse comes at a line a bar and gets two looks a line, each with a motion of its
+    own: an eye swimming out of focus and then seen double (two colours, out of register), a dizzy face and a
+    spiral spinning, a trembling hand and the chequered flag, a heart that beats, traces a heartbeat, breaks in two
+    with a skull between the halves (the time the line ends on its question) and after that pounds. Each time a
+    line comes round it gets other pictures and hotter colours: cyan, green, gold, red. The bridge asks its
+    questions in pictures too (a room whose walls step in a syllable at a time, friends, a map pin, strangers
+    who multiply, question marks, a rocket among sparkles); the drops throw in a bar of runners, a skull, a
+    heart, the flag between the beam looks. `python -m shows.run --pictures` lists every one and how near its
+    word it lands.
   * The count. Before each drop the voice counts in, off the beat. The numbers slam in one at a time ON the
     counted syllables, inside a single frame (motion.paced: blanked points are time), and the title word hits as
     it is shouted. Then the frame of the drop itself opens with a moment of dark and finishes on the downbeat.
@@ -29,7 +34,9 @@ The credits (the last six bars, over the stripped-back riff): MPH, then CHRIS LO
 Where the words go was measured on the song, not guessed from its structure: the sparse parts from spectrograms
 and the harmonic energy in the voice band, the counts and the two short lines in the drop from what stands out
 against the riff. `ONSETS` below holds every one, as bar and beat. `.venv/bin/python -m shows.run --slots
---no-words` prints where each line lands without printing the line.
+--no-words` prints where each line lands without printing the line. The words inside a line that get a picture
+(`WORDS`, and the verse's HEAD/SECOND/HALF/KEY/LAST) were read off spectrograms of the sparse passes, to about a
+quarter of a beat: less sure than the line onsets, and the same positions are assumed where the build is noisy.
 """
 
 from __future__ import annotations
@@ -38,7 +45,7 @@ from pathlib import Path
 
 from lightelf import art, show
 
-from . import brand, motion
+from . import brand, icons, motion
 from .lyrics import Slot, assign, parse_lyrics
 from .motion import (BLUE, CYAN, GOLD, GREEN, MAGENTA, OWN, RAINBOW, RED, VIOLET, WHITE, WIRE, Look, busy, spec)
 from .nye_countdown import year_rainbow
@@ -178,26 +185,6 @@ def gold_end(specs: list[tuple]) -> list[tuple]:
 
 # --- lettering of this song's own ---------------------------------------------------------------------------------
 
-def rows(text: str) -> list[str]:
-    """A line as the rows it is set in: split where the page has commas (the singer's own phrasing)."""
-    return [p.strip() for p in text.split(",") if p.strip()]
-
-
-def set_line(text: str, scheme: str, budget: int, font: str = "Futural", scale: float = 1.0) -> list[list[int]]:
-    """A sung line in reading order (so it can write itself in): its rows stacked, or one balanced block."""
-    parts = rows(text)
-    if 2 <= len(parts) <= 3:
-        return motion.stacked(parts, font, scheme, budget, scale=scale)
-    return motion.block(" ".join(parts), font, scheme, budget, scale=scale)
-
-
-def walls(half: float, color: str, sides: bool = True, lids: bool = False) -> list[list[int]]:
-    """Beams round the words: posts either side, a ceiling and floor, or (both) a box that can close in."""
-    if sides and lids:
-        return art.to_points([[[-half, -half], [half, -half], [half, half], [-half, half], [-half, -half]]], motion.C[color], steps=2)
-    return (motion.posts((-half, half), color) if sides else []) + (motion.sheets((-half, half), color) if lids else [])
-
-
 def twice(text: str, front: str, back: str, budget: int, dx: int = 16, dy: int = -16, scale: float = 0.9) -> list[list[int]]:
     """The same words printed twice, a little apart: seeing double. The copy behind goes out first."""
     a = motion.lettering(text, "Futural", back, 130 * scale, budget=budget // 2, width=310 * scale)
@@ -217,7 +204,8 @@ WIRE_HEAD = 0.075               # seconds a frame is on the wire before its firs
 
 class Score(motion.Score):
     """The cue list being written (motion.Score), plus this song's moves: beams that give way when a drawn
-    frame was just sent, words that land with whatever points there is room for, and the count."""
+    frame was just sent, words that land with whatever points there is room for, and the count. (Pictures
+    on the words are motion.Score.picture.)"""
 
     def __init__(self, table: list[Slot]) -> None:
         super().__init__(G, bar, BLACKOUT)
@@ -259,32 +247,21 @@ class Score(motion.Score):
         quote = "" if private else f" '{text}'"
         return self._add(show.frame(at, f"{label}:{quote} ({font}, {look.scheme})", word + burst, motion_ or {5: 110}), text=text)
 
-    def line(self, role: str, label: str, scheme: str, motion_: dict, budget: int = 144, font: str = "Futural",
-             scale: float = 1.0, before: list | None = None, after: list | None = None, lead: float = 0.1) -> bool:
-        """The sung line in slot `role`, writing itself in from its vocal onset. before/after: beams drawn in the
-        same frame, ahead of the words or once they are done. False if the slot has no words."""
-        slot = self.slots[role]
-        if not slot.text:
-            return False
-        extra = len(before or []) + len(after or [])
-        if not motion.readable(slot.text, font, budget - extra):
-            font = "Futural"
-        points = (before or []) + set_line(slot.text, scheme, budget - extra, font, scale) + (after or [])
-        self.sing(bar(slot.bar), f"{label} (your line, written in as it is sung; {font}, {scheme})", points, motion_, lead,
-                  text=slot.text)
-        return True
-
-    def count(self, n: int, digits: int, label: str, colors, shout: tuple[str, Look] | None = None, shout_at: float = 2.2) -> None:
+    def count(self, n: int, digits: int, label: str, colors, shout: tuple[str, Look] | None = None, shout_at: float = 2.2,
+              pre: tuple[float, list] | None = None) -> None:
         """The count into bar n + 1: a number on every counted syllable (COUNT / COUNT4, measured), in two paced
         frames (one cannot span them all: 160 points is 1.3 s). shout: the word shouted after a count of three,
-        complete at `shout_at` beats, just before it is heard."""
+        complete at `shout_at` beats, just before it is heard. pre: (seconds, points) of a picture that is whole
+        at that moment, ahead of the 1, in the same frame (it stays up under the 1 and the 2)."""
         beats = COUNT4 if digits == 4 else COUNT
         xs = (-246, -82, 82, 246) if digits == 4 else (-200, 0, 200)
         y, h = (0, 200) if digits == 4 else (150, 190)
         d = [digit(i + 1, xs[i], colors[i % len(colors)], h, y, budget=10) for i in range(digits)]
         done = lambda beat, points: bar(n, beat) - len(points) / WIRE        # complete as the syllable starts
-        first = self.paced(f"{label}: 1, then 2, each on its syllable", [(done(beats[0], d[0]), d[0]), (done(beats[1], d[1]), d[1])],
+        ahead = [(pre[0] - len(pre[1]) / WIRE, pre[1])] if pre else []
+        first = self.paced(f"{label}: 1, then 2, each on its syllable", ahead + [(done(beats[0], d[0]), d[0]), (done(beats[1], d[1]), d[1])],
                            {5: 110}, text="1 2")
+        first.pre = len(pre[1]) if pre else 0
         third = max(done(beats[2], d[2]), first.at + SEND_GAP + WIRE_HEAD)   # the second frame cannot start sooner
         if digits == 4:
             self.paced(f"{label}: 3, then 4", [(third, d[2]), (done(beats[3], d[3]), d[3])], {5: 110, 11: 50}, text="3 4")
@@ -323,60 +300,174 @@ def _intro(s: Score) -> None:
     s.beams(3, "Intro: double vision: twin posts drift apart and together", double(WHITE, GREEN, 0))
     s.beams(4, "Intro: a rotor blade on the sixteenths", m.sweep(GREEN, WHITE, 0))
     s.beams(5, "Intro: four beams clicking round, pumping", busy(m.cross_click(GREEN, WHITE, 0)))
-    s.beams(6, "Intro: it starts to run: strides scanning sideways", busy(runner(GREEN, WHITE, 0), "twist"))
+    s.picture("Intro: it starts to run: a runner, mid-stride", [(bar(6), P("runner", 0, ("green", "white"), 250))], {11: 90, 5: 215}, names=("runner",))
     s.beams(7, "Intro: a fan thrown side to side", m.fan_scan(GREEN, CYAN, 0))
 
 
-# how each of the four verse lines moves (it swims, it turns, it shakes, it beats), by how often it has come round
-LINE_MOTION = (
-    lambda p: {11: 70 + 28 * p, 5: 110},
-    lambda p: {6: 136 + 9 * p, 11: 30},
-    lambda p: {11: min(210, 150 + 20 * p), 9: 0},
-    lambda p: {5: 110, 11: 36 * (p > 1)},
-)
-PASS_SCHEMES = (("frost", "aqua", "toxic", "white"), ("mint", "toxic", "cyan", "lime"),
-                ("lime", "champagne", "gold", "fire"), ("fire", "sunset", "alarm", "red"))
+# --- the pictures: which words get one, and when they are sung -------------------------------------------------------
+# The show is led by pictures: every sung line gets the thing it names (shows/icons.py), whole on the wall as the
+# word that names it starts, and its key word beside or after it where there is room. Which picture goes with which
+# line is decided here by section and line number; the words themselves stay in the lyrics file.
+
+# A verse line has the same rhythm every time (two words, a breath, then the rest). Beats after the line's onset:
+HEAD, SECOND, HALF, KEY, LAST = 0.0, 0.5, 2.0, 2.5, 2.75    # word 1, word 2, the second half, its last word, a later last word
+# (bar, beat) of the words that get a picture in the bridge and the two calm lines (read off spectrograms)
+WORDS = {
+    "bridge 0": ((57, 1.0), (57, 2.0), (57, 2.5), (57, 3.0)),
+    "bridge 1": ((58, 1.2), (58, 2.5)),
+    "bridge 2": ((59, 1.15),),
+    "bridge 3": ((60, 0.55), (60, 2.0)),
+    "bridge 4": ((61, 0.9), (61, 1.7), (61, 2.5)),
+    "bridge 5": ((62, 1.75), (62, 3.0)),
+    "calm 0": ((73, 0.5),),
+    "calm 1": ((74, 2.95),),
+}
+HUES = (("cyan", "white"), ("green", "white"), ("yellow", "green"), ("red", "yellow"))     # each time round is hotter
+P = icons.icon
+
+
+def key_word(text: str | None, n: int = -1) -> str | None:
+    """Word n of a line (the last by default) without its punctuation, or None."""
+    words = [w.strip(",.?!") for w in (text or "").split()]
+    return words[n] if words else None
+
+
+def word(text: str, scheme: str, budget: int, height: float = 200, width: float = 300, x: float = 0, y: float = 0) -> list[list[int]]:
+    """One word, big, with whatever points there is room for."""
+    return art.shift(motion.lettering(text, "Futural", scheme, height, budget=budget, width=width), dx=x, dy=y)
+
+
+def seen_double(text: str, room: int, colors=("cyan", "red"), gap: float = 24, height: float = 180) -> list[list[int]]:
+    """A word seen double: a sharp copy and a rougher ghost of it in another colour, out of register."""
+    front = motion.lettering(text, "Futural", "white", height, budget=round(room * 0.56), width=285 - gap)
+    return icons.double_vision(front, gap, colors, rise=gap * 0.4, back=motion.hard_fit(front, room - len(front)))
+
+
+def apart(points: list[list[int]], by: float) -> list[list[int]]:
+    """The left and right halves of a picture pushed `by` further apart (a broken heart making room)."""
+    return [[p[0] + (by if p[0] > 0 else -by), p[1], p[2], p[3]] for p in points]
+
+
+def _vision(put, room, p, c, first, last) -> None:
+    """Verse line 1: sight going. An eye; then it is seen double."""
+    if p == 0:
+        put(HEAD, "an eye, swimming out of focus", P("eye", 0, c, 250), {11: 150, 5: 110}, names=("eye",))
+        put(KEY, "two pairs of eyes, out of register: double vision", icons.double_vision(P("eyes", 0, c, 255), 26, ("cyan", "red"), 10),
+            {11: 60, 5: 110}, names=("eyes", "double vision"))
+    elif p == 1:
+        lid = P("eye", 3, c, 175, y=165)
+        if last:      # one frame: the doubled word needs all the points a bar has, so the eye goes out ahead of it in the same frame
+            put.parts("a narrowed eye, blurred; then under it the line's last word seen double, two colours out of register",
+                      [(HEAD, lid), (KEY, art.shift(seen_double(last, 136, ("green", "red"), 22, 170), dy=-150))], {11: 110, 5: 110}, text=last,
+                      names=("eye", "double vision"))
+        else:
+            put(HEAD, "a narrowed eye, blurred on a hard warp", P("eye", 3, c, 250), {11: 190}, names=("eye",))
+            put(KEY, "a pair of eyes seen double", icons.double_vision(P("eyes", 3, c, 255), 22, ("green", "red"), 8), {11: 50, 5: 110},
+                names=("eyes", "double vision"))
+    elif p == 2:
+        put(SECOND, "a pair of eyes looking about", P("eyes", 1, c, 275), {11: 110, 5: 110}, names=("eyes",))
+        put(KEY, "one eye seen double, tumbling", icons.double_vision(P("eye", 2, c, 235), 36, ("yellow", "red"), 14), {7: 150, 11: 40},
+            names=("eye", "double vision"))
+    else:
+        put(HEAD, "an eye seen double, wide apart, swimming", icons.double_vision(P("eye", 0, c, 235), 46, ("red", "yellow")), {11: 170, 5: 110},
+            names=("eye", "double vision"))
+        put(KEY, "two pairs of eyes, wide apart, riding a wave", icons.double_vision(P("eyes", 2, c, 240), 40, ("yellow", "red"), 16),
+            {11: 150, 5: 200}, names=("eyes", "double vision"))
+
+
+def _spinning(put, room, p, c, first, last) -> None:
+    """Verse line 2: the head going round. A dizzy face, a spiral; then the mess."""
+    tangle = lambda k, size=250, y=0: P("scribble", k, c, size, y=y)
+    if p == 0:
+        put(SECOND, "a dizzy face, spinning", P("dizzy", 0, c, 250), {6: 150}, names=("dizzy",))
+        if last:
+            put(KEY, "its last word, shaken on a hard warp", word(last, "aqua", min(58, room(KEY))), {11: 170, 5: 110}, text=last)
+        else:
+            put(KEY, "a tangle, tumbling", tangle(0), {7: 150, 8: 205}, names=("scribble",))
+    elif p == 1:
+        put(HEAD, "a spiral, spinning and pumping", P("spiral", 0, c, 260), {6: 200, 5: 110}, names=("spiral",))
+        if last:
+            n = min(86, room(KEY)) - icons.cost("dizzy")
+            put(KEY, "the dizzy face over its last word", P("dizzy", 2, c, 165, y=95) + word(last, "toxic", n, 120, 270, y=-200), {11: 70, 5: 110},
+                text=last, names=("dizzy",))
+        else:
+            put(KEY, "the dizzy face, tipping over", P("dizzy", 2, c, 250), {6: 136, 11: 40}, names=("dizzy",))
+    elif p == 2:
+        put(HEAD, "a spiral a quarter turn on, spinning faster", P("spiral", 1, c, 270), {6: 230, 5: 110}, names=("spiral",))
+        if last:
+            n = min(86, room(KEY)) - icons.cost("scribble")
+            put(KEY, "a tangle over its last word", tangle(1, 160, 100) + word(last, "lime", n, 120, 270, y=-200), {11: 120, 5: 110}, text=last,
+                names=("scribble",))
+        else:
+            put(KEY, "a tangle, tumbling", tangle(1), {7: 150, 8: 205}, names=("scribble",))
+    else:
+        put(SECOND, "the dizzy face, spinning flat out", P("dizzy", 1, c, 260), {6: 215}, names=("dizzy",))
+        put(KEY, "a tangle and an exclamation mark, tumbling on both axes", tangle(2, 200) + P("exclaim", 1, ("yellow", "red"), 150, x=265),
+            {7: 160, 8: 230}, names=("scribble", "exclaim"))
+
+
+def _racing(put, room, p, c, first, last) -> None:
+    """Verse line 3: hands that shake; a mind that races (the chequered flag)."""
+    if p == 0:
+        put(HEAD, "a hand, shaking", P("hand", 1, c, 235), {11: 200}, names=("hand",))
+        put(KEY, "a chequered flag, waving", P("flag", 0, ("white", "green"), 255, x=20), {11: 140}, names=("flag",))
+    elif p == 1:
+        put(SECOND, "two hands, trembling", P("hands", 0, c, 290), {11: 200}, names=("hands",))
+        put(KEY, "a stopwatch beside the chequered flag", P("stopwatch", 1, c, 150, x=-170, y=10) + P("flag", 1, ("white", "green"), 165, x=175),
+            {11: 90, 5: 110}, names=("stopwatch", "flag"))
+    elif p == 2:
+        put(HEAD, "a hand thrown the other way, shaking harder", P("hand", 2, c, 245), {11: 225}, names=("hand",))
+        put(KEY, "a runner making for the chequered flag", P("runner", 0, c, 170, x=-175) + P("flag", 0, ("white", "yellow"), 175, x=175),
+            {11: 120, 5: 110}, names=("runner", "flag"))
+    else:
+        put(SECOND, "two hands, shaking flat out", P("hands", 1, c, 300), {11: 235}, names=("hands",))
+        put(KEY, "the chequered flag in fire colours, the stopwatch running out", P("flag", 1, ("yellow", "red"), 185, x=-150)
+            + P("stopwatch", 3, c, 140, x=185, y=10), {11: 170, 5: 110}, names=("flag", "stopwatch"))
+
+
+def _heart(put, room, p, c, first, last) -> None:
+    """Verse line 4: the heart. It beats; the time the line ends on its question it breaks and a skull comes up
+    between the halves; after that it pounds."""
+    red = ("red", "white")
+    trace = lambda k, y, size=300: P("ecg", k, ("green",) if p == 0 else ("yellow",), size, y=y, steps=3)
+    if p == 0:
+        put(HEAD, "a heart, beating", P("heart", 0, red, 235), {5: 110}, names=("heart",))
+        put(HALF, "the heart bigger, a heartbeat tracing itself across under it", P("heart", 1, red, 160, y=140) + trace(0, -230, 220), {5: 110, 11: 30},
+            names=("heart", "ecg"))
+    elif p == 1:
+        put(HEAD, "a heart, beating", P("heart", 1, red, 240), {5: 110}, names=("heart",))
+        halves = apart(P("heart", 3, red, 160, y=10), 150)
+        put.parts("the heart breaks in two, and a skull comes up between the halves", [(HALF, halves), (LAST, P("skull", 0, ("white", "red"), 170))],
+                  {5: 110, 11: 30}, names=("broken heart", "skull"))
+    else:
+        put(HEAD, "a heart, pounding", P("heart", 1, ("red", "yellow"), 270), {5: 215}, names=("heart",))
+        burst = [p for p in motion.rays_round(8, "yellow", 250, 325) if p[1] > 0]
+        put(HALF, "the heart bursting out of rays, two beats on the monitor", P("heart", 1, red, 125, y=150) + burst + trace(1, -150, 200),
+            {5: 110, 11: 40}, names=("heart", "ecg"))
+
+
+LINES = (_vision, _spinning, _racing, _heart)
 
 
 def _verse(s: Score) -> None:
     """Bars 8-22: the verse twice (8-15), then twice more as the build (16-22) while the noise rises. A line a
-    bar, written in as it is sung; without the lyrics file the beams build by addition instead."""
-    m = motion
-    star = lambda k: lambda i: spec((m.STAR12, m.STAR8, m.WEDGES)[k % 3], color=(WHITE, GREEN, GOLD)[(i + k) % 3],
-                                   rotate=(64 - 7 * i) % 65, zoom=230, hmove=(0, 215)[k % 2])
-    fills = [("Verse: strides running sideways", busy(runner(GREEN, WHITE, 1))),
-             ("Verse: double vision, twin sheets", double(WHITE, GREEN, 1)),
-             ("Verse: steps and zigzags running", busy(m.ladder(GREEN, WHITE, 0))),
-             ("Verse: a rotor blade on the sixteenths", m.sweep(GREEN, WHITE, 1)),
-             ("Verse: eight beams clicking round", busy(m.cross_click(GREEN, WHITE, 1))),
-             ("Verse: a fan, scanning", busy(m.fan_scan(GREEN, CYAN, 1), "twist")),
-             ("Verse: curtains of beams scanning", busy(m.curtain(GREEN, WHITE, 0), "flip")),
-             ("Verse: the curtain woven into a lattice", busy(m.weave(GREEN, WHITE, 0))),
-             ("Build: the lattice flickers at a third of a beat", m.lattice(GREEN, WHITE, 0)),
-             ("Build: gates rushing past", busy(m.gate_rush(GREEN, WHITE, 0), "twist")),
-             ("Build: four stars on the sixteenths", m.star_chase(WHITE, GREEN, 1)),
-             ("Build: the star strobes, the cuts tightening", star(0), 0.3, 0.2),
-             ("Build: tighter", star(1), 0.2, 0.2),
-             ("Build: tighter still", star(2), 0.2, 0.1),
-             ("Build: flat out", star(0), 0.1, 0.1)]
+    bar, two looks a line: the picture of what it names, whole as the word starts, then a second picture or its
+    key word on the second half. Each time a line comes round it gets other pictures and hotter colours."""
     for k in range(15):
         role = f"verse {k}" if k < 8 else f"build {k - 8}"
         i, p = k % 4, k // 4
-        half = 335 - 5 * (k - 8) if k >= 8 else 330              # in the build the frame of beams tightens
-        frame = [None, walls(330, "green", lids=False), walls(half, "yellow", sides=False, lids=True), walls(half, "red", lids=True)][p]
-        long = len(rows(s.said(role) or "")) > 2                  # the line the count cuts short: all the points go on words
-        if s.line(role, f"{'Verse' if k < 8 else 'Build'}, line {i + 1} (time {p + 1})", PASS_SCHEMES[p][i], LINE_MOTION[i](p),
-                  budget=158 if long else 144, scale=(0.86, 0.94, 1.0, 1.0)[p] * (0.9 if p >= 2 and not long else 1.0),
-                  after=None if long else frame):
-            continue
-        label, lit, *gaps = fills[k]
-        if gaps:
-            cue = show.program(bar(8 + k), label, G.riser(lit, 4, *gaps))
-            last = s.last(bar(8 + k))
-            if last is None or show.is_program(last) or bar(8 + k) - cue.seconds - last.at >= SEND_GAP:
-                s.riser(8 + k, label, lit, 4, *gaps)
-        else:
-            s.fill(8 + k, label, lit)
+        name = f"{'Verse' if k < 8 else 'Build'}, line {i + 1} (time {p + 1})"
+        t = lambda beats, role=role: bar(s.slots[role].bar, beats)
+
+        def put(beats, what, points, motion_, text=None, names=(), role=role, name=name, t=t):
+            s.picture(f"{name}: {what}", [(t(beats), points)], motion_, text=text, role=role, names=names)
+
+        def parts(what, timed, motion_, text=None, names=(), role=role, name=name, t=t):
+            s.picture(f"{name}: {what}", [(t(beats), points) for beats, points in timed], motion_, text=text, role=role, names=names)
+
+        put.parts = parts
+        said = s.said(role)
+        LINES[i](put, lambda beats, t=t: s.room(t(beats)), p, HUES[p], key_word(said, 0), key_word(said))
 
 
 def _drop_frame(s: Score, n: int, label: str, points, motion_) -> None:
@@ -390,47 +481,60 @@ def _drop_frame(s: Score, n: int, label: str, points, motion_) -> None:
         s.slam(n, label, points, motion_)
 
 
+def _picture_bar(s: Score, n: int, label: str, first, second, motion_, then: str, specs: list[tuple], names=()) -> None:
+    """A bar of pictures inside a drop: one on the downbeat, the next (its other step, or another picture) on
+    the half bar, each with its own motion; then the beams come back on beat 1 of the next bar (a Program list
+    needs three beats after a frame) with the last three beats of their pattern."""
+    a, _, b = label.partition(" / ")
+    m1, m2 = motion_ if isinstance(motion_, tuple) else (motion_, motion_)
+    s.picture(a, [(bar(n), first)], m1, names=names[:1])
+    s.picture(a.split(": ")[0] + ": " + b, [(bar(n, 2), second)], m2, names=names[-1:])
+    s.beams(n + 1, then, specs[len(specs) // 4:], 3, beat=1)
+
+
 def _drop1(s: Score) -> None:
     m = motion
     star = lambda i: spec(m.STAR8, color=(WHITE, GREEN)[i % 2], rotate=(64 - 5 * i) % 65, zoom=220)
-    s.count(23, 3, "The count", ("white", "green", "gold"),
-            (_shout_word(s, "shout 0"), Look("hit", "Futural", "alarm")))
+    gw = ("green", "white")
+    s.count(23, 3, "The count, under a pounding heart", ("white", "green", "gold"),
+            (_shout_word(s, "shout 0"), Look("hit", "Futural", "alarm")), pre=(bar(22, 3.0), P("heart", 1, ("red",), 95, y=-135)))
     s.slam(24, "DROP 1: a thirty-beam star, green and white, spinning and pumping", m.radial(30, ("green", "white", "green", "cyan")),
            {6: 215, 5: 110})
     _after(s, 24, "Drop 1: the lattice chase", m.lattice(GREEN, WHITE, 0))
-    s.beams(26, "Drop 1: gates rushing past", busy(m.gate_rush(GREEN, WHITE, 0), "twist"))
-    s.halves(27, "Drop 1: strides running sideways / double vision", busy(runner(GREEN, WHITE, 0)), busy(double(WHITE, GREEN, 0)))
+    _picture_bar(s, 26, "Drop 1: a runner, mid-stride / the runner's other stride, further on", P("runner", 0, gw, 230, x=-130),
+                 P("runner", 1, gw, 230, x=120), {11: 90, 5: 215}, "Drop 1: strides running sideways", busy(runner(GREEN, WHITE, 0)), ("runner",))
     s.beams(28, "Drop 1: the star strobes at a third of a beat", m.star_strobe(WHITE, GREEN, 1))
     s.beams(29, "Drop 1: steps and zigzags running, a gold flash to close the phrase", gold_end(busy(m.ladder(GREEN, WHITE, 0))))
     s.riser(30, "Riser: the star strobes, the cuts tightening into the count", star, 4, 0.3, 0.1)
     s.count(31, 4, "The count of four", ("white", "green", "gold", "red"))
 
     # bars 32-39: a shout on the downbeat, the short line a bar and three beats later; twice
-    word, short = s.said("shout-line 0"), s.said("short 0")
-    if word:
-        s.hit(bar(32, 0.5), "Drop 1 (your line), bursting out of rays", word.upper(), Look("hit", "Script", "gold"), private=True)
+    shout, short = s.said("shout-line 0"), s.said("short 0")
+    if shout:
+        s.hit(bar(32, 0.5), "Drop 1 (your line), bursting out of rays", shout.upper(), Look("hit", "Script", "gold"), private=True)
         s.fill(33, "Drop 1: double vision, twin posts", double(WHITE, GREEN, 1))
     else:
         s.slam(32, "Drop 1 again: a star, red and white", m.radial(18, ("red", "white")), {6: 200, 5: 110})
         _after(s, 32, "Drop 1: double vision, twin posts", double(WHITE, GREEN, 1))
     if short:
-        s._add(show.frame(bar(33, 3.0), "Drop 1 (your line): between twin posts, breathing",
-                          motion.lettering(short, "Futural", "toxic", 150, budget=96, width=290) + walls(326, "green"),
-                          {5: 110, 11: 40}), text=short)
-        s.fill(34, "Drop 1: curtains of beams scanning", busy(m.curtain(GREEN, WHITE, 0), "flip")[:8], 2, beat=2)
+        at, last = bar(33, 3.0), key_word(short)
+        s.picture("Drop 1 (your line): its last word seen double, wide apart", [(at, seen_double(last, min(120, s.room(at)), ("cyan", "red"), 30, 200))],
+                  {11: 50, 5: 110}, text=last, role="short 0", names=("double vision",))
+        s.picture("Drop 1: an eye seen double, the two sliding together", [(bar(34, 1.0), icons.double_vision(P("eye", 0, gw, 240), 14, ("cyan", "red"), 6))],
+                  {11: 110, 5: 110}, role="short 0", names=("eye", "double vision"))
     else:
         s.fill(34, "Drop 1: curtains of beams scanning", busy(m.curtain(GREEN, WHITE, 0), "flip"))
     s.fill(35, "Drop 1: pinwheels flat out", busy(m.pinwheel(GREEN, WHITE, 0)))
-    word, short = s.said("shout-line 1"), s.said("short 1")
-    if word:
-        s.hit(bar(36), "Drop 1 (your line), handwritten, rippling", word, Look("hit", "Cursive", "alarm"), {5: 110, 11: 60}, rays=None,
+    shout, short = s.said("shout-line 1"), s.said("short 1")
+    if shout:
+        s.hit(bar(36), "Drop 1 (your line), handwritten, rippling", shout, Look("hit", "Cursive", "alarm"), {5: 110, 11: 60}, rays=None,
               most=96, private=True)
         s.fill(36, "Drop 1: the star strobes", m.star_strobe(WHITE, GREEN, 0)[:6], 1.5, beat=2.5)
     else:
         s.fill(36, "Drop 1: the star strobes", m.star_strobe(WHITE, GREEN, 0))
     if short:
         s._add(show.frame(bar(37, 3.0), "Drop 1 (your line): printed twice, one above the other, flipping",
-                          twice(short, "gold", "red", 124, dx=0, dy=-70, scale=0.9), {7: 150, 11: 30}), text=short)
+                          twice(short, "gold", "red", 124, dx=0, dy=-70, scale=0.9), {7: 150, 11: 30}), text=short, role="short 1")
     else:
         s.fill(37, "Drop 1: four stars on the sixteenths", m.star_chase(WHITE, GREEN, 0))
     rise = lambda i: spec(m.STAR12, color=(WHITE, GREEN, RED)[i % 3], rotate=(64 - 7 * i) % 65, zoom=230)
@@ -444,10 +548,10 @@ def _drop1(s: Score) -> None:
     # bars 40-47: the turn (the hats drop out for a bar, then it is all back)
     s.drop(40, "DROP 1, the turn: fans from both corners cross, tumbling", m.corner_fans(4, ("green", "white", "cyan")), {7: 190})
     _after(s, 40, "Drop 1: the scissor opens and closes", busy(m.scissor(GREEN, WHITE, 0)))
-    s.beams(42, "Drop 1: the woven lattice", busy(m.weave(GREEN, WHITE, 1), "twist"))
-    s.halves(43, "Drop 1: rings rush outwards / the walls close in", busy(m.tunnel(GREEN, WHITE, 0), "twist"), closing(WHITE, GREEN, 0))
-    s.beams(44, "Drop 1: four stars on the sixteenths", m.star_chase(WHITE, GREEN, 1))
-    s.beams(45, "Drop 1: ceiling and floor, a gold flash", gold_end(busy(m.rails(GREEN, WHITE, 1))))
+    _picture_bar(s, 42, "Drop 1: a skull / the skull's jaw drops", P("skull", 0, ("white", "green"), 250), P("skull", 1, ("white", "green"), 250),
+                 ({11: 60, 5: 215}, {11: 120, 5: 215}), "Drop 1: the walls close in", closing(WHITE, GREEN, 0), ("skull",))
+    _picture_bar(s, 44, "Drop 1: a heart / the heart bigger: it beats on the half bar", P("heart", 0, ("red",), 230), P("heart", 1, ("red",), 290),
+                 ({5: 215}, {5: 240, 11: 40}), "Drop 1: ceiling and floor, a gold flash", gold_end(busy(m.rails(GREEN, WHITE, 1))), ("heart",))
     s.riser(46, "Riser: gates on and off, red creeping in", lambda i: spec(m.OCTAGON, color=(GREEN, RED)[i % 2],
                                                                          size=(0, 60, 120, 180)[i % 4], rotate=(64 - 6 * i) % 65), 4, 0.3, 0.2)
     s.riser(47, "Riser: a red star, faster", lambda i: spec(m.STAR12, color=(RED, WHITE)[i % 2], rotate=(64 - 7 * i) % 65, zoom=230),
@@ -468,37 +572,51 @@ def _drop1(s: Score) -> None:
 
 
 def _bridge(s: Score) -> None:
-    """Bars 56-63: the beat is gone. One thin beam; then six lines, each inside a box of beams that is smaller
-    than the last (the room closes in), going from violet to red; the sixth line throws the walls off."""
+    """Bars 56-63: the beat is gone. One thin beam; then six lines, each as the picture of what it asks, every
+    part of it landing on its own word: a room whose walls step in, friends and a question mark, a map pin,
+    strangers who multiply, question marks, and at the end a rocket tumbling among sparkles. Violet, then
+    red, then gold."""
     m = motion
-    one = [((-320, -320), (40, 60))]
+    w = lambda role, i: bar(*WORDS[role][i])
     s.dark(bar(55, 2.9), "silence")
-    s.frame(56, "The bridge: one thin violet beam, turning slowly", m.segs(one, "purple"), {8: 150})
-    look = (("royal", "purple"), ("ice", "purple"), ("violet", "blue"), ("dusk", "purple"), ("neon", "red"), ("alarm", "red"))
-    fonts = ("Futural", "Futural", "Roman Duplex", "Futural", "Futural", "Futural")
-    fills = (closing(VIOLET, WHITE, 0), busy(m.orbit(VIOLET, BLUE, 0), "twist"), closing(BLUE, VIOLET, 1), busy(m.bloom(VIOLET, WHITE, 0)),
-             closing(VIOLET, MAGENTA, 2), closing(RED, WHITE, 3))
-    if not any(s.said(f"bridge {k}") for k in range(6)):
-        s.frame(56, "The bridge: a second beam answers", art.combine(m.segs(one, "purple"), m.segs([((320, -320), (-40, 60))], "blue")),
-                {8: 165}, beat=1.25)
-    for k in range(6):
-        half = 335 - 16 * k
-        scheme, wall = look[k]
-        last = k == 5                                # the last line shrugs the walls off: no box, full size
-        if not s.line(f"bridge {k}", "Bridge, line 6: the walls are gone" if last else f"Bridge, line {k + 1}: the box of beams is smaller",
-                      scheme, {5: 110, 11: 20 + 16 * k}, budget=(138, 126, 106, 144, 110, 156)[k], font=fonts[k],
-                      scale=1.0 if last else half / 335, before=None if last else walls(half, wall, lids=True)):
-            s.fill(57 + k, "Bridge: " + ("the walls step inwards", "beams in orbit", "twin posts closing", "petals turning",
-                                         "an octagon closing", "ceiling and floor closing")[k], fills[k])
+    s.frame(56, "The bridge: one thin violet beam, turning slowly", m.segs([((-320, -320), (40, 60))], "purple"), {8: 150})
+    box = lambda half, color: art.to_points([[[-half, -half], [half, -half], [half, half], [-half, half], [-half, -half]]], motion.C[color], steps=2)
+    s.picture("Bridge, line 1: a room, and its walls step inwards on the next three syllables",
+              [(w("bridge 0", 0), P("room", 0, ("purple", "blue"), 300)), (w("bridge 0", 1), box(96, "purple")),
+               (w("bridge 0", 2), box(68, "red")), (w("bridge 0", 3), box(40, "white"))], {5: 110, 11: 20}, role="bridge 0", names=("room", "a wall steps in", "a wall steps in", "a wall steps in"))
+    s.picture("Bridge, line 2: a question mark, then three friends waving under it",
+              [(w("bridge 1", 0), P("question", 0, ("blue", "white"), 120, y=205)), (w("bridge 1", 1), P("people", 0, ("purple", "cyan"), 215, y=-110))],
+              {5: 110, 11: 40}, role="bridge 1", names=("question", "people"))
+    said = s.said("bridge 2")
+    spot = P("pin", 0, ("red", "white"), 150, y=160)
+    if said:
+        line = art.shift(motion.block(said, "Futural", "ice", min(92, 150 - len(spot)), scale=0.74), dy=-170)
+        s.picture("Bridge, line 3: a map pin, and the line written in under it as it is sung", [(w("bridge 2", 0), spot), (w("bridge 2", 0), line, "write")],
+                  {5: 110, 11: 36}, text=said, role="bridge 2", names=("pin", "the line"))
+    else:
+        s.picture("Bridge, line 3: a map pin, then a compass that will not settle", [(w("bridge 2", 0), spot), (bar(59, 2.5), P("compass", 1, ("blue", "red"), 170, y=-150))],
+                  {5: 110, 11: 36}, role="bridge 2", names=("pin", "compass"))
+    one = lambda k, x, size, y=0: P("stranger", k, ("purple", "red"), size, x=x, y=y)
+    s.picture("Bridge, line 4: a stranger with a question mark for a head, then two more either side",
+              [(w("bridge 3", 0), one(1, 0, 250)), (w("bridge 3", 1), one(1, -215, 170, -40) + one(1, 215, 170, -40))], {5: 110, 11: 60},
+              role="bridge 3", names=("stranger", "strangers"))
+    mark = lambda k, x, size: P("question", k, ("red", "purple"), size, x=x)
+    s.picture("Bridge, line 5: three question marks, one after another, turning",
+              [(w("bridge 4", 0), mark(1, -200, 170)), (w("bridge 4", 1), mark(0, 0, 250)), (w("bridge 4", 2), mark(3, 200, 170))], {6: 140, 5: 110},
+              role="bridge 4", names=("question", "question", "question"))
+    s.picture("Bridge, line 6: a rocket and a lightning bolt spinning wildly, then sparkles all round them",
+              [(w("bridge 5", 0), P("rocket", 1, ("yellow", "red"), 200, x=-40) + P("bolt", 0, ("red",), 150, x=220, y=30)),
+               (w("bridge 5", 1), P("sparkles", 0, ("white", "yellow"), 150, x=-215, y=150) + P("sparkle", 0, ("yellow",), 80, x=150, y=-220))],
+              {6: 150, 5: 110, 11: 50}, role="bridge 5", names=("rocket", "sparkles"))
 
 
 def _closing_in(s: Score) -> None:
-    """Bars 63-71: seven bars of rising noise and no voice. The walls close in, faster and faster; then the
-    count, the shout, and (a fake drop) nothing: black."""
+    """Bars 63-71: seven bars of rising noise and no voice. The walls close in, faster and faster (a room that
+    shrinks, then the beams do it); then the count, the shout, and (a fake drop) nothing: black."""
     m = motion
     _after(s, 63, "Closing in: the walls step inwards, twice a bar", busy(closing(VIOLET, WHITE, 0, 4) * 2, "twist"))
-    s.beams(65, "Closing in: the iris, spinning and breathing", busy(m.iris(VIOLET, BLUE, 0)))
-    s.beams(66, "Closing in: twin posts closing, tipping", busy(closing(BLUE, WHITE, 1), "flip"))
+    _picture_bar(s, 65, "Closing in: the room, shrinking / the room nearly shut, shrinking", P("room", 0, ("purple", "white"), 310),
+                 P("room", 2, ("red", "white"), 310), {5: 70}, "Closing in: twin posts closing, tipping", busy(closing(BLUE, WHITE, 1), "flip"), ("room",))
     s.beams(67, "Closing in: rings falling inwards", busy(m.tunnel(VIOLET, WHITE, 1), "twist"))
     wall = lambda k: lambda i: spec((m.BOX, m.OCTAGON, m.DIAMOND)[k % 3], color=(WHITE, VIOLET, RED)[(i + k) % 3],
                                    size=min(200, 30 * ((i + k) % 7)), rotate=(64 - 5 * i) % 65, zoom=225)
@@ -511,27 +629,34 @@ def _closing_in(s: Score) -> None:
 
 
 def _breathe(s: Score) -> None:
-    """Bars 72-75: plucks, and two calm lines. One thin beam; handwriting; the A-Knot; then the shout."""
+    """Bars 72-75: plucks, and two calm lines. One thin beam; lungs full on the word, and the word under them; the
+    A-Knot; a swell that rolls in as the second line is sung; then the shout."""
     m = motion
     s.frame(72, "Breathe: one thin green beam on the first pluck, turning slowly", m.segs([((-320, -320), (40, 60))], "green"), {8: 150},
             beat=0.4)
-    wrote = s.line("calm 0", "Breathe: handwriting", "white", {11: 40, 5: 110}, budget=140, font="Script", lead=0.5)
-    if not wrote:
-        s.frame(73, "Breathe: a second beam answers", art.combine(m.segs([((-320, -320), (40, 60))], "green"),
-                                                                 m.segs([((320, -320), (-40, 60))], "white")), {8: 165})
+    at, last = bar(*WORDS["calm 0"][0]), key_word(s.said("calm 0"))
+    if last:
+        air = P("lungs", 1, ("white", "cyan"), 150, y=120)
+        hand = art.shift(motion.lettering(last, "Futural", "frost", 120, budget=72, width=250), dy=-190)
+        s.picture("Breathe: a pair of lungs, full on the word, which is written in under them as it is sung", [(at, air), (at, hand, "write")],
+                  {5: 110}, text=last, role="calm 0", names=("lungs", "its last word"))
+    else:
+        s.picture("Breathe: a pair of lungs, breathing", [(at, P("lungs", 1, ("white", "cyan"), 250))], {5: 110}, role="calm 0", names=("lungs",))
     s.frame(74, "Breathe: the A-Knot, breathing", knot(50, 400, 0), {5: 110})
-    s.line("calm 1", "Breathe: rippling", "mint", {11: 70, 5: 110}, budget=74, font="Times Italic")
+    s.picture("Breathe: a swell rolling in as the line is sung", [(bar(*WORDS["calm 1"][0]), P("wave", 0, ("green", "cyan"), 300, steps=4), "write")],
+              {11: 150, 5: 110}, role="calm 1", names=("wave",))
     s.hit(bar(75, 2.3), "The shout", SHOUT, Look("hit", "Futural", "gold"), {5: 110, 11: 50})
 
 
 def _the_drop(s: Score) -> None:
-    """Bars 76-99: the last drop, and the whole rainbow at last."""
+    """Bars 76-99: the last drop, and the whole rainbow at last (the pictures too: a colour a stroke)."""
     m, r = motion, motion.rainbow
     six = ("red", "yellow", "green", "cyan", "blue", "purple")
+    R = lambda name, k, size, **where: P(name, k, six, size, each=True, **where)
     s.slam(76, "THE DROP: the whole rainbow at last: a thirty-beam star", m.radial(30, six), {6: 225, 5: 110})
     _after(s, 76, "The drop: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8])
-    s.beams(78, "The drop: the rainbow star strobes", r(m.star_strobe, 0))
-    s.halves(79, "The drop: rainbow curtains / colour cuts", busy(r(m.curtain, 0), "flip"), m.burst(RAINBOW, 3))
+    _picture_bar(s, 78, "The drop: a runner in every colour / the runner's other stride, further on", R("runner", 0, 240, x=-130), R("runner", 1, 240, x=120),
+                 {11: 90, 5: 215}, "The drop: rainbow curtains", busy(r(m.curtain, 0), "flip"), ("runner",))
     s.beams(80, "The drop: strides running in every colour", busy(r(runner, 0), "twist"))
     s.beams(81, "The drop: rainbow rings rushing out, a gold flash", gold_end(busy(r(m.tunnel, 0), "twist")))
     s.riser(82, "Riser: the rainbow star strobes into the count", lambda i: spec(m.STAR12, color=OWN, flow=230, rotate=(64 - 7 * i) % 65,
@@ -539,9 +664,12 @@ def _the_drop(s: Score) -> None:
     s.count(83, 4, "The count of four, a colour a number", ("red", "gold", "green", "cyan"))
     s.slam(84, "The drop again: a rainbow star", m.radial(18, six), {6: 225, 5: 110})
     _after(s, 84, "The drop: the woven lattice, rainbow", r(m.weave, 1))
-    s.beams(86, "The drop: four stars on the sixteenths, rainbow", r(m.star_chase, 0))
-    s.halves(87, "The drop: gates rush past / the scissor", busy(r(m.gate_rush, 0), "twist"), busy(r(m.scissor, 1)))
-    s.hit(bar(88), "The title", SHOUT, Look("hit", "Roman Duplex", "rainbow"), {5: 110, 11: 60}, most=60)
+    _picture_bar(s, 86, "The drop: the chequered flag in every colour, waving / sparkles, twinkling", R("flag", 0, 260, x=20), R("sparkles", 0, 280),
+                 ({11: 190, 5: 215}, {6: 200, 5: 215}), "The drop: gates rush past", busy(r(m.gate_rush, 0), "twist"), ("flag", "sparkles"))
+    at = bar(88)
+    title = art.shift(motion.lettering(SHOUT, "Futural", "rainbow", 170, budget=max(20, min(70, s.room(at)) - icons.cost("runner")), width=205), dx=105)
+    s.picture(f"The title: '{SHOUT}', a runner ahead of it (Futural, rainbow)", [(at, R("runner", 0, 170, x=-225) + title)], {5: 110, 11: 60},
+              text=SHOUT, names=("runner",))
     _after(s, 88, "The drop: colour cuts", m.burst(RAINBOW, 2))
     s.riser(90, "Riser: rainbow gates on and off", lambda i: spec(m.OCTAGON, color=OWN, flow=220, size=(0, 60, 120, 180)[i % 4],
                                                                 rotate=(64 - 6 * i) % 65), 4, 0.3, 0.2)
@@ -549,8 +677,8 @@ def _the_drop(s: Score) -> None:
     s.drop(92, "THE DROP, fans: every beam its own colour, from all four corners", art.combine(
         m.corner_fans(3, six[:3]), m.corner_fans(3, six[3:], 0.5, bottom=False)), {7: 200})
     _after(s, 92, "The drop: pinwheels in every colour", busy(r(m.pinwheel, 0)))
-    s.beams(94, "The drop: the fan, every beam its own colour", busy(r(m.fan_scan, 1), "twist"))
-    s.halves(95, "The drop: colour cuts / double vision in rainbow", m.burst(RAINBOW, 4), busy(r(double, 0)))
+    _picture_bar(s, 94, "The drop: a skull in every colour / a heart, pounding", R("skull", 1, 250), R("heart", 1, 280),
+                 ({11: 80, 5: 215}, {5: 240, 11: 40}), "The drop: double vision in rainbow", busy(r(double, 0)), ("skull", "heart"))
     s.beams(96, "The drop: rainbow curtains", busy(r(m.curtain, 1), "flip"))
     s.beams(97, "The drop: colour cuts, a gold flash", gold_end(m.burst(RAINBOW, 6)))
     s.riser(98, "Riser: the rainbow lattice, on and off", lambda i: spec((m.X, m.CROSS, m.HOURGLASS)[i % 3], color=OWN, flow=230,
@@ -560,8 +688,10 @@ def _the_drop(s: Score) -> None:
 
 def _credits(s: Score) -> None:
     """Bars 100-107: the year, then the thanks over the stripped-back riff. Each credit holds about two bars
-    (a full line takes 1.25 s to arrive and trace in): they go to the artists, so they must read."""
+    (a full line takes 1.25 s to arrive and trace in): they go to the artists, so they must read. Last, the
+    title between a runner and the chequered flag."""
     m, r = motion, motion.rainbow
+    six = ("red", "yellow", "green", "cyan", "blue", "purple")
     s.drop(100, "2027, every digit its own colour, riding a wave", art.fit_point_budget(year_rainbow("2027"), 84), {11: 150},
            blackout=SHORT_BLACKOUT)
     _after(s, 100, "The drop: the lattice chase in every colour", r(m.lattice, 1))
@@ -571,9 +701,25 @@ def _credits(s: Score) -> None:
     s.frame(104, f"Credit: '{CREDITS[1]}', rippling (Futural, frost)",
             motion.stacked(["CHRIS LORENZO", "& EV"], "Futural", "frost", 150), {11: 60, 5: 110}, beat=1, text=CREDITS[1])
     s.hit(bar(106), "The title", SHOUT, Look("hit", "Roman Duplex", "gold"), {5: 110}, rays="red", most=76)
-    s.frame(107, "The title once more, every letter its own colour, turning like a coin (Times Roman, rainbow)",
-            motion.lettering(SHOUT, "Times Roman", "rainbow", 230, budget=84), {8: 190}, text=SHOUT)
+    finish = (P("runner", 1, six, 115, x=-262, each=True) + motion.lettering(SHOUT, "Times Roman", "rainbow", 150, budget=70, width=150)
+              + P("flag", 0, ("white", "yellow"), 110, x=265))
+    s.picture("The title once more, between a runner and the chequered flag, a colour a letter, turning like a coin (Times Roman, rainbow)",
+              [(bar(107), finish)], {8: 190}, text=SHOUT, names=("runner", "flag"))
     s.dark(bar(108), "end")
+
+
+def picture_report(lyrics: str | None = None) -> str:
+    """Every sung line and what is drawn on which of its words: the pictures, when each should be on the wall
+    (the measured onset of its word) and how far from that it lands. No words are printed."""
+    rows_ = [f"  {'line':10} {'bar:beat':>8}  {'lands':>7}  what"]
+    for cue in cues(lyrics):
+        for (onset, k, how), name in zip(getattr(cue, "lands", []), list(getattr(cue, "names", ())) + [""] * 9):
+            if not getattr(cue, "role", None):
+                continue
+            b = (onset - BAR0) / BAR
+            out = cue.at - (len(cue.points) - 1 - k) / WIRE
+            rows_.append(f"  {cue.role:10} {int(b // 1):4d}:{(b % 1) * 4:4.2f}  {out - onset:+.3f}s  {name or 'its key word'} ({'whole on' if how == 'whole' else 'starts on'} the word)")
+    return "\n".join(rows_)
 
 
 def cues(lyrics: str | None = None) -> list[show.Cue]:
@@ -589,7 +735,10 @@ if __name__ == "__main__":
     import sys
     arg = next((a for a in sys.argv[1:] if not a.startswith("--")), None)
     pasted = Path(arg).read_text() if arg else ("" if "--ours" in sys.argv else None)
-    if "--slots" in sys.argv:
+    if "--pictures" in sys.argv:
+        print("Pictures on the words (the onset is the measured start of the word; 'lands' is how far from it the picture is):")
+        print(picture_report(pasted))
+    elif "--slots" in sys.argv:
         print("Vocal phrases (measured on the song; a header in the lyrics page picks the section, its lines fill it in order):")
         print(slot_report(pasted, words="--no-words" not in sys.argv))
     else:

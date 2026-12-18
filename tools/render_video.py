@@ -476,7 +476,8 @@ def main(argv=None):
             song = songs.load(a.song)
             write_cues(song.cues(a.lyrics.read_text() if a.lyrics else None), a.cues_json,
                        bar=lambda t: max(-1, math.floor((t - song.BAR0) / song.BAR + 1e-6)))
-        return render_song(a.song, a.fps, a.haze, a.lyrics, a.start, a.until)
+        render_song(a.song, a.fps, a.haze, a.lyrics, a.start, a.until)
+        return
     from shows import nye_countdown
     cues = nye_countdown.cues()
     t0 = a.start if a.start is not None else min(c.at for c in cues) - 2

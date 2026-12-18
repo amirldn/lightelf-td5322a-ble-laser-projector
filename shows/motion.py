@@ -390,20 +390,27 @@ def rest(n: int, before: list[list[int]]) -> list[list[int]]:
     return [[x, y, 0, 0] for _ in range(max(0, n))]
 
 
+def paced_parts(parts: list[tuple[float, list[list[int]]]], dark: float = 0.0) -> tuple[list[list[int]], float, list[tuple[int, int]]]:
+    """`paced`, and also where each part sits in the frame: [(index of its first point, index of its last)]."""
+    out = rest(round(dark * WIRE), parts[0][1])
+    t0, lead, spans = parts[0][0], len(out), []
+    for at, points in parts:
+        out += rest(lead + round((at - t0) * WIRE) - len(out), points)
+        spans.append((len(out), len(out) + len(points) - 1))
+        out += [list(p) for p in points]
+    if len(out) > POINT_LIMIT:
+        raise ValueError(f"a paced frame of {len(out)} points (the limit is {POINT_LIMIT}): {(len(out) - lead) / WIRE:.2f} s of parts")
+    return out, t0 + (len(out) - lead) / WIRE, spans
+
+
 def paced(parts: list[tuple[float, list[list[int]]]], dark: float = 0.0) -> tuple[list[list[int]], float]:
     """One frame from parts that should each START arriving at their own time: [(seconds, points), ...], in
     order (any time base). Blanked points fill the waits; `dark` seconds of them lead the frame, so whatever
     was on the wall goes dark that long before the first part shows. Returns (points, landing): the frame, and
     when its last point is out, in the same time base (a show.frame cue's `at`). A part that has not finished
     when the next is due just runs late; more than a frame can hold (160 points, 1.3 s) is an error."""
-    out = rest(round(dark * WIRE), parts[0][1])
-    t0, lead = parts[0][0], len(out)
-    for at, points in parts:
-        out += rest(lead + round((at - t0) * WIRE) - len(out), points)
-        out += [list(p) for p in points]
-    if len(out) > POINT_LIMIT:
-        raise ValueError(f"a paced frame of {len(out)} points (the limit is {POINT_LIMIT}): {(len(out) - lead) / WIRE:.2f} s of parts")
-    return out, t0 + (len(out) - lead) / WIRE
+    points, landing, _ = paced_parts(parts, dark)
+    return points, landing
 
 
 # --- lettering ---------------------------------------------------------------------------------------------
@@ -860,3 +867,24 @@ class Score:
         """A line that writes itself in as it is sung: its first point goes out `lead` beats before the vocal
         `onset` (seconds), the rest follow at the wire's pace."""
         return self.paced(label, [(onset - lead * self.grid.beat, points)], motion_, text=text)
+
+    def picture(self, label: str, parts: list[tuple], motion_=None, text: str | None = None, **tags) -> show.Cue:
+        """Pictures (or words) ON the words that name them, in one frame: parts = [(onset, points)] or
+        [(onset, points, "write")], in order, `onset` the seconds into the song at which the word is sung. A
+        part is WHOLE as its word starts (it traces in just before, where the singer draws breath); a "write"
+        part starts at its onset instead and writes itself in while it is sung (for a run of words). Parts
+        stay up together under one firmware motion; for a different motion, or to replace the picture, call
+        again (the second frame needs `room`: a third of a second after the first lands, plus its own length).
+        The cue gets `lands`: [(onset, index of the point that should be out then, how)], which a test can
+        hold to the vocal. tags: anything else to set on the cue (a role, the icons' names). A frame that reaches
+        past the drawable area is shrunk about the centre until it fits."""
+        reach = max((max(abs(p[0]), abs(p[1])) for _, points, *_ in parts for p in points), default=0)
+        if reach > art.PROJECTOR_LIMIT:
+            parts = [(onset, art.shift(points, scale=(art.PROJECTOR_LIMIT - 2) / reach), *how) for onset, points, *how in parts]
+        timed, hows = [], []
+        for onset, points, *how in parts:
+            hows.append(how[0] if how else "whole")
+            timed.append((onset - (0 if hows[-1] == "write" else len(points) / WIRE), points))
+        points, at, spans = paced_parts(timed)
+        lands = [(onset, first if how == "write" else last, how) for (onset, *_), (first, last), how in zip(parts, spans, hows)]
+        return self._add(show.frame(at, label, points, motion_), text=text, lands=lands, **tags)

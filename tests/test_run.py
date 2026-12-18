@@ -1,5 +1,5 @@
-"""The Run! show: it must fit the projector, stay on the song's grid, never sit still, put every sung line on the
-wall as it is sung, count on the counted syllables, and thank the artists. The lyric tests use neutral placeholder
+"""The Run! show: it must fit the projector, stay on the song's grid, never sit still, put a picture on the wall
+for every sung line as the word that names it starts, count on the counted syllables, and thank the artists. The lyric tests use neutral placeholder
 text shaped like the pasted lyrics page (torn first header included): the song's words are not in this repo."""
 
 import re
@@ -53,6 +53,7 @@ One, two, six, seven"""
 OURS = run.cues(lyrics="")              # the show with no lyrics file
 SUNG = run.cues(lyrics=PAGE)            # the show with a page of lines
 TABLE = {s.role: s for s in run.slots(PAGE)[0]}
+LINES = [f"verse {k}" for k in range(8)] + [f"build {k}" for k in range(7)] + [f"bridge {k}" for k in range(6)] + ["calm 0", "calm 1"]
 
 
 def arrival(cue: show.Cue, k: int) -> float:
@@ -170,7 +171,8 @@ class Count(unittest.TestCase):
         second frame, as soon after its syllable as two commands allow."""
         for n, beats in ((23, run.COUNT), (71, run.COUNT), (31, run.COUNT4), (83, run.COUNT4)):
             first = next(c for c in SUNG if getattr(c, "text", None) == "1 2" and abs(c.at - run.bar(n, beats[1])) < 0.02)
-            two = first_lit(first, first_lit(first) + 4)                 # past the 1 and the wait after it
+            pre = getattr(first, "pre", 0)                               # a picture ahead of the numbers (the heart, bar 22)
+            two = first_lit(first, first_lit(first, pre) + 4)            # past the 1 and the wait after it
             self.assertAlmostEqual(arrival(first, two - 2), run.bar(n, beats[0]), delta=0.03, msg=f"bar {n}: 1")
             second = SUNG[SUNG.index(first) + 1]
             self.assertTrue(second.text.startswith("3"))
@@ -178,6 +180,12 @@ class Count(unittest.TestCase):
             self.assertLess(abs(three_done - run.bar(n, beats[2])), 0.14, f"bar {n}: 3")
             if len(beats) == 4:
                 self.assertAlmostEqual(second.at, run.bar(n, beats[3]), delta=0.02, msg=f"bar {n}: 4")
+
+    def test_the_heart_is_whole_under_the_first_count_as_its_word_is_sung(self):
+        first = next(c for c in SUNG if getattr(c, "text", None) == "1 2" and c.at < run.bar(24))
+        self.assertGreater(first.pre, 10)
+        self.assertAlmostEqual(arrival(first, first.pre - 1), run.bar(22, 3.0), delta=0.03)
+        self.assertTrue(all(not getattr(c, "pre", 0) for c in SUNG if c is not first))
 
     def test_the_page_says_how_far_to_count(self):
         short = PAGE.replace("One, two, six (Go)", "One, two (Go)")
@@ -206,29 +214,77 @@ class Sung(unittest.TestCase):
         self.assertEqual(TABLE["calm 1"].text, "Papa quebec romeo")
         self.assertEqual(TABLE["shout 0"].text, "Go")
 
-    def test_long_lines_write_themselves_in_as_they_are_sung(self):
-        """Verse, build, bridge and the calm lines: the first point is out within a quarter of a second of the
-        measured vocal onset (never more than that before it), and the line is whole before the singer is done."""
-        roles = [f"verse {k}" for k in range(8)] + [f"build {k}" for k in range(7)] + [f"bridge {k}" for k in range(6)] + ["calm 0", "calm 1"]
-        for role in roles:
-            slot = TABLE[role]
-            cue = next(c for c in SUNG if getattr(c, "text", None) == slot.text and abs(c.send_start - run.bar(slot.bar)) < 0.5)
-            onset = run.bar(slot.bar)
-            self.assertTrue(-0.26 <= arrival(cue, 0) - onset <= 0.05, f"{role}: starts {arrival(cue, 0) - onset:+.2f} s")
-            self.assertLessEqual(cue.at, onset + slot.beats * run.BEAT + 0.3, f"{role}: whole {cue.at - onset:.2f} s after the onset")
+    def test_every_sung_line_gets_pictures_and_each_lands_on_its_word(self):
+        """Verse, build, bridge and the calm lines, with the lyrics page and without it: every line has at least
+        one picture; each part of each of its frames is out within a tenth of a second of the measured onset of
+        its word (whole as the word starts; a part that is written in starts then); nothing is ahead of the line."""
+        for cues, table in ((SUNG, TABLE), (OURS, {s.role: s for s in run.slots("")[0]})):
+            for role in LINES:
+                slot, mine = table[role], [c for c in cues if getattr(c, "role", None) == role]
+                self.assertTrue(any(c.names for c in mine), role)
+                onset = run.bar(slot.bar)
+                for cue in mine:
+                    for when, k, how in cue.lands:
+                        self.assertLessEqual(abs(arrival(cue, k) - when), 0.1, f"{role}: {arrival(cue, k) - when:+.2f} s from its word")
+                        self.assertGreaterEqual(when, onset - 0.01, role)
+                    self.assertLessEqual(cue.at, onset + (slot.beats + 0.6) * run.BEAT, f"{role}: whole {cue.at - onset:.2f} s after the onset")
+
+    def test_the_pictures_are_where_the_words_were_measured(self):
+        """Pinned, so rework cannot drift them: beats after the line's onset (verse) or bar and beat (the rest)."""
+        lands = lambda role: [(round((when - run.bar(TABLE[role].bar)) / run.BEAT, 2), name)
+                              for c in SUNG if getattr(c, "role", None) == role for (when, _, _), name in zip(c.lands, c.names)]
+        self.assertEqual(lands("verse 0"), [(0.0, "eye"), (2.5, "eyes")])
+        self.assertEqual(lands("verse 2"), [(0.0, "hand"), (2.5, "flag")])                    # the racing flag, on the last word
+        self.assertEqual(lands("verse 4"), [(0.0, "eye"), (2.5, "double vision")])            # blurred, then seen double
+        self.assertEqual(lands("verse 7"), [(0.0, "heart"), (2.0, "broken heart"), (2.75, "skull")])
+        self.assertEqual(lands("build 6"), [(0.5, "hands"), (2.5, "flag")])
+        at = lambda role: [round((when - run.BAR0) / run.BEAT, 2) for c in SUNG if getattr(c, "role", None) == role for when, _, _ in c.lands]
+        self.assertEqual(at("bridge 0"), [57 * 4 + 1.0, 57 * 4 + 2.0, 57 * 4 + 2.5, 57 * 4 + 3.0])     # the room, then a wall a syllable
+        self.assertEqual(at("bridge 5"), [62 * 4 + 1.75, 62 * 4 + 3.0])
+        self.assertEqual(at("calm 0")[0], 73 * 4 + 0.5)
+        self.assertEqual(at("calm 1"), [74 * 4 + 2.95])
+
+    def test_the_heart_breaks_only_when_the_line_ends_on_its_question(self):
+        names = lambda role: [n for c in SUNG if getattr(c, "role", None) == role for n in c.names]
+        self.assertIn("skull", names("verse 7"))
+        for role in ("verse 3", "build 3"):
+            self.assertEqual(set(names(role)), {"heart", "ecg"}, role)
+
+    def test_seeing_double_is_two_copies_in_two_colours(self):
+        cue = next(c for c in SUNG if getattr(c, "role", None) == "verse 4" and c.text)
+        self.assertEqual(cue.text.lower(), TABLE["verse 4"].text.split()[-1].lower())       # the line's last word, and only that
+        word = [p for p in cue.points[cue.lands[0][1] + 1:] if p[2]]
+        self.assertEqual({p[2] for p in word}, {motion.C["green"], motion.C["red"]})
+        self.assertLessEqual(len(cue.points), 160)
 
     def test_the_short_lines_of_the_drop_are_whole_as_they_are_sung(self):
-        for role, late in (("shout-line 0", 0.5), ("short 0", 0), ("shout-line 1", 0), ("short 1", 0)):
+        for role, late in (("shout-line 0", 0.5), ("shout-line 1", 0)):
             slot = TABLE[role]
             cue = next(c for c in SUNG if (getattr(c, "text", None) or "").lower() == slot.text.lower()
                        and abs(c.at - run.bar(slot.bar)) < 0.4)
             self.assertAlmostEqual(cue.at, run.bar(slot.bar, late), places=3, msg=role)
+        for role, shown in (("short 0", TABLE["short 0"].text.split()[-1]), ("short 1", TABLE["short 1"].text)):
+            cue = next(c for c in SUNG if getattr(c, "role", None) == role)           # seen double, then printed twice
+            self.assertEqual(cue.text.lower(), shown.lower())
+            self.assertAlmostEqual(cue.at, run.bar(TABLE[role].bar), places=3, msg=role)
 
-    def test_a_line_that_comes_round_again_is_dressed_differently(self):
-        again = [c for c in SUNG if getattr(c, "text", None) == TABLE["verse 0"].text]
-        self.assertEqual(len(again), 4)
-        self.assertEqual(len({(tuple(c.cnf), c.label.split(";")[-1]) for c in again}), 4)
-        self.assertEqual(len({c.points[first_lit(c)][2] for c in again}), 3)       # frost, mint, lime, fire: three first colours
+    def test_a_line_that_comes_round_again_gets_other_pictures(self):
+        for i in range(4):
+            passes = [f"verse {i}", f"verse {i + 4}", f"build {i}"] + ([f"build {i + 4}"] if i < 3 else [])
+            looks = [tuple((c.names, tuple(c.cnf), tuple(sorted({p[2] for p in c.points if p[2]})))
+                           for c in SUNG if getattr(c, "role", None) == role) for role in passes]
+            self.assertEqual(len(set(looks)), len(passes), f"line {i + 1}")
+            if i < 3:                                                    # hotter each time (the heart stays red)
+                self.assertEqual(len({look[0][2] for look in looks}), len(passes), f"line {i + 1}: colours")
+
+    def test_pictures_outnumber_frames_of_words_alone(self):
+        frames = [c for c in SUNG if c.kind == show.FRAME]
+        pictures = [c for c in frames if getattr(c, "names", ())]
+        words = [c for c in frames if getattr(c, "text", None) and not getattr(c, "names", ())]
+        self.assertGreaterEqual(len(pictures), 50)
+        self.assertGreater(len(pictures), 2.5 * len(words))
+        for first, last in ((8, 23), (24, 56), (56, 64), (72, 76), (76, 100), (100, 108)):       # and in every part of the song
+            self.assertTrue(any(run.bar(first) - 1 <= c.at < run.bar(last) for c in pictures), f"bars {first}-{last}")
 
     def test_the_lines_stay_out_of_the_cue_labels(self):
         for cue in SUNG:

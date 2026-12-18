@@ -85,6 +85,8 @@ Build a new song on this kit rather than from scratch. `shows/delilah.py` scores
   that is dark first and whole on the downbeat when there is no room for a blackout cue. `shows/run.py` uses
   all three. Not yet checked on the projector itself: see "Paced frames" in that module's tests and the
   renderer's `trace_in`.
+- **Pictures.** `shows/icons.py` (pictograms with steps and motions, `double_vision`) and `Score.picture` (a
+  picture whole on its word): see "Pictures first, on the words".
 - **Songs by name.** Register the module in `shows/songs.py`; then `tools.render_video --song <name>` and
   `tools.music --song <name>` find it.
 
@@ -113,6 +115,7 @@ called boring. The detail is in `references/reel-lessons.md`.
 - **Colour is an event**: mostly blue/cyan/white; colour creeps in as a tint, arrives as a one-bar burst, or
   punctuates a phrase end as a one-step gold flash. Save the full rainbow for the last drop.
 - **Contrast needs real quiet**: a breakdown can be one breathing beam, but it still moves.
+- **Pictures before words**: see "Pictures first, on the words" below.
 - **Text is a performer, not a caption**: each time words appear, give them a different font, colour (or a
   colour fade across the letters), motion and entrance (letter by letter on the beat, drawing itself in, a word per
   beat zooming in, a coin flip, a scan sideways, built from beams, landing as the hit after a blackout).
@@ -140,6 +143,40 @@ called boring. The detail is in `references/reel-lessons.md`.
 - **Drawn frames** (our own points, ≤160, about 100 to look solid) are for text, logos and custom shapes. They
   can carry firmware motion too, but each is a full send (about 1 s for a big frame), so put them on phrase
   boundaries.
+
+## Pictures first, on the words
+
+A show that is all text reads as slow (the user's words about the first cut of Run!: the verse was a line of text
+a bar). Make shows **picture-led and lyric-synced**: every sung line gets the thing it names, drawn as a pictogram
+that is whole on the wall as the word that names it starts; the text shrinks to the key word beside or after the
+picture, or goes. Aim for pictures to outnumber text-only frames by a wide margin, in every section, drops included.
+
+- **The kit is `shows/icons.py`**: about 30 single-stroke pictograms of 5-50 points (heart, skull, eye, eyes, dizzy
+  face, spiral, hand, hands, counting fingers, tally, chequered flag, heartbeat trace, runner, stopwatch, room,
+  person, people, stranger, question and exclamation marks, map pin, compass, lungs, wave, bolt, rocket, sparkles,
+  scribble, arrow). `icons.icon(name, step, colors, size, x, y)` gives the points; `icons.ICONS[name]` has its
+  number of steps, a firmware motion that suits it and a note on how it animates. `python -m shows.icons out.png`
+  writes a contact sheet: look at it after adding or redrawing one.
+- **Animate with steps and motion, never by streaming**: step 0 on a beat with its motion, the next step (the heart
+  bigger, the skull's jaw dropped, the runner's other stride) a half bar later, the projector moving it in between.
+- **`Score.picture(label, [(onset, points), ...], motion)`** lands each part whole on its word's onset (seconds), in
+  one paced frame; `(onset, points, "write")` starts a part on the onset instead, for a run of words or a line that
+  should draw itself across (the heartbeat trace, a wave: give it more points with `steps=4`). The cue's `lands`
+  records what should be out when, so a test can hold every picture to within 0.1 s of its word.
+- **What fits**: two frames a bar at most. A frame landing 2 beats after the last may have about 58 points at 135
+  BPM, 2.5 beats about 86, 1.5 beats about 30 (`Score.room(at)` says). So: a cheap picture on the line's first word
+  and a richer one (or picture plus key word) on its last; or one paced frame holding both when the second needs
+  all the points (a word seen double). A Program list still needs three beats after any frame, so in a drop a
+  bar of pictures is: frame on the downbeat, frame on the half bar, beams back on beat 1 of the next bar.
+- **Find the picture word, then measure it**: per line, pick the noun or verb that can be drawn and note its place
+  in the line by section and index (never its text). Measure its onset like a line's (below); inside a line it is
+  only good to about a quarter of a beat, so say so.
+- **Repeats come back different**: another picture, the next step of the same one, or the same in hotter colours.
+  Let a picture tell the line's story across passes (the heart beats, then breaks, then pounds).
+- **Seeing double** (`icons.double_vision`): any frame printed twice in two colours, out of register; a word needs
+  about 1.8 times its own points (a sharp copy and a rougher ghost), so give it a whole bar's frame.
+- Keep pictures tasteful and literal about what is safe to show: draw the feeling (a question mark, a dizzy face),
+  not a substance.
 
 ## Words, lyrics and credits
 
@@ -185,5 +222,7 @@ out of sync" reports.
 - [ ] Per-section lit motion and changes per second measured, and in the reference's range.
 - [ ] Every drop: a blackout of about 0.75 s, then the downbeat look lands within a frame.
 - [ ] Frames checked by eye around every drop and text moment; no garbled or unreadable text.
+- [ ] Every sung line has a picture landing within 0.1 s of its word (a test holds it), and pictures outnumber
+      text-only frames in every section.
 - [ ] Tests pass; the show builds with no overlap; a fake-laser run lands every cue.
 - [ ] Nothing private or copyrighted is in a tracked file (song, lyrics, party name, logos, Bluetooth address).

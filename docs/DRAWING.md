@@ -102,6 +102,16 @@ shell. See `shows/choreo.py`.
 A show mixes all three. Keep built-ins to **one family** (the night uses LINE only, primed once before guests
 arrive) and use Program scenes for the other animated content.
 
+## Pictograms
+
+`shows/icons.py` is a kit of about 30 single-stroke pictograms (heart, skull, eye, flag, runner, hand, question
+mark...), 5-50 points each, drawn in a ±100 box and placed with `icons.icon(name, step, colors, size, x, y)`. Each
+has two or more **steps** (the same picture a moment later) and a firmware motion that suits it: send step 0 on a
+beat, the next step a half bar later, and let the cnf motion move it in between. `icons.double_vision` prints any
+frame twice in two colours, out of register. `python -m shows.icons out.png` writes a contact sheet. When drawing a
+new one: corners only (every vertex is a point), one stroke where you can, detail no smaller than a tenth of the
+picture (a laser line is thick), and look at the sheet before using it.
+
 ## Designing for haze
 
 With a haze machine you see the beam's whole path, so 2D shapes become 3D (`shows/beams.py`):
