@@ -240,7 +240,9 @@ songs; only the countdown outranks a song.
 
 It reads the Spotify desktop app directly (macOS asks once whether the terminal may control Spotify), so no
 Spotify account setup is needed. Turn **crossfade off** in Spotify (Settings, Playback): the watcher warns if it
-is on. Add `--audio-latency 0.2` if the sound reaches the room later than Spotify thinks (Bluetooth speakers).
+is on. Measure how late the sound reaches the room with `.venv/bin/python -m tools.latency` while a song with a show
+plays (it listens with the Mac's mic; needs `pip install sounddevice`) and pass the result as `--audio-latency`:
+a Bluetooth amplifier measured 0.46 s.
 The show must be made for the same version of the track: one whose length differs by more than 1.5 s is not
 played.
 
