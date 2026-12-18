@@ -26,6 +26,8 @@ from dataclasses import dataclass
 
 from lightelf import art
 
+from . import illustrate as il
+
 Stroke = list  # [[x, y], ...]
 Part = tuple   # (role, stroke)
 
@@ -349,6 +351,226 @@ def arrow(k: int = 0) -> list[Part]:
     return _all([(0, [[-90, 0], [60, 0]]), (0, [[14, 46], [66, 0], [14, -46]])], dx=dx)
 
 
+# --- the figure and its story: a person (shows/illustrate.py) who is stuck, is pulled out, calms down and dances ---
+
+def _fig(pose, scale: float = 1.0, dx: float = 0, dy: float = 0, mirror: bool = False, accent: bool = False, **how) -> list[Part]:
+    """The figure in a pose, placed. accent: the whole body in the accent colour (the other person)."""
+    parts = il.place(il.figure(pose, **how), scale, dx, dy, mirror)
+    return [(1, stroke) for _, stroke in parts] if accent else parts
+
+
+def slump(k: int = 0) -> list[Part]:
+    """The figure sitting on the floor, curled round its knees: 0 head down, 1 looking up."""
+    return _fig(("slump", "look_up")[k % 2], 1.3, dx=-4, dy=48, head=18)
+
+
+def trapped(k: int = 0) -> list[Part]:
+    """The figure curled up in a box whose walls step inwards: three steps, each tighter."""
+    half = (98, 80, 62)[k % 3]
+    walls = [[-half, -half], [half, -half], [half, half], [-half, half], [-half, -half]]
+    return [(1, walls)] + _fig("slump", half / 98 * 1.2, dy=half * 0.2, head=18)
+
+
+def cage(k: int = 0) -> list[Part]:
+    """The figure curled up inside a wireframe cage, and a camera going round it: each step is the next angle."""
+    cam = dict(yaw=(-38, -14, 14, 38)[k % 4], pitch=16, dist=420, zoom=1.05)
+    bars = [(1, stroke) for stroke in il.seen(il.box(70, 70, 70), **cam)]
+    return bars + il.seen_parts(il.stand_up(il.place(il.figure("slump", head=18), 1.0, dx=-2, dy=24)), **cam)
+
+
+def rope(k: int = 0) -> list[Part]:
+    """A rope let down from above with a loop on its end: each step it is lower and hangs straighter."""
+    end, sway = (36, -14, -62)[k % 3], (18, 9, 0)[k % 3]
+    line = [[sway * math.sin(math.pi * 1.5 * i / 6) * (i / 6), 100 - (100 - end) * i / 6] for i in range(7)]
+    return [(0, line), (1, _arc(line[-1][0], end - 13, 10, 13, 90, 450, 5))]
+
+
+def rescue(k: int = 0) -> list[Part]:
+    """Pulled out: the figure on a rope, rising out of a hole a step at a time (head and arms, to the waist, clear
+    of the rim and kicking, then high above it)."""
+    k %= 4
+    dy, s = (-76, -50, -14, 24)[k], 0.72
+    hole = _arc(0, -84, 66, 12, 90, 450, 8)
+    body = _fig("kick" if k == 2 else "hang", s, dy=dy, legs=k >= 2)
+    return [(1, hole), (1, [[0, 100], [0, dy + 100 * s]]), *body]
+
+
+def _rope_shape() -> Stroke:
+    return [[5, 100], [9, 40], [-3, -20], [4, -80], [-4, -80], [-9, -20], [3, 40], [-5, 100]]
+
+
+def unravel(k: int = 0) -> list[Part]:
+    """A metamorphosis in five steps: a tangle straightens into a rope, and the rope opens into a hand reaching down."""
+    tangle = [[92 * math.sin(3 * t + 0.3), 92 * math.sin(4 * t)] for t in (2 * math.pi * i / 26 for i in range(27))]
+    reach = _move(_hand(), turn=180, scale=0.95)
+    return [(0, il.chain([tangle, _rope_shape(), reach], k % 5, 2, 27))]
+
+
+def touch(k: int = 0) -> list[Part]:
+    """Two beams reach in from the edges and become two hands whose fingers meet: 0 beams, 1 half hands, 2 hands
+    a little apart, 3 touching, with a spark where they meet."""
+    k %= 4
+    hand_ = [[-100, 22], [-54, 25], [-38, 21], [-3, 8], [0, 2], [-4, -3], [-34, 1], [-29, -12], [-34, -24], [-52, -29], [-100, -21]]
+    beam = il.resample([[-100, 2], [-34, 0], [-100, -2]], len(hand_))
+    shape = il.blend(beam, hand_, (0, 0.55, 1, 1)[k])
+    gap = (26, 20, 13, 2)[k]
+    edge = lambda stroke: [[max(-100, min(100, x)), y] for x, y in stroke]          # the arms start at the edges of the box
+    left = edge(_move(shape, dx=-gap, dy=6))
+    right = edge(_move(shape, dx=gap, dy=-6, sx=-1))
+    return [(0, left), (1, right)] + ([(1, _spark(30, 0, 62))] if k == 3 else [])
+
+
+def bubble(k: int = 0) -> list[Part]:
+    """Talking: 0 one speech bubble with three dots, 1 a second one answers, 2 the answer grows."""
+    shape = [[-60, 20], [-40, 50], [40, 50], [60, 20], [60, -10], [40, -40], [-10, -40], [-30, -66], [-26, -40], [-40, -40], [-60, -10], [-60, 20]]
+    dots = [[[x - 5, 5], [x + 5, 5]] for x in (-30, 0, 30)]
+    one = [(0, shape), *[(1, d) for d in dots]]
+    if k % 3 == 0:
+        return _all(one, scale=1.3, dy=6)
+    a, b = (0.72, 0.72) if k % 3 == 1 else (0.56, 0.9)
+    return _all(one, scale=a, dx=-46, dy=44) + [(1, s) for _, s in _all([one[0]], scale=b, dx=40 if k % 3 == 1 else 30, dy=-36, sx=-1)]
+
+
+def speaker(k: int = 0) -> list[Part]:
+    """A loudspeaker from the side: each step it throws one more ring of sound (none, one, two, three)."""
+    body = [[-86, -24], [-58, -24], [-20, -66], [-20, 66], [-58, 24], [-86, 24], [-86, -24]]
+    return [(0, body)] + [(1, _arc(-20, 0, r, r, -40, 40, 3)) for r in (40, 68, 96)[:k % 4]]
+
+
+def metronome(k: int = 0) -> list[Part]:
+    """A metronome: the arm swings left and right, wider on the later steps."""
+    a = math.radians((22, -22, 34, -34)[k % 4])
+    tip = [150 * math.sin(a), -66 + 150 * math.cos(a)]
+    bob = [0.62 * tip[0], -66 + 0.62 * (tip[1] + 66)]
+    weight = [[bob[0] + dx, bob[1] + dy] for dx, dy in ((-12, 0), (0, 12), (12, 0), (0, -12), (-12, 0))]
+    return [(0, [[-46, -94], [46, -94], [15, 84], [-15, 84], [-46, -94]]), (1, [[0, -66], tip]), (1, weight)]
+
+
+def note(k: int = 0) -> list[Part]:
+    """Music: 0 two notes joined by a beam, 1 a single note with a flag; they tip the other way on each step."""
+    if k % 2 == 0:
+        shape = _arc(-38, -62, 20, 14, 0, 360, 6) + [[-18, 58], [58, 78], [58, -42]] + _arc(38, -42, 20, 14, 0, 360, 6)
+        return [(0, _move(shape, turn=6, dx=-8))]
+    shape = _arc(-12, -62, 24, 17, 0, 360, 6) + [[12, 84], [50, 52], [34, 16]]
+    return [(0, _move(shape, turn=-10))]
+
+
+def dancer(k: int = 0) -> list[Part]:
+    """The figure dancing: an arm thrown up one side, then the other, a crouch (the wind-up), then the jump."""
+    k %= 4
+    marks = [(1, [[-34, -70], [-22, -88]]), (1, [[34, -70], [22, -88]])] if k == 3 else []
+    return _fig(("dance1", "dance2", "crouch", "jump")[k]) + marks
+
+
+def couple(k: int = 0) -> list[Part]:
+    """Two people: 0 hand in hand, 1 the joined hands thrown high and a leg kicked out (a twirl)."""
+    pose = ("offer", "twirl")[k % 2]
+    return _fig(pose, 0.72, dx=-41) + _fig(pose, 0.72, dx=41, mirror=True, accent=True)
+
+
+def laugh(k: int = 0) -> list[Part]:
+    """A laughing face: eyes screwed up, mouth wide; on the second step the head goes back and the mouth wider."""
+    wide = 1.25 if k % 2 else 1.0
+    eye_ = lambda x: [[x - 17, 22], [x, 42], [x + 17, 22]]
+    mouth = [[-46, -12], [46, -12], [30, -12 - 38 * wide], [0, -12 - 50 * wide], [-30, -12 - 38 * wide], [-46, -12]]
+    face = [(0, _arc(0, 0, 92, 92, 90, 450, 12)), (1, eye_(-34)), (1, eye_(34)), (1, mouth)]
+    return _all(face, turn=12 if k % 2 else -4, scale=0.98)
+
+
+def calm(k: int = 0) -> list[Part]:
+    """A line that settles: 0 jagged (a racing pulse), 1 a big swell, 2 a gentle one, 3 almost flat."""
+    k %= 4
+    if k == 0:
+        ys = (0, 70, -60, 84, -78, 52, -66, 74, -48, 62, -72, 40, 0)
+        return [(0, [[-100 + 200 * i / 12, y] for i, y in enumerate(ys)])]
+    amp, cycles, n = ((58, 2, 16), (32, 1.5, 12), (12, 1, 8))[k - 1]
+    return [(0, [[-100 + 200 * i / n, amp * math.sin(2 * math.pi * cycles * i / n)] for i in range(n + 1)])]
+
+
+def sun(k: int = 0) -> list[Part]:
+    """The sun: a disc and eight rays, which turn and lengthen on the second step."""
+    turn, reach = (0, 96) if k % 2 == 0 else (22.5, 84)
+    ray = lambda a: [[60 * math.cos(math.radians(a)), 60 * math.sin(math.radians(a))], [reach * math.cos(math.radians(a)), reach * math.sin(math.radians(a))]]
+    return [(0, _arc(0, 0, 44, 44, 90, 450, 10))] + [(1, ray(turn + 45 * i)) for i in range(8)]
+
+
+def birds(k: int = 0) -> list[Part]:
+    """Three birds in an open sky; their wings beat (up, down)."""
+    tip = 10 if k % 2 == 0 else -12
+    one = [[-30, tip], [-14, 12], [0, 0], [14, 12], [30, tip]]
+    return [(i % 2, _move(one, dx=x, dy=y, scale=s)) for i, (x, y, s) in enumerate(((-46, 34, 1.2), (44, 62, 0.8), (26, -34, 1.0)))]
+
+
+def shock(k: int = 0) -> list[Part]:
+    """A comic-book burst with an exclamation mark in it (a gasp): bigger and turned on the second step."""
+    out_, in_, turn = ((80, 52, 0), (97, 62, 18))[k % 2]
+    star = [[(out_ if i % 2 == 0 else in_) * math.cos(math.radians(turn + 90 + 18 * i)), (out_ if i % 2 == 0 else in_) * math.sin(math.radians(turn + 90 + 18 * i))]
+            for i in range(21)]
+    mark = [(1, [[-8, 42], [8, 42], [0, -8], [-8, 42]]), (1, _arc(0, -28, 6, 6, 90, 450, 4))]
+    return [(0, star)] + _all(mark, scale=1.0 if k % 2 == 0 else 1.2)
+
+
+def door(k: int = 0) -> list[Part]:
+    """A way out: 0 a shut door, 1 ajar, 2 wide open, light pouring through."""
+    k %= 3
+    frame = [[-46, -96], [-46, 84], [46, 84], [46, -96]]
+    if k == 0:
+        return [(0, frame + [[-46, -96]]), (1, _arc(26, -8, 7, 7, 90, 450, 4))]
+    leaf = [[-46, 84], [8, 66], [8, -82], [-46, -96]] if k == 1 else [[-46, 84], [-78, 62], [-78, -76], [-46, -96]]
+    glow = [[[0, 0], [0, 0]]][:0]
+    if k == 2:
+        glow = [[[r0 * math.cos(math.radians(a)), r0 * math.sin(math.radians(a)) - 6], [r1 * math.cos(math.radians(a)), r1 * math.sin(math.radians(a)) - 6]]
+                for a, r0, r1 in ((-30, 16, 40), (30, 16, 40), (90, 16, 70), (150, 16, 40), (210, 16, 40), (270, 16, 70))]
+    return [(0, frame), (0, leaf), *[(1, g) for g in glow]]
+
+
+def _closed(points: list, n: int) -> Stroke:
+    return il.resample(points, n)
+
+
+def heart_to_sun(k: int = 0) -> list[Part]:
+    """A metamorphosis in five steps: a heart opens into the cone of a speaker, which bursts into a sun."""
+    k %= 5
+    ring = _arc(0, 0, 82, 82, -90, -450, 24)
+    star = [[(98 if i % 2 == 0 else 58) * math.cos(math.radians(-90 - 15 * i)), (98 if i % 2 == 0 else 58) * math.sin(math.radians(-90 - 15 * i))] for i in range(25)]
+    shape = il.chain([_heart_outline(24), ring, star], k, 2, 25)
+    inside = {2: [(1, _arc(0, 0, 30, 30, 90, 450, 6))], 3: [(1, _arc(0, 0, 22, 22, 90, 450, 5))], 4: [(1, _arc(0, 0, 34, 34, 90, 450, 6))]}
+    return [(0, shape)] + inside.get(k, [])
+
+
+def way_out(k: int = 0) -> list[Part]:
+    """A metamorphosis in five steps: a box narrows into a doorway, and the doorway rounds into the sun."""
+    k %= 5
+    square = [[0, -90], [-90, -90], [-90, 90], [90, 90], [90, -90], [0, -90]]
+    doorway = [[0, -96], [-44, -96], [-44, 86], [44, 86], [44, -96], [0, -96]]
+    disc = _arc(0, 10, 56, 56, -90, -450, 20)
+    shape = il.chain([square, doorway, disc], k, 2, 21)
+    extra = []
+    if k == 2:
+        extra = [(1, _arc(24, -8, 7, 7, 90, 450, 4))]
+    if k == 4:
+        extra = [(1, [[72 * math.cos(math.radians(a)), 10 + 72 * math.sin(math.radians(a))], [98 * math.cos(math.radians(a)), 10 + 98 * math.sin(math.radians(a))]])
+                 for a in range(0, 360, 60)]
+    return [(0, shape)] + extra
+
+
+def tunnel(k: int = 0) -> list[Part]:
+    """A square tunnel seen from inside, and the camera flying down it: each step is a quarter of a frame further."""
+    frames = il.tunnel((k % 4) / 4, rings=5, size=92, gap=150, dist=300)
+    frames = [f for f in frames if max(abs(c) for p in f for c in p) <= 122]
+    return [(i % 2, f) for i, f in enumerate(frames)]
+
+
+def dancefloor(k: int = 0) -> list[Part]:
+    """The camera pulled back: three people dancing on a floor drawn in perspective; they change pose on each step."""
+    poses = ("dance1", "free", "dance2")
+    grid = [(1, line) for line in il.floor(depth=3, across=4, width=112, y=-62, far=260)]
+    front = _fig(poses[k % 3], 0.52, dy=-12, simple=True)
+    left = _fig(poses[(k + 1) % 3], 0.34, dx=-50, dy=-4, simple=True)
+    right = _fig(poses[(k + 2) % 3], 0.34, dx=50, dy=-4, simple=True, mirror=True)
+    return grid + front + left + right
+
+
 # --- the kit --------------------------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -392,22 +614,62 @@ ICONS: dict[str, Icon] = {
     "sparkles": Icon(sparkles, 2, {5: 110, 11: 40}, "three sparkles swapping sizes"),
     "scribble": Icon(scribble, 3, {7: 150, 8: 205}, "a new tangle on each step, tumbling"),
     "arrow": Icon(arrow, 2, {10: 0, 5: 30}, "jumps forward; punches out of a point"),
+    # the figure and its story (shows/illustrate.py)
+    "slump": Icon(slump, 2, {11: 30, 5: 110}, "curled up on the floor; the head lifts; it breathes"),
+    "trapped": Icon(trapped, 3, {5: 70}, "the box steps in round the curled-up figure; shrinks on a loop"),
+    "cage": Icon(cage, 4, {11: 24, 5: 110}, "a camera orbits the figure in its cage: a new angle each step"),
+    "rope": Icon(rope, 3, {11: 70}, "let down a step at a time, swaying less each step"),
+    "rescue": Icon(rescue, 4, {5: 110}, "the figure rises out of the hole on the rope, a step higher each time"),
+    "unravel": Icon(unravel, 5, {6: 140, 5: 110}, "a tangle morphs into a rope, the rope into a hand reaching down; a spin hides the swaps"),
+    "touch": Icon(touch, 4, {11: 36, 5: 110}, "two beams become two hands that reach and meet, with a spark"),
+    "bubble": Icon(bubble, 3, {5: 110, 11: 30}, "a speech bubble, then one that answers, then the answer grows"),
+    "speaker": Icon(speaker, 4, {5: 215}, "throws one more ring of sound each step; pumps hard"),
+    "metronome": Icon(metronome, 4, {5: 215, 11: 40}, "the arm swings wider each step; pumps"),
+    "note": Icon(note, 2, {11: 110, 5: 110}, "two notes, then one, tipping from side to side on a warp"),
+    "dancer": Icon(dancer, 4, {5: 215}, "an arm up each side, a crouch, then the jump; pumps on the beat"),
+    "couple": Icon(couple, 2, {8: 160}, "hand in hand, then a twirl; turns like a coin"),
+    "laugh": Icon(laugh, 2, {11: 60, 5: 215}, "the head goes back and the mouth wider; shakes"),
+    "calm": Icon(calm, 4, {11: 90, 5: 110}, "a jagged line settles into a swell and then almost flat, a step at a time"),
+    "sun": Icon(sun, 2, {6: 140, 5: 110}, "the rays turn and lengthen; it spins slowly and breathes"),
+    "birds": Icon(birds, 2, {11: 60, 5: 110}, "three birds, wings up then down"),
+    "shock": Icon(shock, 2, {5: 30}, "a burst with an exclamation mark, punching out of a point; bigger on the second step"),
+    "door": Icon(door, 3, {5: 110}, "shut, ajar, wide open with light in it"),
+    "heart_to_sun": Icon(heart_to_sun, 5, {6: 150, 5: 215}, "a heart morphs into a speaker cone and then a sun; spin and pump hide the swaps"),
+    "way_out": Icon(way_out, 5, {5: 110, 11: 30}, "a box morphs into a doorway and the doorway into the sun"),
+    "tunnel": Icon(tunnel, 4, {5: 30}, "the camera flies down a square tunnel a quarter frame a step; grows out of a point"),
+    "dancefloor": Icon(dancefloor, 3, {11: 40, 5: 215}, "three dancers on a floor in perspective, changing pose each step"),
 }
 PALETTE = ("red", "yellow", "green", "cyan", "blue", "purple")
 
 
-def icon(name: str, k: int = 0, colors: tuple = ("white", "cyan"), size: float = 200, x: float = 0, y: float = 0,
-         turn: float = 0, steps: int = 2, mirror: bool = False, each: bool = False) -> list[list[int]]:
-    """Step k of an icon as points: `size` is its half-height in projector units (the drawing box is ±100), (x, y)
-    its centre, `turn` degrees anticlockwise, `mirror` flips it left to right. colors: (main, accent); with
-    each=True every stroke takes the next colour of `colors` instead (a rainbow). steps: points per segment
-    (2 = corners only; more makes a line arrive more slowly, so it draws itself on)."""
+arc, arrange = _arc, _all          # for a show composing its own picture from an icon's parts (see render)
+
+
+def render(parts: list[Part], colors: tuple = ("white", "cyan"), size: float = 200, x: float = 0, y: float = 0,
+           turn: float = 0, steps: int = 2, mirror: bool = False, each: bool = False) -> list[list[int]]:
+    """Any drawing in the box ([(role, stroke)]) as points: `size` is its half-height in projector units (the
+    drawing box is ±100), (x, y) its centre, `turn` degrees anticlockwise, `mirror` flips it left to right.
+    colors: (main, accent); with each=True every stroke takes the next colour of `colors` instead (a rainbow).
+    steps: points per segment (2 = corners only; more makes a line arrive more slowly, so it draws itself on)."""
     out = []
-    for i, (role, stroke) in enumerate(ICONS[name].draw(k)):
+    for i, (role, stroke) in enumerate(parts):
         color = colors[i % len(colors)] if each else colors[min(role, len(colors) - 1)]
         placed = _move(stroke, dx=x, dy=y, scale=size / 100, turn=turn, sx=-1 if mirror else 1)
         out += art.to_points([placed], art.COLORS[color], steps=steps)
     return out
+
+
+def icon(name: str, k: int = 0, colors: tuple = ("white", "cyan"), size: float = 200, x: float = 0, y: float = 0,
+         turn: float = 0, steps: int = 2, mirror: bool = False, each: bool = False) -> list[list[int]]:
+    """Step k of an icon as points, placed and coloured (see `render`)."""
+    return render(ICONS[name].draw(k), colors, size, x, y, turn, steps, mirror, each)
+
+
+def pose(name, colors: tuple = ("white", "cyan"), size: float = 200, x: float = 0, y: float = 0, accent: bool = False,
+         simple: bool = False, legs: bool = True, head: float = 16, **how) -> list[list[int]]:
+    """The figure in any pose of illustrate.POSES (or a pose blended with illustrate.between) as points: the
+    character an icon does not have a step for. accent: the whole body in the accent colour (the other person)."""
+    return render(_fig(name, accent=accent, simple=simple, legs=legs, head=head), colors, size, x, y, **how)
 
 
 def cost(name: str, k: int = 0) -> int:
@@ -428,10 +690,10 @@ def double_vision(points: list[list[int]], gap: float = 16, colors: tuple = ("cy
     return recolour(points if back is None else back, colors[1], round(gap), round(-rise)) + recolour(points, colors[0], round(-gap), round(rise))
 
 
-def sheet(path: str, tile: int = 230, cols: int = 8) -> str:
-    """A contact sheet: every step of every icon, with its name, step and point count."""
+def sheet(path: str, tile: int = 230, cols: int = 8, names: list[str] | None = None) -> str:
+    """A contact sheet: every step of every icon (or only of those named), with its name, step and point count."""
     from PIL import Image, ImageDraw, ImageFont
-    tiles = [(name, k) for name, ic in ICONS.items() for k in range(ic.steps)]
+    tiles = [(name, k) for name, ic in ICONS.items() if not names or name in names for k in range(ic.steps)]
     cap, rows = 34, -(-len(tiles) // cols)
     img = Image.new("RGB", (cols * tile, rows * (tile + cap)), (0, 0, 0))
     d, font = ImageDraw.Draw(img), ImageFont.load_default(size=12)
@@ -453,6 +715,6 @@ def sheet(path: str, tile: int = 230, cols: int = 8) -> str:
 
 if __name__ == "__main__":
     import sys
-    print(sheet(sys.argv[1] if len(sys.argv) > 1 else "previews/icons.png"))
+    print(sheet(sys.argv[1] if len(sys.argv) > 1 else "previews/icons.png", names=sys.argv[2:]))       # out.png [icon ...]
     for name, ic in ICONS.items():
         print(f"  {name:10} {'/'.join(str(cost(name, k)) for k in range(ic.steps)):>16} pts   {ic.note}")

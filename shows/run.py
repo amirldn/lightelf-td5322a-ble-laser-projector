@@ -198,14 +198,13 @@ def digit(n: int, x: float, color: str, height: float = 250, y: float = 0, budge
 
 # --- the score --------------------------------------------------------------------------------------------------
 
-SEND_GAP = 0.36                 # seconds from one cue landing to the next one starting to send
-WIRE_HEAD = 0.075               # seconds a frame is on the wire before its first point shows (its header, and rounding)
+SEND_GAP, WIRE_HEAD = motion.SEND_GAP, motion.WIRE_HEAD
 
 
 class Score(motion.Score):
-    """The cue list being written (motion.Score), plus this song's moves: beams that give way when a drawn
-    frame was just sent, words that land with whatever points there is room for, and the count. (Pictures
-    on the words are motion.Score.picture.)"""
+    """The cue list being written (motion.Score), plus this song's moves: words that land with whatever points
+    there is room for, and the count. (Pictures on the words are motion.Score.picture; beams that give way when
+    a drawn frame was just sent are motion.Score.fill.)"""
 
     def __init__(self, table: list[Slot]) -> None:
         super().__init__(G, bar, BLACKOUT)
@@ -213,26 +212,6 @@ class Score(motion.Score):
 
     def said(self, role: str) -> str | None:
         return self.slots[role].text
-
-    def last(self, at: float) -> show.Cue | None:
-        before = [c for c in self.cues if c.at < at - 1e-6]
-        return max(before, key=lambda c: c.at) if before else None
-
-    def fill(self, n: float, label: str, specs: list[tuple], beats: float = 4, beat: float = 0) -> show.Cue | None:
-        """Beams on bar n + beat, if they can be sent in time after the cue before (a list that follows a drawn
-        frame needs the mode switch too). Too long a list is thinned to every other step; if even four steps
-        cannot make it, the look before simply stays."""
-        at, last = bar(n, beat), self.last(bar(n, beat))
-        while True:
-            scenes = G.fit(specs, beats) if len(specs) > 1 else G.hold(specs[0])
-            cue = show.program(at, label, scenes)
-            chained = last is not None and show.is_program(last)
-            seconds = show.cue_seconds(cue.commands[:1] if chained else cue.commands)
-            if last is None or at - seconds - last.at >= SEND_GAP:
-                return self._add(cue, scenes=scenes)
-            if len(specs) <= 4:
-                return None
-            specs = specs[::2]
 
     def hit(self, at: float, label: str, text: str, look: Look, motion_=None, rays: str | None = "yellow", most: int = 70,
             private: bool = False) -> show.Cue:

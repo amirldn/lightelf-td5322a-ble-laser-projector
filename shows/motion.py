@@ -777,6 +777,10 @@ def building(look: Look, i: int, n: int) -> Look:
 
 # --- the score: a cue list written bar by bar ----------------------------------------------------------------------
 
+SEND_GAP = 0.36                 # seconds from one cue landing to the next one starting to send
+WIRE_HEAD = 0.075               # seconds a frame is on the wire before its first point shows (its header, and rounding)
+
+
 class Score:
     """The cue list of a song being written. Every method takes a bar (and a beat) and adds what lands there.
     grid: the song's tempo; bar(n, beat): seconds into the song; blackout: seconds of dark before a drop."""
@@ -795,6 +799,26 @@ class Score:
         """Beats since the cue before time `at` (how long there is to send a frame that lands then)."""
         before = [c.at for c in self.cues if c.at < at - 1e-6]
         return min(4.0, (at - max(before)) / self.grid.beat) if before else 4.0
+
+    def last(self, at: float) -> show.Cue | None:
+        before = [c for c in self.cues if c.at < at - 1e-6]
+        return max(before, key=lambda c: c.at) if before else None
+
+    def fill(self, n: float, label: str, specs: list[tuple], beats: float = 4, beat: float = 0) -> show.Cue | None:
+        """Beams on bar n + beat, if they can be sent in time after the cue before (a list that follows a drawn
+        frame needs the mode switch too). Too long a list is thinned to every other step; if even four steps
+        cannot make it, the look before simply stays."""
+        at, last = self.bar(n, beat), self.last(self.bar(n, beat))
+        while True:
+            scenes = self.grid.fit(specs, beats) if len(specs) > 1 else self.grid.hold(specs[0])
+            cue = show.program(at, label, scenes)
+            chained = last is not None and show.is_program(last)
+            seconds = show.cue_seconds(cue.commands[:1] if chained else cue.commands)
+            if last is None or at - seconds - last.at >= SEND_GAP:
+                return self._add(cue, scenes=scenes)
+            if len(specs) <= 4:
+                return None
+            specs = specs[::2]
 
     def beams(self, n: float, label: str, specs: list[tuple], beats: float = 4, beat: float = 0) -> show.Cue:
         """A pattern as a Program list locked to `beats`, landing on bar n + beat."""

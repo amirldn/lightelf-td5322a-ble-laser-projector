@@ -241,16 +241,18 @@ SIGNAGE = False                            # no signage at all
 Every line it says is in `SIGNAGE_TEXT` (`shows/settings.py`); override only the ones you want to change.
 
 **A show synced to a song.** `shows/delilah.py` is written bar by bar to *Delilah (pull me out of this)* by Fred
-again.. and Delilah Montagu (see [Credits](#credits-and-licence)). The beams never stop moving and the arrangement
-changes every bar or two. Each build speeds up into a strobe and a ¾-second blackout before the drop, the rainbow is
-saved for the last drop, and the vocal lines appear on the wall, each time in a different font, colour and
-entrance. The outro thanks the artists by name. The projector steps each look on the beat by itself (Program-mode
+again.. and Delilah Montagu (see [Credits](#credits-and-licence)). It is led by pictures: one line figure
+(`shows/illustrate.py`) lives the song, from a cage, up a rope out of a hole, through a line that settles into a
+slow swell, to two hands touching and a dance floor, and every sung line gets its picture as its word is sung
+(`python -m shows.delilah --pictures` lists them). The beams never stop moving and the arrangement changes every
+half bar to a bar in the drops. Each build speeds up into a strobe and a ¾-second blackout before the drop, and the
+rainbow is saved for the last drop. The outro thanks the artists by name. The projector steps each look on the beat by itself (Program-mode
 lists snapped to the song's 134 BPM grid), and a new look lands every half bar to two bars.
 
 Bring your own copies, both gitignored: the song at `music/delilah.mp3`, and the lyrics at
 `music/delilah-lyrics.txt`. For the lyrics, paste the song's page from a lyrics site such as Genius as it is: the
-`[Intro]` / `[Drop]` / `[Refrain]` headers place each line, and lines in `(brackets)` are shown as asides. Without
-the file, the show uses the song's title words. The Mac plays the song and the laser follows on the same clock:
+`[Intro]` / `[Drop]` / `[Refrain]` headers place each line; a line's key word is then drawn inside its picture.
+Without the file the pictures are the same and the only words are the song's title. The Mac plays the song and the laser follows on the same clock:
 
 ```bash
 .venv/bin/python -u -m tools.music --simulate                           # the song + a fake laser

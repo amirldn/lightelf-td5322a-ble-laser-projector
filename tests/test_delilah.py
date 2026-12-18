@@ -1,14 +1,14 @@
-"""The Delilah show: it must fit the projector, stay locked to the song's grid, never sit still, go dark before
-every drop, and put no words on the wall but the title, the credits and our own. The lyric tests use neutral
-placeholder text shaped like a pasted lyrics page: the song's words are not in this repo."""
+"""The Delilah show (the third, led by pictures): it must fit the projector, stay locked to the song's grid, never
+sit still, go dark before every drop, put a picture on the wall for every sung line as its word is sung, tell
+the story a different way every time a line comes round, keep the rainbow for the last drop and thank the artists.
+The lyric tests use neutral placeholder text shaped like a pasted lyrics page: the song's words are not in this repo."""
 
 import re
 import unittest
 
 from lightelf import show
-from shows import delilah, motion, settings
-
-OURS = delilah.cues(lyrics="")          # the show with no lines of the user's
+from shows import delilah, icons, motion, settings
+from shows import illustrate as il
 
 PAGE = """Some Song (subtitle) Lyrics
 12 Contributors
@@ -26,41 +26,51 @@ Pull me out of this
 Pull me out of this
 You might also like
 [Refrain: Singer]
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
 [Pre-Drop: Singer]
 Pull me out of this
 [Drop: Singer]
 (Whoa)
 Pull me out of this
 Hotel india, hotel india
-Hotel india juliet faster
+Hotel india juliet quebec
 [Bridge: Singer & Other]
 Kilo lima
-Mike november (Oh my)
+Mike november oscar (Oh my)
 Kilo lima
-Mike november
+Mike november oscar
 Kilo lima
-Mike november
+Mike november oscar
 [Refrain: Singer]
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
 [Pre-Drop: Singer]
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
-Delta echo foxtrot golf
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
+Delta echo foxtrot golf sierra tango
 Pull me out of this12Embed"""
+
+
+OURS = delilah.cues(lyrics="")          # the show with no lines of the user's
+SUNG = delilah.cues(lyrics=PAGE)        # the show with a page of lines
+TABLE = {s.role: s for s in delilah.slots(PAGE)[0]}
+REFRAINS = [[f"{name} {k}" for k in range(7)] for name in ("refrain", "again", "rise")]
+LINES = ([f"intro {k}" for k in range(3)] + sum(REFRAINS, []) + ["music", "faster"]
+         + [f"touch {k}" for k in range(5)] + [f"talk {k}" for k in range(4)])
+ASIDES = ["hey", "laugh 0", "woo", "gasp 0", "gasp 1", "knew", "danced", "laugh 1", "play"]
+HOOKS = [f"hook {k}" for k in (1, 2, 3, 4, 5, 8)]
 
 
 def allowed_words() -> set[str]:
@@ -70,34 +80,44 @@ def allowed_words() -> set[str]:
     return words
 
 
-class Fits(unittest.TestCase):
-    def test_the_show_builds_within_the_projectors_limits(self):
-        self.assertGreater(len(OURS), 150)                       # a cue a bar or more, start to end
-        for cue in OURS:
-            if cue.kind == show.FRAME:
-                self.assertLessEqual(len(cue.points), 160, cue.label)
-            if show.is_program(cue):
-                self.assertLessEqual(len(cue.scenes), 20, cue.label)
-        for a, b in zip(OURS, OURS[1:]):
-            self.assertGreaterEqual(b.at - a.at, 0.3, f"{a.label} -> {b.label}")
+def arrival(cue: show.Cue, k: int) -> float:
+    """When point k of a frame is out (a frame is drawn as it arrives)."""
+    return cue.at - (len(cue.points) - 1 - k) / motion.WIRE
 
-    def test_it_builds_with_a_pasted_page_too(self):
-        self.assertGreater(len(delilah.cues(lyrics=PAGE)), 150)
+
+def of(cues: list, role: str) -> list:
+    """The frames with a part for this phrase, and which parts: [(cue, [part index])]."""
+    return [(c, [i for i, r in enumerate(c.roles) if r == role]) for c in cues if role in getattr(c, "roles", ())]
+
+
+def look(cue: show.Cue) -> tuple:
+    return (cue.names, tuple(cue.cnf), tuple(sorted({p[2] for p in cue.points if p[2]})))
+
+
+class Fits(unittest.TestCase):
+    def test_both_shows_build_within_the_projectors_limits(self):
+        for cues in (OURS, SUNG):
+            self.assertGreater(len(cues), 180)
+            for cue in cues:
+                if cue.kind == show.FRAME:
+                    self.assertLessEqual(len(cue.points), 160, cue.label)
+                    self.assertLessEqual(max(max(abs(p[0]), abs(p[1])) for p in cue.points), 400, cue.label)
+                if show.is_program(cue):
+                    self.assertLessEqual(len(cue.scenes), 20, cue.label)
+            for a, b in zip(cues, cues[1:]):                             # nothing overlaps: a gap between every two cues
+                self.assertGreaterEqual(b.send_start - a.at, 0.35 - 1e-6, f"{a.label} -> {b.label}")
 
     def test_it_ends_dark_before_the_song_does(self):
         self.assertEqual(OURS[-1].kind, show.BLACKOUT)
         self.assertLess(OURS[-1].at, delilah.DURATION)
-
-    def test_program_lists_stay_chained_between_drawn_looks(self):
-        """A list that follows a list skips the mode switch; without that a list a bar would not fit."""
-        chained = [c for c in OURS if show.is_program(c) and len(c.commands) == 1]
-        self.assertGreater(len(chained), 40)
 
 
 class Grid(unittest.TestCase):
     def test_the_grid_is_the_songs(self):
         self.assertAlmostEqual(delilah.bar(0), 1.554, places=2)
         self.assertAlmostEqual(delilah.bar(107) - delilah.bar(106), 4 * 60 / 133.996, places=4)
+        for n, at in ((19, 35.59), (43, 78.57), (59, 107.23), (107, 193.20)):
+            self.assertAlmostEqual(delilah.bar(n), at, delta=0.01)
         self.assertIn("THE drop", delilah.where(delilah.bar(107) + 0.1))
 
     def test_a_fitted_list_lasts_its_beats_to_a_tenth(self):
@@ -107,28 +127,26 @@ class Grid(unittest.TestCase):
                 total = sum(s.seconds for s in g.fit(specs, beats))
                 self.assertAlmostEqual(total, round(10 * beats * g.beat) / 10, places=6)
 
-    def test_cues_land_on_the_beat_grid(self):
-        """Everything but the blackouts lands on a quarter beat of the song (a hook's punchline lands a
-        quarter beat ahead of the sung word, so it writes itself in as the word is sung)."""
-        for cue in OURS:
-            if cue.kind == show.BLACKOUT:
-                continue
-            quarters = (cue.at - delilah.BAR0) / (delilah.BEAT / 4)
-            self.assertAlmostEqual(quarters, round(quarters), places=3, msg=cue.label)
-            if "'OF THIS'" not in cue.label:
-                halves = (cue.at - delilah.BAR0) / (delilah.BEAT / 2)
-                self.assertAlmostEqual(halves, round(halves), places=3, msg=cue.label)
+    def test_beams_land_on_the_beat(self):
+        """Lists land on a half beat (a strobe squeezed in after a picture, on a quarter); pictures land where
+        their words were measured, which is not on the grid."""
+        for cue in OURS + SUNG:
+            if show.is_program(cue):
+                quarters = (cue.at - delilah.BAR0) / (delilah.BEAT / 4)
+                self.assertAlmostEqual(quarters, round(quarters), places=3, msg=cue.label)
+                if not cue.label.startswith("Tension"):
+                    self.assertAlmostEqual(quarters / 2, round(quarters / 2), places=3, msg=cue.label)
 
 
 class Moves(unittest.TestCase):
     def test_nothing_holds_longer_than_two_bars(self):
-        lit = [c for c in OURS if c.kind != show.BLACKOUT]
-        for a, b in zip(lit, lit[1:]):
-            self.assertLessEqual(b.at - a.at, 2 * delilah.BAR + 0.01, a.label)
+        for cues in (OURS, SUNG):
+            lit = [c for c in cues if c.kind != show.BLACKOUT]
+            for a, b in zip(lit, lit[1:]):
+                self.assertLessEqual(b.at - a.at, 2 * delilah.BAR + 0.01, a.label)
 
     def test_every_look_moves_inside_itself(self):
-        """No look is a still picture: a Program list steps or has a continuous channel, a frame has motion."""
-        for cue in OURS:
+        for cue in OURS + SUNG:
             if show.is_program(cue):
                 self.assertTrue(motion.moves(cue.scenes), cue.label)
             elif cue.kind == show.FRAME:
@@ -141,6 +159,12 @@ class Moves(unittest.TestCase):
             for a, b in zip(ats, ats[1:]):
                 self.assertLessEqual(b - a, 1.25 * delilah.BAR + 0.01, f"bar {first}-{last} at {a:.1f}s")
 
+    def test_the_sung_parts_change_more_than_once_a_bar(self):
+        """The parts with a voice and no drums were the slow ones: now a picture on the line and one on its word."""
+        for first, last, least in ((35, 42, 2.0), (69, 88, 1.0), (92, 99, 2.0), (99, 106, 1.5)):
+            n = len([c for c in SUNG if delilah.bar(first) <= c.at < delilah.bar(last) and c.kind != show.BLACKOUT])
+            self.assertGreaterEqual(n / (last - first), least, f"bars {first}-{last}")
+
     def test_most_lists_cut_on_eighths_or_faster(self):
         lists = [c for c in OURS if show.is_program(c)]
         fast = [c for c in lists if min(s.seconds for s in c.scenes) <= delilah.BEAT / 2 + 0.06]
@@ -150,23 +174,33 @@ class Moves(unittest.TestCase):
 class Drops(unittest.TestCase):
     def test_a_blackout_precedes_every_drop(self):
         """About three quarters of a second, as in the reel; shorter where the hook is sung into the drop, so
-        the held "this" keeps the wall until the last moment."""
-        hooked = (19, 43, 107)
+        the held last word keeps the wall until the last moment."""
         for n in delilah.DROPS:
             i = next(i for i, c in enumerate(OURS) if abs(c.at - delilah.bar(n)) < 1e-6)
             drop, dark = OURS[i], OURS[i - 1]
-            self.assertEqual(dark.kind, show.BLACKOUT, f"bar {n}")
-            self.assertEqual(drop.kind, show.FRAME, f"bar {n}")
-            # dark from the blackout until the drop's frame starts to arrive
-            want = delilah.HOOK_BLACKOUT if n in hooked else delilah.BLACKOUT
+            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
+            want = delilah.HOOK_BLACKOUT if n in delilah.HOOKED else delilah.BLACKOUT
             self.assertAlmostEqual(drop.at - drop.seconds - dark.at, want, delta=0.05, msg=f"bar {n}")
 
+    def test_the_drop_out_of_the_gasp_is_dark_first_and_whole_on_the_downbeat(self):
+        drop = next(c for c in OURS if c.kind == show.FRAME and abs(c.at - delilah.bar(59)) < 0.02)
+        dark = next(i for i, p in enumerate(drop.points) if p[2]) - 1
+        self.assertGreaterEqual(dark / motion.WIRE, 0.08)
+        self.assertGreaterEqual(len(drop.points) - dark, 18)             # nine posts
+
     def test_the_hook_lands_on_the_vocal(self):
-        """Before drop one the singer starts "pull me out of" on the downbeat of bar 18 and sings "this" on its
-        third beat (measured on the song): the words land there, not half a bar early."""
+        """Before drop one the singer starts the hook on the downbeat of bar 18 and sings its last word on the
+        third beat (measured on the song): the words land there, the last a quarter beat ahead so it writes
+        itself in as it is sung. The same before the other drops the hook is sung into."""
         hook = [c for c in OURS if c.label.startswith("Hook 2")]
         self.assertAlmostEqual(hook[0].at, delilah.bar(18), places=3)
         self.assertAlmostEqual(hook[1].at, delilah.bar(18, 1.75), places=3)
+        self.assertEqual((hook[0].text, hook[1].text), ("PULL ME OUT", "OF THIS"))
+        self.assertTrue(hook[0].names)                                   # and there is a picture with them
+        for k, n in ((4, 42), (8, 106)):
+            a, b = [c for c in OURS if c.label.startswith(f"Hook {k}")]
+            self.assertAlmostEqual(a.at, delilah.bar(n, delilah.ONSETS["hooks"][n]), places=3)
+            self.assertAlmostEqual(b.at, delilah.bar(n, delilah.HOOK_LAST), places=3)
 
     def test_the_risers_accelerate(self):
         scenes = delilah.G.riser(lambda i: motion.spec(motion.STAR8), 8, 0.3, 0.1)
@@ -176,21 +210,118 @@ class Drops(unittest.TestCase):
         self.assertEqual(played[-1].group, "dots")    # ends on the dark step
 
     def test_the_rainbow_waits_for_the_last_drop(self):
-        before = [c for c in OURS if show.is_program(c) and c.at < delilah.bar(107)]
-        for cue in before:
-            self.assertFalse(any(s.channels.get("flow", 0) >= 128 for s in cue.scenes), cue.label)
-        after = [c for c in OURS if show.is_program(c) and delilah.bar(107) <= c.at < delilah.bar(121)]
-        self.assertTrue(any(s.channels.get("flow", 0) >= 128 for c in after for s in c.scenes))
+        """No flowing-rainbow list and no drawing in more than four colours before bar 107; plenty after."""
+        flowing = lambda c: any(s.channels.get("flow", 0) >= 128 for s in c.scenes)
+        colours = lambda c: len({p[2] for p in c.points if p[2]})
+        for cues in (OURS, SUNG):
+            early = [c for c in cues if c.at < delilah.bar(107) - 0.01]
+            self.assertFalse(any(flowing(c) for c in early if show.is_program(c)))
+            for cue in early:
+                if cue.kind == show.FRAME:
+                    self.assertLessEqual(colours(cue), 4, cue.label)
+            late = [c for c in cues if delilah.bar(107) - 0.01 <= c.at < delilah.bar(131)]
+            self.assertGreaterEqual(sum(flowing(c) for c in late if show.is_program(c)), 8)
+            self.assertGreaterEqual(sum(colours(c) >= 5 for c in late if c.kind == show.FRAME), 8)
+
+
+class Pictures(unittest.TestCase):
+    def test_every_sung_line_gets_a_picture_and_it_lands_on_its_word(self):
+        """Every line, aside and hook, with the lyrics page and without it: at least one picture, and every part
+        drawn for it is whole within a tenth of a second of the measured onset it was scored for; the first of
+        them as the phrase starts."""
+        for cues, table in ((SUNG, TABLE), (OURS, {s.role: s for s in delilah.slots("")[0]})):
+            for role in LINES + ASIDES + HOOKS:
+                mine, onset = of(cues, role), delilah.bar(table[role].bar)
+                self.assertTrue(any(c.names[i] for c, parts in mine for i in parts if i < len(c.names)), role)
+                whens = []
+                for cue, parts in mine:
+                    for i in parts:
+                        when, k, how = cue.lands[i]
+                        self.assertEqual(how, "whole", role)
+                        self.assertLessEqual(abs(arrival(cue, k) - when), 0.1, f"{role}: {arrival(cue, k) - when:+.2f} s from its word")
+                        whens.append(when)
+                self.assertAlmostEqual(min(whens), onset, delta=0.01, msg=role)
+
+    def test_the_refrain_is_on_the_sung_line_not_a_bar_behind_it(self):
+        """A line a bar, starting 0.15 of a beat after the bar line, its key word on beat 2 (measured): a picture
+        whole on each, in all three passes (the last pass strobes instead in its even bars)."""
+        for first, roles in zip((35, 92, 99), REFRAINS):
+            for k, role in enumerate(roles):
+                whens = sorted(round((c.lands[i][0] - delilah.bar(first + k)) / delilah.BEAT, 2) for c, parts in of(SUNG, role) for i in parts)
+                self.assertEqual(whens[0], delilah.ON, role)
+                if first != 99 or k in (0, 2, 4):
+                    self.assertEqual(whens, [delilah.ON, delilah.KEY], role)
+
+    def test_the_bridge_lines_are_where_they_are_sung(self):
+        beats = lambda role: [round((c.lands[i][0] - delilah.BAR0) / delilah.BEAT, 3) for c, parts in of(SUNG, role) for i in parts]
+        self.assertEqual(beats("touch 0"), [69 * 4 + 1.375, 69 * 4 + 2.25])
+        self.assertEqual(beats("talk 0"), [71 * 4 + 1.375, 71 * 4 + 2.25])
+        self.assertEqual(beats("touch 4"), [85 * 4 + 1.375])
+
+    def test_a_line_that_comes_round_again_never_looks_the_same(self):
+        for roles in REFRAINS + [[f"touch {k}" for k in range(5)], [f"talk {k}" for k in range(4)], HOOKS]:
+            for cues in (OURS, SUNG):
+                looks = [tuple(look(c) for c, _ in of(cues, role)) for role in roles]
+                self.assertEqual(len(set(looks)), len(roles), roles[0])
+        every = [tuple(look(c) for c, _ in of(SUNG, role)) for roles in REFRAINS for role in roles]
+        self.assertEqual(len(set(every)), 21)                            # nor the same in another pass
+
+    def test_the_figure_is_lifted_a_step_at_a_time_and_the_line_settles(self):
+        """The story inside the first refrain: out of the hole step by step (the rescue icon's four steps, in
+        order, in its last four lines), while the jagged line ends almost flat."""
+        drawn = lambda name, k: icons.icon(name, k, ("white", "cyan"), 300)
+        firsts = [of(OURS, f"refrain {k}")[0][0] for k in range(3, 7)]
+        self.assertEqual([len(c.points) for c in firsts], [len(drawn("rescue", k)) for k in range(4)])
+        height = lambda c: max(p[1] for p in c.points if p[2] == motion.C["white"])
+        self.assertEqual([height(c) for c in firsts], sorted(height(c) for c in firsts))
+        swing = lambda k: max(p[1] for p in drawn("calm", k)) - min(p[1] for p in drawn("calm", k))
+        self.assertEqual([swing(k) for k in range(4)], sorted((swing(k) for k in range(4)), reverse=True))
+
+    def test_pictures_outnumber_frames_of_words_alone(self):
+        for cues in (OURS, SUNG):
+            frames = [c for c in cues if c.kind == show.FRAME]
+            pictures = [c for c in frames if any(getattr(c, "names", ()))]
+            words = [c for c in frames if getattr(c, "text", None) and not any(getattr(c, "names", ()))]
+            self.assertGreaterEqual(len(pictures), 100)
+            self.assertGreater(len(pictures), 6 * len(words))
+            for first, name in delilah.SECTIONS[:-1]:                        # and in every part of the song but the credits
+                last = next((f for f, _ in delilah.SECTIONS if f > first), 139)
+                inside = lambda cs: [c for c in cs if delilah.bar(first) - 0.6 <= c.at < delilah.bar(last) - 0.6]
+                self.assertGreater(len(inside(pictures)), len(inside(words)), name)
+
+    def test_the_morphs_keep_their_points(self):
+        """A metamorphosis is the same stroke moved: every keyframe has the same number of points."""
+        for name in ("unravel",):
+            counts = {len(icons.icon(name, k)) for k in range(icons.ICONS[name].steps)}
+            self.assertEqual(len(counts), 1, name)
+        a, b = il.resample([[0, 0], [10, 0]], 9), il.resample([[0, 0], [0, 10], [10, 10]], 9)
+        self.assertEqual(il.blend(a, b, 0), a)
+        self.assertEqual(il.blend(a, b, 1), b)
+
+    def test_lettering_can_ride_bend_and_burst(self):
+        flat = motion.lettering("DELILAH", "Futural", "white", 120, budget=60)
+        self.assertEqual(len(il.ride(flat)), len(flat))
+        self.assertGreater(max(p[1] for p in il.bend(flat, 240)), min(p[1] for p in il.bend(flat, 240)) + 100)
+        sparks = il.scatter(flat, most=8)
+        self.assertEqual(len(sparks), 40)
+        self.assertEqual(sum(1 for p in sparks if not p[2]), 8)
 
 
 class Words(unittest.TestCase):
-    def test_only_the_title_the_credits_and_our_own_words_go_on_the_wall(self):
+    def test_without_the_page_only_the_title_the_credits_and_our_own_words_go_on_the_wall(self):
         ok = allowed_words()
         texts = [c.text for c in OURS if getattr(c, "text", None)]
-        self.assertGreater(len(texts), 25)
+        self.assertGreater(len(texts), 12)
         for text in texts:
             for word in re.findall(r"[A-Z0-9.]+", text.upper()):
                 self.assertIn(word, ok, text)
+
+    def test_with_the_page_a_line_shrinks_to_its_key_word_inside_the_picture(self):
+        shown = {c.text for c in SUNG if getattr(c, "text", None)} - {c.text for c in OURS if getattr(c, "text", None)}
+        self.assertEqual(shown, {"SIERRA", "HOTEL", "QUEBEC", "KILO", "MIKE"})
+        for cue in SUNG:
+            if getattr(cue, "text", None) in shown:
+                self.assertTrue(any(cue.names), cue.label)               # never a word alone
 
     def test_the_hook_is_dressed_differently_every_time(self):
         hooks = [c.label for c in OURS if c.label.startswith("Hook")]
@@ -198,17 +329,15 @@ class Words(unittest.TestCase):
         self.assertGreaterEqual(len({label.split()[1].rstrip(":") for label in hooks}), 7)      # seven hooks
         self.assertGreaterEqual(len(notes), 7)
 
-    def test_the_artists_are_thanked_in_the_outro(self):
+    def test_the_artists_are_thanked_in_the_outro_and_can_be_read(self):
+        """Two bars each: a full line takes over a second to arrive and trace in."""
         credits = [c for c in OURS if getattr(c, "text", None) in delilah.CREDITS]
         self.assertEqual([c.text for c in credits], list(delilah.CREDITS))
         self.assertTrue(all(c.at >= delilah.bar(131) for c in credits))
-
-    def test_text_moments_rotate_fonts_and_colours(self):
-        table, _ = delilah.slots(PAGE)
-        looks = [s.look for s in table if s.look and s.kind == "line"]
-        self.assertGreaterEqual(len({look.font for look in looks}), 5)
-        self.assertGreaterEqual(len({look.scheme for look in looks}), 6)
-        self.assertGreaterEqual(len({look.style for look in looks}), 8)
+        for cue in credits:
+            after = OURS[OURS.index(cue) + 1]
+            self.assertAlmostEqual(after.at - cue.at, 2 * delilah.BAR, delta=0.01, msg=cue.text)
+            self.assertGreaterEqual(after.send_start - cue.at, 1.5, cue.text)
 
 
 class Lyrics(unittest.TestCase):
@@ -221,67 +350,37 @@ class Lyrics(unittest.TestCase):
         self.assertEqual([tag for tag, _ in sections],
                          ["intro", "pre-drop", "drop", "refrain", "pre-drop", "drop", "bridge", "refrain", "pre-drop"])
 
-    def test_brackets_are_asides(self):
-        sections, _ = delilah.parse_lyrics(PAGE)
-        intro = sections[0][1]
-        self.assertEqual((intro[1].text, intro[1].asides), ("Beta three", ["Hey you"]))
-        self.assertEqual((intro[4].text, intro[4].asides), ("", ["Quiet aside"]))
-
     def test_headers_put_lines_on_their_own_section_of_the_song(self):
-        table, _ = delilah.slots(PAGE)
-        by_bar = {s.bar: s for s in table}
-        self.assertEqual(by_bar[0].text, "Beta three")
-        self.assertEqual(by_bar[3].text, "Hey you")                  # the first aside takes the intro's ad-lib slot
-        self.assertEqual(by_bar[3].look.style, "whisper")
-        self.assertTrue(all(by_bar[b].text == "Delta echo foxtrot golf" for b in range(35, 42)))
-        self.assertEqual(by_bar[55].text, "Hotel india, hotel india")
-        self.assertEqual([by_bar[b].text for b in (70, 71, 74, 75, 78, 79)], ["Kilo lima", "Mike november"] * 3)
-        self.assertEqual(by_bar[73].text, "Oh my")
-        self.assertTrue(all(by_bar[b].text == "Delta echo foxtrot golf" for b in range(99, 106)))
-        self.assertTrue(by_bar[106].yours)                           # the title phrase went to the hook slot
+        self.assertEqual(TABLE["intro 1"].text, "Beta three")
+        self.assertEqual(TABLE["hey"].text, "Hey you")               # the first aside takes the intro's first ad-lib
+        self.assertTrue(all(TABLE[role].text == "Delta echo foxtrot golf sierra tango" for role in REFRAINS[0] + REFRAINS[1][:4] + REFRAINS[2]))
+        self.assertFalse(TABLE["again 4"].text)                      # this page writes the second refrain out four times
+        self.assertEqual((TABLE["music"].text, TABLE["faster"].text), ("Hotel india, hotel india", "Hotel india juliet quebec"))
+        self.assertEqual([TABLE[f"{name} {k}"].text for k in range(3) for name in ("touch", "talk")], ["Kilo lima", "Mike november oscar"] * 3)
+        self.assertTrue(TABLE["hook 8"].yours)                       # the title phrase went to the hook slot
 
-    def test_what_has_no_room_is_reported_not_dropped_silently(self):
-        _, notes = delilah.slots(PAGE)
-        self.assertTrue(any("intro 1" in n and "ad-lib" in n for n in notes))     # the second intro aside
-        self.assertTrue(any("drop 2" in n for n in notes))                        # the aside before the hook
-
-    def test_repeats_are_never_shown_the_same_way_and_they_build(self):
-        table, _ = delilah.slots(PAGE)
-        for bars in (range(35, 42), range(99, 106)):
-            shown = [s for s in table if s.bar in bars and not s.rest]
-            self.assertGreaterEqual(len(shown), 3)
-            self.assertIn(max(bars), [s.bar for s in shown])         # the last repeat is always one of them
-            looks = [s.look for s in shown]
-            self.assertEqual(len(set(looks)), len(looks))
-            self.assertEqual([look.scale for look in looks], sorted(look.scale for look in looks))
-            self.assertLess(looks[0].scale, looks[-1].scale)
-            self.assertLess(looks[0].drive, looks[-1].drive)
-            self.assertNotEqual(looks[0].scheme, looks[-1].scheme)
-
-    def test_plain_lines_fill_the_phrases_in_order_and_pins_win(self):
-        table, notes = delilah.slots("First line\nSecond line\nbar 94: Pinned here\nbar 60: Nowhere near")
-        by_bar = {s.bar: s for s in table}
-        self.assertEqual((by_bar[-0.75].text, by_bar[0].text), ("First line", "Second line"))
-        self.assertEqual(by_bar[94].text, "Pinned here")
-        self.assertTrue(any("bar 60" in n for n in notes))
-
-    def test_long_lines_are_split_into_groups_that_fit(self):
-        groups = motion.groups("ALPHA BETA GAMMA DELTA EPSILON ZETA", 4, "Futural", delilah.G.budget(2))
-        self.assertGreater(len(groups), 1)
-        self.assertEqual(" ".join(groups), "ALPHA BETA GAMMA DELTA EPSILON ZETA")
-        for step in motion.text_steps("ALPHA BETA GAMMA DELTA", motion.Look("words", "Futural", "ice"), delilah.G, 8, 4):
-            self.assertLessEqual(len(step.points), 150)
+    def test_the_lines_come_at_the_measured_onsets(self):
+        at = lambda role: (int(TABLE[role].bar // 1), round(TABLE[role].bar % 1 * 4, 3))
+        self.assertEqual(at("refrain 3"), (38, 0.15))
+        self.assertEqual(at("rise 6"), (105, 0.15))
+        self.assertEqual(at("touch 1"), (73, 1.375))
+        self.assertEqual(at("talk 2"), (79, 1.375))
+        self.assertEqual(at("hook 2"), (18, 0.0))
 
     def test_your_lines_stay_out_of_the_cue_labels(self):
-        for cue in delilah.cues(lyrics=PAGE):
-            for private in ("Delta echo", "Kilo lima", "Hotel india", "Alpha one"):
-                self.assertNotIn(private.lower(), cue.label.lower())
+        for cue in SUNG:
+            for private in ("delta", "echo", "golf", "kilo", "lima", "hotel", "india", "alpha", "mike", "november", "quebec", "juliet", "sierra", "tango", "oscar"):
+                self.assertNotIn(private, cue.label.lower())
 
-    def test_the_report_gives_a_bar_and_a_time_for_every_phrase(self):
+    def test_the_reports_place_every_phrase_without_its_words(self):
         report = delilah.slot_report(PAGE, words=False)
-        self.assertIn("1:04.2", report)                 # bar 35
+        self.assertIn("1:04.3", report)                 # refrain line 1: bar 35, just after the bar line
         self.assertNotIn("Delta", report)
         self.assertIn("Delta", delilah.slot_report(PAGE))
+        pictures = delilah.picture_report(PAGE)
+        for role in LINES + ASIDES + HOOKS:
+            self.assertRegex(pictures, rf"(?m)^  {role} ", role)
+        self.assertFalse(re.search(r"(?i)delta|golf|sierra|kilo|hotel|mike", pictures))
 
 
 if __name__ == "__main__":

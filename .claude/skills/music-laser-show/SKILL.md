@@ -35,7 +35,8 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
    picture changes on each repeat, and the beams that sit between the lines. Map the song's story onto pictures
    across passes (in Run! the heart beats, then breaks, then becomes a skull on the line that asks if they're
    dead). It's far cheaper to fix a storyboard than a scored show. See `references/run-pictures.md` for how
-   the first picture-led show was made.
+   the first picture-led show was made. Aim high on design: a world with a recurring character, continuous-line figures,
+   morphs, fake 3D camera moves and animation principles (`references/illustration-craft.md`).
 6. **Write the show module** (`shows/<song>.py`, modelled on `shows/run.py` for a picture-led show or
    `shows/delilah.py` for a text-led one): constants for the grid,
    `bar(n, beat)`, the section list, then `cues()` returning the cue list. Keep text that belongs to the user
@@ -126,6 +127,24 @@ tempo.
   - alternate long repeated lines with beam bars rather than writing them every bar (motion beats repetition).
 - **Script and cursive fonts only survive on short words.** Long lines fall back to the plain font.
 - **Look at the frames as well as the numbers.** The motion figures were fine while every O was a V.
+
+## Lessons from the picture-led Delilah (v3)
+
+- **A world and a lead character carry a whole song.** v3 follows one line figure through the song's story
+  (trapped, pulled out on a rope, calmed, taken by the music, dancing free) with a palette per act; set pieces
+  (cage orbit in fake 3D, rescue steps, heart → speaker → sun morph, beams that become touching hands, a tunnel
+  fly-through, a dance-floor pull-back) live in `shows/illustrate.py` and the icons in `shows/icons.py`.
+- **A small picture that only pulses is a hole in a drop** (lit motion 5-9 against 15-25 for beams). Frame it with
+  light columns and turn it about its upright axis (cnf 8) so it reads as a figure on a turntable; cnf 7 flips about
+  the horizontal axis and squashes figures flat. Expect some stills to catch the figure edge-on.
+- **Storyboard from the cue points before rendering**: a sheet drawn straight from the frames takes seconds
+  against minutes for a render, and catches garbled frames.
+- **Budget the words first** and give the picture what is left; a frame thinned below its lettering floor is
+  unreadable, and a rope can be five points. A multi-part paced frame pads its gaps with blanked points, so split
+  it into two cues when it nears 160.
+- **An aside less than a beat before a hook** goes in as the first part of the hook's frame, not its own cue.
+- **Morph keyframes** need matched point counts only within one stroke role; spin or pump hides the rest.
+- **The video event metric rewards strobing**, not picture changes: report cue counts beside it for vocal sections.
 
 ## Design rules that made the difference
 

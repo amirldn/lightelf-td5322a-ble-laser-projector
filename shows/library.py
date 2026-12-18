@@ -295,6 +295,16 @@ ICON_FACTS = {  # name -> (energy, tags). `party`: fits a party with no song beh
     "pin": (2, {"place"}), "compass": (3, {"place"}), "lungs": (1, {"calm"}), "wave": (2, {"calm"}),
     "bolt": (5, {"peak", "party"}), "rocket": (5, {"peak", "party", "festive"}), "sparkle": (3, {"festive", "party"}),
     "sparkles": (3, {"festive", "party"}), "scribble": (4, {"playful"}), "arrow": (3, {"place"}),
+    # the line figure and its world (shows/illustrate.py): a story in pictures
+    "slump": (1, {"people", "dark", "story"}), "trapped": (2, {"people", "dark", "story"}),
+    "cage": (2, {"people", "dark", "story", "3d"}), "rope": (2, {"story"}), "rescue": (4, {"people", "story"}),
+    "unravel": (3, {"story", "morph"}), "touch": (2, {"people", "love", "story"}), "bubble": (2, {"people", "playful"}),
+    "speaker": (4, {"music", "party"}), "metronome": (4, {"music", "time"}), "note": (3, {"music", "party"}),
+    "dancer": (5, {"people", "music", "party", "peak"}), "couple": (4, {"people", "love", "party"}),
+    "laugh": (4, {"playful", "party"}), "calm": (1, {"calm", "morph"}), "sun": (3, {"festive", "party"}),
+    "birds": (2, {"calm", "festive"}), "shock": (5, {"playful", "peak"}), "door": (2, {"story", "place"}),
+    "heart_to_sun": (4, {"love", "music", "morph"}), "way_out": (3, {"story", "morph"}),
+    "tunnel": (4, {"geometry", "3d", "party"}), "dancefloor": (5, {"people", "music", "party", "peak", "3d"}),
 }
 
 
