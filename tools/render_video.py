@@ -241,12 +241,77 @@ def laser_square(cue, t_cue):
     return None
 
 
+# --- haze: the beams in the air, not just the picture on the wall ----------------------------------------
+
+WALL_SCALE, APERTURE = 0.6, (W // 2, SQUARE - 18)   # the wall picture shrinks into the room; the projector sits low
+_HAZE = None
+
+
+def _haze_layers():
+    """Two smooth noise fields, wider than the frame, that drift past each other: slow-moving haze."""
+    global _HAZE
+    if _HAZE is None:
+        import numpy as np
+        rng = np.random.default_rng(7)
+        layers = []
+        for cells in ((24, 10), (40, 16)):
+            small = Image.fromarray((rng.random(cells[::-1]) * 255).astype("uint8"), "L")
+            big = small.resize((W * 2, SQUARE), Image.BICUBIC).filter(ImageFilter.GaussianBlur(18))
+            layers.append(np.asarray(big, dtype=np.float32) / 255)
+        _HAZE = layers
+    return _HAZE
+
+
+def haze_view(sq, t: float, rays: int = 1400, steps: int = 150):
+    """The room as you'd see it with a haze machine on: every lit point of the picture is a beam from the
+    projector's aperture to the wall, glowing where the haze is thick. A beam's share of the light is the
+    picture's total divided by how much is drawn, so one beam is blinding and a big drawing is fainter."""
+    import numpy as np
+    canvas = np.zeros((SQUARE, W, 3), dtype=np.float32)
+    side = int(SQUARE * WALL_SCALE)
+    left, top = (W - side) // 2, 14
+    a1, a2 = _haze_layers()
+    shift1, shift2 = int(t * 9) % W, int(t * 15) % W
+    density = 0.2 + 0.75 * a1[:, shift1:shift1 + W] ** 1.5 + 0.55 * a2[:, W - shift2:2 * W - shift2] ** 2
+    if sq is not None:
+        wall = np.asarray(sq.resize((side, side), Image.BILINEAR), dtype=np.float32) / 255
+        lum = wall.max(axis=2)
+        ys, xs = np.nonzero(lum > 0.3)
+        if len(xs):
+            if len(xs) > rays:
+                pick = np.random.default_rng(int(t * 20)).choice(len(xs), rays, replace=False)
+                ys, xs = ys[pick], xs[pick]
+            colour = wall[ys, xs]                                            # (N, 3)
+            s = np.linspace(0.02, 1.0, steps, dtype=np.float32)[None, :]
+            ax, ay = APERTURE
+            px = (ax + s * (left + xs[:, None] - ax)).astype(int)
+            py = (ay + s * (top + ys[:, None] - ay)).astype(int)
+            ok = (px >= 0) & (px < W) & (py >= 0) & (py < SQUARE)
+            idx = (py * W + px)[ok]
+            weight = 9.0 / max(len(xs), 25) ** 0.75
+            for ch in range(3):
+                w = np.broadcast_to(colour[:, ch:ch + 1] * weight, px.shape)[ok]
+                canvas[:, :, ch] += np.bincount(idx, weights=w, minlength=SQUARE * W).reshape(SQUARE, W)
+            for ch in range(3):                                                   # soften rays into sheets
+                layer = Image.fromarray(np.clip(canvas[:, :, ch] * 60, 0, 255).astype("uint8"), "L")
+                canvas[:, :, ch] = np.asarray(layer.filter(ImageFilter.GaussianBlur(1.6)), dtype=np.float32) / 60
+            canvas *= density[:, :, None]
+            canvas[top:top + side, left:left + side] += wall * 0.9                # the picture on the wall
+    beams = 1 - np.exp(-canvas * 2.2)
+    img = Image.fromarray((np.clip(beams, 0, 1) * 255).astype("uint8"), "RGB")
+    glow = img.filter(ImageFilter.GaussianBlur(3))
+    room = img.filter(ImageFilter.GaussianBlur(40)).point(lambda v: v // 3)  # light scattering round the room
+    out = Image.blend(Image.blend(img, glow, 0.5), room, 0.15).point(lambda v: min(255, int(v * 1.5)))
+    ambient = Image.fromarray((density * 9).astype("uint8"), "L").convert("RGB")   # the haze itself, barely lit
+    return Image.fromarray(np.minimum(255, np.asarray(out, dtype=np.int16) + np.asarray(ambient)).astype("uint8"))
+
+
 def clock(seconds_from_midnight: float) -> str:
     s = int(math.floor(seconds_from_midnight)) % 86400
     return f"{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}"
 
 
-def render(cues, t0, t1, out: Path, fps: int = 20, header=None):
+def render(cues, t0, t1, out: Path, fps: int = 20, header=None, haze: bool = False):
     cues = sorted(cues, key=lambda c: c.at)
     font = ImageFont.load_default(size=18)
     small = ImageFont.load_default(size=14)
@@ -268,11 +333,13 @@ def render(cues, t0, t1, out: Path, fps: int = 20, header=None):
         sign = "-" if t < 0 else "+"
         rel = abs(t)
         head = header(t) if header else f"{clock(t)}   T{sign}{int(rel // 60)}:{int(rel % 60):02d}"
-        key = (idx, None if still else round(t_cue * fps), head)
+        key = (idx, None if still else round(t_cue * fps), head, f if haze else None)
         if key != cache_key:
             canvas = Image.new("RGB", (W, H), (4, 4, 8))
             sq = laser_square(cue, t_cue)
-            if sq is not None:
+            if haze:
+                canvas.paste(haze_view(sq, t), (0, 0))
+            elif sq is not None:
                 canvas.paste(sq, ((W - SQUARE) // 2, 0))
             d = ImageDraw.Draw(canvas)
             d.rectangle([0, SQUARE, W, H], fill=(16, 16, 22))
@@ -309,12 +376,13 @@ def signage_reel(gap: float = 2.0):
     return cues, t
 
 
-def render_song(fps: int = 20):
+def render_song(fps: int = 20, haze: bool = False):
     """The Delilah show from the song's first sample to its end, then the song muxed in as the soundtrack."""
     from shows import delilah
     cues = delilah.cues()
-    silent = ROOT / "renders" / "delilah-silent.mp4"
-    out = ROOT / "renders" / "delilah.mp4"
+    tag = "-haze" if haze else ""
+    silent = ROOT / "renders" / f"delilah{tag}-silent.mp4"
+    out = ROOT / "renders" / f"delilah{tag}.mp4"
 
     def head(t):
         b = (t - delilah.BAR0) / delilah.BAR
@@ -323,7 +391,7 @@ def render_song(fps: int = 20):
         return f"Delilah   {int(t // 60)}:{int(t % 60):02d}   {bar_beat}   {name}"
 
     print(f"Rendering Delilah: {len(cues)} cues, {delilah.DURATION:.0f} s -> {silent}")
-    render(cues, 0, delilah.DURATION, silent, fps, header=head)
+    render(cues, 0, delilah.DURATION, silent, fps, header=head, haze=haze)
     song = ROOT / delilah.AUDIO
     if not song.is_file():
         print(f"No {song}: kept the silent video only.")
@@ -342,6 +410,7 @@ def main(argv=None):
     p.add_argument("--fps", type=int, default=20)
     p.add_argument("--out", type=Path, default=ROOT / "renders" / "countdown.mp4")
     p.add_argument("--signage", action="store_true", help="render every wayfinding sign once instead")
+    p.add_argument("--haze", action="store_true", help="show the beams in the air, as in a hazy room")
     p.add_argument("--delilah", action="store_true", help="render the Delilah music show, with the song if "
                                                          "music/delilah.mp3 is there")
     a = p.parse_args(argv)
@@ -354,7 +423,7 @@ def main(argv=None):
         print(f"Saved {out}")
         return
     if a.delilah:
-        return render_song(a.fps)
+        return render_song(a.fps, a.haze)
     from shows import nye_countdown
     cues = nye_countdown.cues()
     t0 = a.start if a.start is not None else min(c.at for c in cues) - 2
