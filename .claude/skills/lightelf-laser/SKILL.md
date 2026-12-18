@@ -49,7 +49,10 @@ family**. It can't be masked (blackouts, double-sends and blank frames all faile
 - Enter once (`program.enter_command()`), then **hot-swap** by sending new `scenes_command([...])` lists (~0.05 s each).
 - A multi-scene list **starts at its second scene**. For exact control send 1-scene lists.
 - From the command line: `python -u -m tools.program --address <id> animation_a:34 --rotate 140` (one 1-scene
-  list per graphic, `--seconds` between them).
+  list per graphic, `--seconds` between them). `seq:NAME` plays a keyframed sequence from `shows/choreo.py`.
+- **Animate with keyframes, not streaming**: a list of up to 20 scenes of 0.1 s+ is stepped and looped by the
+  projector itself. Step the graphic, colour, size (symmetric graphics) or rotate 0–64 (a fixed angle). Motions
+  at 128+ on different channels stack (e.g. h-move + v-move = 3D orbit).
 - The point-data file `lightelf/data/program_graphics.json` is optional (vendor data, not in the repo). Scenes don't need it.
 
 ## Drawing checklist

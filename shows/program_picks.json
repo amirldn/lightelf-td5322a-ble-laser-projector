@@ -733,6 +733,66 @@
     "vflip": 160,
     "flow": 150
    }
+  },
+  "prog:arcs:0:orbit": {
+   "group": "arcs",
+   "picture": 0,
+   "energy": 3,
+   "tags": [
+    "geometry",
+    "haze",
+    "beam"
+   ],
+   "note": "ring orbiting in 3D (crescents)",
+   "channels": {
+    "hmove": 140,
+    "vmove": 220
+   }
+  },
+  "prog:arcs:19:drawspin": {
+   "group": "arcs",
+   "picture": 19,
+   "energy": 2,
+   "tags": [
+    "geometry",
+    "calm",
+    "haze"
+   ],
+   "note": "spiral drawing itself while spinning",
+   "channels": {
+    "draw": 150,
+    "rotate": 140
+   }
+  },
+  "prog:arcs:46:bloom": {
+   "group": "arcs",
+   "picture": 46,
+   "energy": 4,
+   "tags": [
+    "geometry",
+    "peak"
+   ],
+   "note": "rainbow flower spinning, pulsing, colour-cycling",
+   "channels": {
+    "rotate": 200,
+    "zoom": 150,
+    "flow": 150
+   }
+  },
+  "prog:lines:38:tumble3d": {
+   "group": "lines",
+   "picture": 38,
+   "energy": 4,
+   "tags": [
+    "geometry",
+    "haze",
+    "peak"
+   ],
+   "note": "star tumbling in 3D",
+   "channels": {
+    "hflip": 140,
+    "vflip": 170
+   }
   }
  }
 }

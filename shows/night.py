@@ -20,7 +20,7 @@ from pathlib import Path
 from lightelf import art, show
 from lightelf.program import Scene
 from lightelf.show import Cue, blackout, builtin, frame, program
-from shows import beams, brand, nye_countdown
+from shows import beams, brand, choreo, nye_countdown
 from shows.nye_countdown import words
 from shows.settings import PARTY_NAME
 
@@ -109,7 +109,7 @@ class Item:
     @property
     def family(self) -> str | None:
         """Built-in family ("line", ...), or None for our own frames (which never change family)."""
-        return None if self.id.startswith(("look:", "prog:")) else self.id.partition(":")[0]
+        return None if self.id.startswith(("look:", "prog:", "seq:")) else self.id.partition(":")[0]
 
 
 def load_items() -> list[Item]:
@@ -128,6 +128,8 @@ def load_items() -> list[Item]:
     for key, e in json.loads(PROGRAM_FILE.read_text())["looks"].items():
         items.append(Item(key, e["energy"], set(e["tags"]), False,
                           clock(e["not_before"]) if "not_before" in e else None, e["note"]))
+    for name, (_, energy, tags, note) in choreo.SEQUENCES.items():   # keyframed loops the projector plays itself
+        items.append(Item(f"seq:{name}", energy, set(tags) | {"seq"}, False, note=note))
     for name, (_, energy, _) in beams.LOOKS.items():
         items.append(Item(f"look:{name}", energy, {"beam", "haze", "look"}, False, note=name.replace("_", " ")))
     return items
@@ -376,6 +378,9 @@ class NightPlan:
             step = beams.look_step(item.id[5:], hold)
             return frame(0, f"{phase.name}: haze {step.label}", step.points, step.motion,
                          hold=hold, id=item.id, energy=item.energy)
+        if item.id.startswith("seq:"):
+            return program(0, f"{phase.name}: {item.note}", choreo.scenes(item.id[4:]), hold=hold, id=item.id,
+                           energy=item.energy)
         if item.id.startswith("prog:"):
             e = self.program_looks[item.id]
             scene = Scene(e["group"], e["picture"], 25, e.get("channels", {}))

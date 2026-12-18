@@ -72,11 +72,11 @@ card, on entry or between scenes from different groups.
 | 1 | group | 25 apart: lines 0, arcs 25, bright dots 50, dots 75, christmas 100, animation A 125, animation B 150 |
 | 2 | colour | 0 white, 16 red, 32 violet, 48 blue, 64 green, **80 the graphic's own colours** (app default), 96 green, 112–192 two/three-colour segments, 208–240 dashed segments |
 | 3 | colour flow | 150 colours cycle (140 slow … 250 fast) |
-| 4 | size | 0 = full size; larger = smaller (60 medium, 200 tiny) |
+| 4 | size | 0 = full size; larger = smaller (60 ≈ 60 %, 200 tiny). Above ~90 asymmetric shapes bend, so use the big range on round/symmetric graphics |
 | 5 | zoom | 150 pulsing/squash animation |
-| 6 | rotate | 100 fixed tilt; 200 continuous spin (140 slow, 250 fast) |
-| 7 | h-flip | 150 tumble around the horizontal axis |
-| 8 | v-flip | 150 coin flip |
+| 6 | rotate | **0–64 = a fixed angle across a half turn** (0 upside down, 32 a quarter turn, 64 upright); 128+ continuous spin (140 slow, 250 fast) |
+| 7 | h-flip | 150 tumble around the horizontal axis; 32 = frozen edge-on (a flat line) |
+| 8 | v-flip | 150 coin flip; 32 = frozen edge-on (a vertical line) |
 | 9 / 10 | h-move / v-move | 150 drifting |
 | 11 | wave | 150 wobbly lines; 250 nearly unreadable |
 | 12 | gradual draw | 150 draw-on loop |
@@ -94,6 +94,19 @@ More behaviour:
 - **A multi-scene playlist starts at its *second* scene**, then loops in order (heart → HNY → triangle → heart).
   Put the scene you want first in slot 2, or send 1-scene lists.
 - The *animation family* effects are a different set from Program's Animation A/B graphics, with some overlap.
+
+### Keyframes and stacked motions
+
+- **On-device keyframe animation works.** A 20-scene list with 0.1 s scenes plays as smooth frame-by-frame
+  animation on the projector's own clock. Nothing more crosses Bluetooth after the one command (≤ 266 bytes).
+  Good keyframe channels: the graphic itself, colour, size (on symmetric graphics) and rotate 0–64.
+  Webcam-verified sequences are in `shows/choreo.py`.
+- Values 0–127 on most motion channels are **fixed positions**, not motion, but the mapping isn't linear, 64–96
+  often looks neutral, and h/v-move low values clip or wrap the graphic. Only rotate and size are reliable as
+  keyframes.
+- **Motions stack**: each channel at 128+ runs independently. h-move 140 + v-move 220 makes a ring orbit in 3D,
+  h-flip 140 + v-flip 170 tumbles a star, draw 150 + rotate 140 draws a spiral while it spins.
+- Size steps shorter than ~0.1 s blur together on camera; 0.1 s is the practical keyframe rate.
 - The dots group is too faint on a wall to use.
 
 ### Program-mode point data

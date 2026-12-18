@@ -88,6 +88,11 @@ A frame **traces itself in** while it arrives (~0.5–1.3 s). Use that as a reve
 | Title card | never | **on every family change** | never |
 | Use for | text, logos, digits, custom geometry | rich animation, sound-reactive party looks | animated figures and fast changes without title cards |
 
+Program scenes can also be **keyframes**: a list of up to 20 short scenes (0.1 s each) that the projector steps
+through and loops by itself. Step the graphic, colour, size or a fixed rotate angle (0–64) and you get flipbook
+animation with no streaming: a heart that beats, rings that ripple out, a starburst rushing at you, a firework
+shell. See `shows/choreo.py`.
+
 A show mixes all three. Keep built-ins to **one family** (the night uses LINE only, primed once before guests
 arrive) and use Program scenes for the other animated content.
 

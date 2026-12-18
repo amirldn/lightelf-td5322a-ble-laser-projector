@@ -142,6 +142,26 @@ Each takes a value from 0 to 255, where about 140 is slow and 250 is fast.
 
 ![Instant switching between graphics](docs/media/instant-switching.webp)
 
+**Keyframed animation the projector plays by itself.** A Program scene list holds up to 20 scenes, each as short
+as 0.1 s, and the projector steps and loops it on its own clock. Send it once and you get real frame-by-frame
+animation at up to 10 keyframes a second, with nothing streamed over Bluetooth. Ready-made sequences live in
+[`shows/choreo.py`](shows/choreo.py); play them with `seq:NAME`:
+
+```bash
+.venv/bin/python -u -m tools.program --address <address> --seconds 8 seq:heartbeat seq:warp seq:firework
+```
+
+| | | | |
+|:-:|:-:|:-:|:-:|
+| ![Heartbeat](docs/media/seq-heartbeat.webp) | ![Ripple](docs/media/seq-ripple.webp) | ![Warp](docs/media/seq-warp.webp) | ![Firework](docs/media/seq-firework.webp) |
+| `seq:heartbeat` lub-dub | `seq:ripple` rings bloom out | `seq:warp` hyperspace jump | `seq:firework` launch, burst, fade |
+| ![Kaleidoscope](docs/media/seq-kaleidoscope.webp) | ![Polygon morph](docs/media/seq-polygon-morph.webp) | ![Orbit](docs/media/stack-orbit.webp) | ![3D tumble](docs/media/stack-tumble3d.webp) |
+| `seq:kaleidoscope` | `seq:polygon_morph` | ring orbiting in 3D (`--hmove 140 --vmove 220`) | star tumbling (`--hflip 140 --vflip 170`) |
+
+The last two are a single graphic with **two motions stacked**: every motion channel runs independently, so
+combinations make looks none of them makes alone. Also try `seq:tick_tock`, `seq:strobe_cuts` and
+`seq:spiral_breath`.
+
 **Effect families** are the pre-made shows from the phone app (`line`, `animation`, `christmas`, `outdoor`, 1–50 each):
 
 ```bash

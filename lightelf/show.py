@@ -117,12 +117,17 @@ def builtin(at: float, label: str, family: str, index: int, *, color: str = "ori
 
 
 def program(at: float, label: str, scene, **live) -> Cue:
-    """A Program-mode graphic (lightelf.program.Scene). Never changes the projector's remembered
-    built-in family, so it never plays a title card. Enters Program mode each time (idempotent)."""
+    """A Program-mode graphic (lightelf.program.Scene), or a list of scenes that the projector steps and loops
+    by itself (keyframed animation, see shows/choreo.py). Never changes the projector's remembered built-in
+    family, so it never plays a title card. Enters Program mode each time (idempotent)."""
     from lightelf.program import enter_command, scenes_command
-    extra = " ".join(f"{k}={v}" for k, v in scene.channels.items())
-    cue = Cue(at, BUILTIN, label, motion=f"program {scene.group} {scene.picture} {extra}".strip(), **live)
-    cue.commands = [scenes_command([scene]), enter_command()]
+    scenes = scene if isinstance(scene, list) else [scene]
+    first = scenes[0]
+    extra = " ".join(f"{k}={v}" for k, v in first.channels.items())
+    if len(scenes) > 1:
+        extra = f"seq x{len(scenes)} {extra}"
+    cue = Cue(at, BUILTIN, label, motion=f"program {first.group} {first.picture} {extra}".strip(), **live)
+    cue.commands = [scenes_command(scenes), enter_command()]
     return cue
 
 
