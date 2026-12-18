@@ -1,113 +1,258 @@
 # Light Elf (LightElf) TD5322A BLE laser projector: Python control from a Mac
 
-Drive a cheap **"Light Elf" Bluetooth (BLE) laser projector** from a Mac with Python: draw your own vector
-frames and single-stroke text, play the projector's built-in effects, use its Program mode, and run
-timed shows. One is a 6-minute New Year's Eve countdown that lands every cue on the second. Another
-is an 11-hour all-night set with a live operator console.
+Control a cheap **"Light Elf" Bluetooth laser projector** from your Mac using Python. You can draw your own
+shapes and text, play any of the projector's built-in animations, and run fully timed light shows. This includes
+a New Year's Eve countdown that lands every cue on the second.
 
-Everything here was worked out on real hardware and checked with a webcam pointed at the wall. The
-hardware lessons are in **[docs/FINDINGS.md](docs/FINDINGS.md)**, the drawing techniques are in
-**[docs/DRAWING.md](docs/DRAWING.md)**, and there's a preview gallery at **[docs/index.html](docs/index.html)**.
+**[See the gallery →](https://amirldn.github.io/lightelf-td5322a-ble-laser-projector/)**
 
-> Built on **[aderusha/lightelf_laser](https://github.com/aderusha/lightelf_laser)** (MIT), a Home Assistant
-> integration that reverse-engineered the protocol. `lightelf/protocol.py`, `lightelf/svg.py`,
-> `lightelf/hershey.py` and the Hershey fonts are vendored from it, and its licence is kept in
-> [`lightelf/LICENSE-lightelf_laser`](lightelf/LICENSE-lightelf_laser). The effect thumbnails in the gallery
-> also come from that project. Thank you!
+| | | |
+|:-:|:-:|:-:|
+| ![Spiral spinning](docs/media/spiral-spin.webp) | ![Big cat, kangaroo, horse and more](docs/media/animals.webp) | ![3D cube](docs/media/cube-3d.webp) |
+| Built-in graphic + spin | Built-in animations | A rotating 3D cube |
+| ![Star pulsing](docs/media/star-pulse.webp) | ![Happy New Year](docs/media/happy-new-year.webp) | ![Sine wave](docs/media/sine-wave.webp) |
+| Zoom pulse + colour cycling | Built-in "Happy New Year" | A line effect |
 
-![Countdown contact sheet](docs/img/countdown-sheet.webp)
+*All clips are real webcam footage of the projector on a wall, controlled by this code.*
 
-## Hardware tested
+---
 
-| | |
-|---|---|
-| Board | `TD5322A_V3.1.2BLE` |
-| Status reply | `device_type 0`, firmware version 4 (old "cmd_new_type off" protocol) |
-| App | Light Elf / 灯控精灵 2.0.4 |
+## Contents
 
-Other Light Elf units may use the newer protocol (180-byte writes, different command types). `tools.probe` tells
-you what yours reports. The sending tools check for `device_type 0` and stop otherwise.
+1. [What you need](#1-what-you-need)
+2. [Install](#2-install)
+3. [Find your projector](#3-find-your-projector)
+4. [Draw your first picture](#4-draw-your-first-picture)
+5. [Play built-in animations](#5-play-built-in-animations)
+6. [Run a show](#6-run-a-show)
+7. [Troubleshooting](#troubleshooting)
+8. [How it works](#how-it-works)
+9. [Safety](#safety)
 
-## Quick start
+---
+
+## 1. What you need
+
+- **A Light Elf projector.** These are sold under many brand names. If the phone app it came with is called
+  **Light Elf** (灯控精灵), it's probably this type. The one this was built and tested on reports itself as
+  `TD5322A_V3.1.2BLE` (device type 0, firmware version 4).
+- **A Mac** with Bluetooth. Linux should work too, but it hasn't been tested.
+- **Python 3.10 or newer.**
+- **Close the Light Elf app on your phone** while you use these tools. The projector only accepts one
+  Bluetooth connection at a time.
+
+## 2. Install
 
 ```bash
+git clone https://github.com/amirldn/lightelf-td5322a-ble-laser-projector.git
+cd lightelf-td5322a-ble-laser-projector
 python3 -m venv .venv
 .venv/bin/pip install bleak pillow
+```
 
-# 1. find the projector (read-only: scan + status query, no light output)
-.venv/bin/python -u -m tools.probe            # list nearby BLE devices
-.venv/bin/python -u -m tools.probe --diff     # scan with the projector off, then on, to spot it
-.venv/bin/python -u -m tools.probe --address <laser-address>
+Check that everything works. These tests run offline, with no projector needed:
 
-# 2. draw something (previews are written to previews/; nothing is sent without --send)
-.venv/bin/python -u -m tools.draw
-.venv/bin/python -u -m tools.draw --send --address <laser-address>
-
-# 3. built-in effects (families: line, animation, christmas, outdoor; 1..50)
-.venv/bin/python -u -m tools.effects --address <laser-address> --seconds 6 line:25 line:46
-
-# 4. the NYE countdown: dry run, fake-laser simulation, rehearsal, the real thing
-.venv/bin/python -u -m tools.countdown                                   # timeline + previews
-.venv/bin/python -u -m tools.countdown --simulate --rehearse 20 --from -15 --until 5
-.venv/bin/python -u -m tools.countdown --send --address <laser-address> --rehearse 200
-
-# 5. the all-night set (18:00 -> 05:00): dry run, then watch it at 60x on a fake laser
-.venv/bin/python -u -m tools.night
-.venv/bin/python -u -m tools.night --simulate --speed 60
-
-# tests (offline, no Bluetooth)
+```bash
 .venv/bin/python -m unittest discover -s tests -t .
 ```
 
-On macOS the address is a CoreBluetooth UUID (for example `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX`), not a MAC.
+> **Run the tools from Terminal, iTerm or a similar terminal app.** macOS gives Bluetooth access *per app*.
+> The first time you run a tool, macOS asks whether your terminal may use Bluetooth: click **Allow**.
+> If Python crashes or never finds the projector, go to **System Settings → Privacy & Security → Bluetooth**
+> and switch your terminal on.
 
-### macOS permissions gotcha
+## 3. Find your projector
 
-macOS grants Bluetooth and camera access **per app**. A Python process started by a background agent or an IDE
-helper without that permission either hangs while scanning or never finds the device. Run the BLE tools (and
-`tools.webcam`) **from a terminal app that has Bluetooth (and Camera) permission** in System Settings →
-Privacy & Security. The first run there shows the permission prompt.
+Switch the projector on, then:
 
-## Make it yours
+```bash
+.venv/bin/python -u -m tools.probe
+```
 
-`shows/settings.py` holds the personal bits, with generic defaults:
+This lists nearby Bluetooth devices. Look for a name like `TD5322A_...BLE`. On a Mac the address is a long ID like
+`AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`. Copy it, because every other command needs it. In the examples below,
+replace `<address>` with it.
 
-- `PARTY_NAME`, drawn in the title cards (default `"NYE PARTY"`).
-- `LOGO_DIR` / `LOGO_MARK` / `LOGO_SIGNATURE` / `LOGO_WORDMARK`: your logo SVGs. They aren't included. If they're
-  missing, the shows draw a placeholder trefoil knot.
+If you can't tell which device it is, run `tools.probe --diff`. It scans with the projector on, asks you to
+switch it off, scans again, and shows what disappeared.
 
-Put your values in `shows/settings_local.py`, which is gitignored. Logos are traced as stroke outlines. See
-[DRAWING.md](docs/DRAWING.md#svg-logos) for what works.
+Then check that the projector talks to us. This is read-only: it asks for its status and doesn't switch on the laser.
 
-## Layout
+```bash
+.venv/bin/python -u -m tools.probe --address <address>
+```
+
+You want to see `Challenge OK: True` and `device_type=0`.
+
+## 4. Draw your first picture
+
+Point the projector at a wall, away from people, then:
+
+```bash
+.venv/bin/python -u -m tools.draw --send --address <address>
+```
+
+You should see a red spark, then the text "hello from claude". Without `--send`, the tool only writes preview
+images to `previews/`, so you can check a drawing before lighting anything.
+
+Try your own text and colours:
+
+```bash
+.venv/bin/python -u -m tools.draw --send --address <address> --message "HAPPY NEW YEAR" --text-color cyan
+```
+
+Draw a logo from an SVG file and let the projector spin it like a coin:
+
+```bash
+.venv/bin/python -u -m tools.logo --send --address <address> --svg my-logo.svg --color cyan --motion coin
+```
+
+Motions: `coin`, `flip`, `zoom`, `scroll_x`, `scroll_y`, `warp`. See [DRAWING.md](docs/DRAWING.md) for
+which logos work well (simple outlines, under about 160 points).
+
+## 5. Play built-in animations
+
+The projector has hundreds of built-in graphics and animations. There are two ways to play them.
+
+**Program mode (recommended)** picks any graphic directly, adds motion, and switches cleanly:
+
+```bash
+# a prowling big cat
+.venv/bin/python -u -m tools.program --address <address> animation_a:34
+
+# a spiral, spinning fast with cycling colours
+.venv/bin/python -u -m tools.program --address <address> arcs:19 --rotate 200 --flow 140
+
+# a slideshow: 5 seconds each
+.venv/bin/python -u -m tools.program --address <address> --seconds 5 animation_a:2 animation_b:11 lines:38
+```
+
+| Group | Graphics | What's in it |
+|---|---|---|
+| `lines` | 0–51 | beam fans, stars, polygons, waves |
+| `arcs` | 0–51 | circles, spirals, flowers, rings |
+| `bright_dots`, `dots` | 0–25 | dotted shapes |
+| `christmas` | some of 0–77 | includes 76 "Happy New Year", 70 "Time Flies" |
+| `animation_a` | 0–50 | **animated**: animals, birds, figures, lightning, a whale, 3D shapes |
+| `animation_b` | 0–13 | **animated**: dancers, sparkles, 3D cubes, a swirl |
+
+Motion options: `--rotate`, `--zoom`, `--flow` (colour cycling), `--hflip` / `--vflip` (tumble / coin flip),
+`--hmove` / `--vmove` (drift), `--wave`, `--draw` (draws itself in), `--size`, `--color`.
+Each takes a value from 0 to 255, where about 140 is slow and 250 is fast.
+
+![Instant switching between graphics](docs/media/instant-switching.webp)
+
+**Effect families** are the pre-made shows from the phone app (`line`, `animation`, `christmas`, `outdoor`, 1–50 each):
+
+```bash
+.venv/bin/python -u -m tools.effects --address <address> --seconds 6 line:25 line:46
+```
+
+> ⚠️ Switching to a **different** family (e.g. from `line` to `animation`) always flashes that family's title card,
+> such as "线条 Line" or "Merry Christmas", for a second or two. Program mode never does. Stay in one family,
+> or use Program mode.
+
+## 6. Run a show
+
+Shows are lists of timed cues. Try them on a **fake laser** first: these runs print what would happen and need no projector.
+
+**The New Year's Eve countdown** is a 6-minute piece: sunset, a building countdown, a fake ending, a blackout,
+then the big reveal at midnight.
+
+```bash
+.venv/bin/python -u -m tools.countdown                                  # timeline + preview images
+.venv/bin/python -u -m tools.countdown --simulate --rehearse 30         # watch it on a fake laser, midnight in 30 s
+.venv/bin/python -u -m tools.countdown --send --address <address> --rehearse 200   # real laser, midnight in 200 s
+```
+
+**The all-night set** runs 18:00 to 05:00 with no gaps, and a live console for you while it plays:
+
+```bash
+.venv/bin/python -u -m tools.night --simulate --speed 60 --at 23:50     # 60x speed, starting at 23:50
+.venv/bin/python -u -m tools.night --send --address <address>           # the real thing
+```
+
+While the night runs, press: `n` next look · `h` hold · `b` go big · `m TEXT` show a message ·
+`p` pause (dark) · `r` resume · `!` panic (laser off).
+
+**Make it yours:** copy your party name and logo location into `shows/settings_local.py`, which is gitignored:
+
+```python
+PARTY_NAME = "SAM'S NYE PARTY"
+LOGO_DIR = "/path/to/your/logos"
+LOGO_MARK = "my-logo.svg"
+```
+
+Without a logo, the shows draw a placeholder knot.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Python quit unexpectedly` / scan finds nothing | Give your terminal Bluetooth permission (see [Install](#2-install)), and run from a real terminal app. |
+| Projector not in the scan | Close the Light Elf app on your phone, or switch the phone's Bluetooth off. |
+| First status query gets no reply | Normal: it retries automatically. |
+| Flashing colours, stray lines, rattling noise | Something sent data too fast. Unplug the projector for a few seconds. The tools here are paced to prevent this. Don't lower the delays. |
+| Projector stuck in a weird state | Factory reset: hold **MENU** while switching it on, for 5 seconds. |
+| "Line" / "Animation" title appears | You switched effect family. Use Program mode instead (see step 5). |
+
+## How it works
+
+The projector is a Bluetooth Low Energy device. Commands are short hex strings with marker bytes around them.
+A drawing is a list of up to about 160 points (x, y, colour), which the projector traces over and over with its mirrors.
+
+![The colour channel, swept from 0 to 240](docs/media/colour-channel.webp)
+
+The most useful lessons from working on real hardware:
+
+- **Send slowly.** Use 20-byte Bluetooth writes about 30 ms apart, with at least 0.3 s between commands.
+  Faster sending, or streaming frames back to back, corrupts what the projector draws.
+- **Animate with the projector's own motion, not by streaming.** Send a picture once, then let the projector
+  spin, zoom, flip or wave it. It's smooth because the projector does the work.
+- **Program mode is the best way to play built-in content:** no title cards, instant switching, and full motion control.
+
+Read more:
+- **[docs/FINDINGS.md](docs/FINDINGS.md)**: everything learned about the hardware, including speed limits, title cards,
+  Program mode channels and colours, and testing with a webcam.
+- **[docs/DRAWING.md](docs/DRAWING.md)**: how to design drawings that look good: point budgets, text, gradients, and
+  designing for haze.
+- **[docs/countdown-design.md](docs/countdown-design.md)** and **[docs/night-design.md](docs/night-design.md)**: how
+  the shows were designed.
+- **[.claude/skills/lightelf-laser](.claude/skills/lightelf-laser/SKILL.md)**: a Claude Code skill, so an AI agent can
+  drive the projector safely with this repo.
+
+<details>
+<summary>Project layout</summary>
 
 | Path | What |
 |---|---|
-| `lightelf/protocol.py` | command builders/parsers (vendored from lightelf_laser) |
-| `lightelf/client.py` | BLE client with safe pacing (20-byte writes, 30 ms apart, ≥ 0.3 s between commands) |
-| `lightelf/art.py`, `svg.py`, `hershey.py` | vector frames, SVG flattening, single-stroke Hershey text |
-| `lightelf/native.py` | built-in effects (4 families × 50) |
-| `lightelf/program.py` | Program mode (mode 7): stored scenes with **no title cards** |
-| `lightelf/show.py` | cue engine: one frame / effect per cue, landed on the beat |
-| `lightelf/live.py` | all-night runner: hard cues, soft fill, operator keys, reconnects, clock resync |
-| `lightelf/sheet.py` | contact sheets for previews |
-| `shows/` | the NYE countdown, the night plan, brand looks, haze beam looks, curated picks |
-| `tools/` | CLIs: probe, draw, logo, effects, countdown, night, sampler, Program tests/surveys, webcam, speed tests |
-| `docs/` | findings, drawing guide, original design notes, gallery page |
-| `.claude/skills/lightelf-laser/` | a Claude Code skill that teaches an agent to drive the projector safely |
+| `lightelf/protocol.py` | command builders and parsers (from lightelf_laser) |
+| `lightelf/client.py` | Bluetooth client with safe pacing |
+| `lightelf/art.py`, `svg.py`, `hershey.py` | drawings, SVG import, single-stroke text |
+| `lightelf/native.py` | built-in effect families |
+| `lightelf/program.py` | Program mode scenes |
+| `lightelf/show.py`, `live.py` | the cue engine and the live all-night runner |
+| `shows/` | the countdown, the night plan, logo looks, haze beam looks |
+| `tools/` | the command-line tools used above, plus the hardware test scripts |
+| `docs/` | findings, drawing guide, design notes, gallery page |
+
+</details>
 
 ## Safety
 
-- **Never aim the beam at people, animals, windows, mirrors or aircraft.** Even a cheap projector can cause eye
-  injury. Scanning reduces the risk but doesn't remove it. A frozen galvo turns the whole output into a single dot.
-- With haze, the beams become visible sheets and cones. Keep them **above head height**: tilt the projector at the
-  ceiling or a high wall, and never let sheets, fans or dot beams cross faces.
-- Keep `!` (panic: power off) in mind when running `tools.night`. Know where the projector's power switch is.
+- **Never point the laser at people, animals, windows, mirrors or aircraft.** Even cheap projectors can hurt eyes.
+- With a haze machine, beams become visible sheets and cones. Keep them **above head height**: aim at the ceiling or a high wall.
+- Know where the power switch is. In the night runner, `!` switches the laser off.
 - Check local rules before using a laser at a public event.
 
-## Licence
+## Credits and licence
 
-MIT, see [LICENSE](LICENSE). Vendored code: MIT © LightElf Laser contributors
-([`lightelf/LICENSE-lightelf_laser`](lightelf/LICENSE-lightelf_laser)). Hershey font data: see
-[`lightelf/fonts/NOTICE.md`](lightelf/fonts/NOTICE.md). This project isn't affiliated with the projector's
-maker. The vendor app and anything extracted from it aren't distributed here.
+Built on **[aderusha/lightelf_laser](https://github.com/aderusha/lightelf_laser)** (MIT), a Home Assistant integration that
+first reverse-engineered this protocol. `lightelf/protocol.py`, `svg.py`, `hershey.py`, the Hershey fonts and the effect
+thumbnails in the gallery come from it, and its licence is kept in
+[`lightelf/LICENSE-lightelf_laser`](lightelf/LICENSE-lightelf_laser). Thank you!
+
+This project: MIT, see [LICENSE](LICENSE). It isn't affiliated with the projector's maker, and the vendor app and
+anything extracted from it aren't included.

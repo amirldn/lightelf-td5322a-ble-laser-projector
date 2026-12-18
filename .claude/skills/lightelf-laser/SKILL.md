@@ -48,6 +48,8 @@ family**. It can't be masked (blackouts, double-sends and blank frames all faile
   christmas animation_a animation_b`. The channel meanings are in FINDINGS §3 and `program.CHANNELS`.
 - Enter once (`program.enter_command()`), then **hot-swap** by sending new `scenes_command([...])` lists (~0.05 s each).
 - A multi-scene list **starts at its second scene**. For exact control send 1-scene lists.
+- From the command line: `python -u -m tools.program --address <id> animation_a:34 --rotate 140` (one 1-scene
+  list per graphic, `--seconds` between them).
 - The point-data file `lightelf/data/program_graphics.json` is optional (vendor data, not in the repo). Scenes don't need it.
 
 ## Drawing checklist
