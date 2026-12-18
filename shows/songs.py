@@ -17,7 +17,10 @@ import re
 from pathlib import Path
 
 BESPOKE = {"delilah": "shows.delilah", "run": "shows.run"}
-LITE = json.loads(Path(__file__).with_name("lite_songs.json").read_text())      # slug -> its few settings (shows/lite.py)
+LITE = {}                                     # slug -> its few settings (shows/lite.py): public examples + your songs
+for _path in (Path(__file__).with_name("lite_songs.json"), Path(__file__).resolve().parent.parent / "music" / "lite_songs.json"):
+    if _path.is_file():
+        LITE.update(json.loads(_path.read_text()))
 SONGS = {**BESPOKE, **{slug: "shows.lite" for slug in LITE if slug not in BESPOKE}}
 
 # Spotify track id (the part after open.spotify.com/track/) -> show name

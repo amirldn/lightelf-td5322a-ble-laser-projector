@@ -3,7 +3,7 @@
   .venv/bin/python -u -m tools.lite run-lite                 # analyse (cached) -> build -> validate -> report
   .venv/bin/python -u -m tools.lite run-lite --render        # ... and the haze preview with the song, plus the
                                                              # cue list for the review page (renders/review/)
-  .venv/bin/python -u -m tools.lite --new my-song            # add music/my-song.mp3 to shows/lite_songs.json
+  .venv/bin/python -u -m tools.lite --new my-song            # add music/my-song.mp3 to music/lite_songs.json
                                                              # (--title/--artist, else looked up in the playlist
                                                              # export in music/playlist/), then as above
   .venv/bin/python -u -m tools.lite --all                    # every music/*.mp3 with no show yet: add it and run it
@@ -12,7 +12,7 @@
 A lite show (shows/lite.py) is built by rule from the analysis (tools/analyze_song.py) and the look library, so a
 new song costs: the MP3 in music/, optionally its lyrics page beside it (music/<slug>-lyrics.txt), this command,
 and a look at the report and the diagnostic picture (music/analysis/<slug>.png). If the picture shows a wrong
-tempo, downbeat or drop, fix the song's entry in shows/lite_songs.json (bpm, shift, drops, sung) and run again
+tempo, downbeat or drop, fix the song's entry in music/lite_songs.json (bpm, shift, drops, sung) and run again
 with --force. Words are never printed unless you ask (--words).
 """
 
@@ -74,8 +74,8 @@ def shown() -> dict[str, str]:
 
 
 def add(slug: str, title: str | None = None, artist: str | None = None, log=print) -> None:
-    """Add music/<slug>.mp3 to shows/lite_songs.json (if it is not there)."""
-    entries = json.loads(lite.SONGS_FILE.read_text()) if lite.SONGS_FILE.is_file() else {}
+    """Add music/<slug>.mp3 to the private song list, music/lite_songs.json (if it is not there)."""
+    entries = json.loads(lite.MY_SONGS_FILE.read_text()) if lite.MY_SONGS_FILE.is_file() else {}
     if slug in entries:
         return
     if not (MUSIC / f"{slug}.mp3").is_file():
@@ -84,15 +84,15 @@ def add(slug: str, title: str | None = None, artist: str | None = None, log=prin
     title = title or found.get("title") or slug.replace("-", " ").title()
     artist = artist or found.get("artist") or ""
     if not artist:
-        log(f"{slug}: no artist known (pass --artist, or edit shows/lite_songs.json): the credits will be the title only")
+        log(f"{slug}: no artist known (pass --artist, or edit music/lite_songs.json): the credits will be the title only")
     entry = {"title": title, "artist": artist}
     if found.get("spotify"):
         entry["spotify"] = found["spotify"]
     entries[slug] = entry
     songs.LITE[slug] = entry                                  # (the registry was read when this process started)
     songs.SONGS.setdefault(slug, "shows.lite")
-    lite.SONGS_FILE.write_text(json.dumps(entries, indent=1, ensure_ascii=False) + "\n")
-    log(f"{slug}: added to {lite.SONGS_FILE.name} as {title!r} by {artist or '?'}"
+    lite.MY_SONGS_FILE.write_text(json.dumps(entries, indent=1, ensure_ascii=False) + "\n")
+    log(f"{slug}: added to music/{lite.MY_SONGS_FILE.name} as {title!r} by {artist or '?'}"
         + (f" (Spotify {found['spotify']})" if found.get("spotify") else ""))
 
 
@@ -152,7 +152,7 @@ def listing(log=print) -> None:
     have = shown()
     for path in sorted(MUSIC.glob("*.mp3")):
         name = have.get(path.name)
-        kind = ("story" if name == "delilah" else "lite, hand-scored") if name in songs.BESPOKE else "lite" if name else "no show yet"
+        kind = ("story" if name == "delilah" else "lite, hand-built") if name in songs.BESPOKE else "first pass (automatic)" if name else "no show yet"
         lyrics = "lyrics" if (MUSIC / f"{path.stem}-lyrics.txt").is_file() else "no lyrics"
         log(f"  {path.name:40s} {kind:12s} {name or '':20s} {lyrics}")
     for slug, config in lite.registry().items():
@@ -162,8 +162,8 @@ def listing(log=print) -> None:
 
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("slug", nargs="*", help="lite song(s) from shows/lite_songs.json")
-    p.add_argument("--new", action="store_true", help="add the slug(s) to shows/lite_songs.json first (music/<slug>.mp3)")
+    p.add_argument("slug", nargs="*", help="lite song(s) from shows/ or music/lite_songs.json")
+    p.add_argument("--new", action="store_true", help="add the slug(s) to music/lite_songs.json first (music/<slug>.mp3)")
     p.add_argument("--title")
     p.add_argument("--artist")
     p.add_argument("--all", action="store_true", help="every music/*.mp3 that has no show yet")
@@ -192,8 +192,12 @@ def main(argv=None) -> None:
     failed = {}
     for slug in slugs:
         if slug not in lite.registry():
-            raise SystemExit(f"No lite song {slug!r} in {lite.SONGS_FILE.name} (add it with --new). There are: {', '.join(lite.registry())}")
-        problems = run(slug, a.force, a.render, a.words)
+            raise SystemExit(f"No lite song {slug!r} in shows/ or music/lite_songs.json (add it with --new). There are: {', '.join(lite.registry())}")
+        try:
+            problems = run(slug, a.force, a.render, a.words)
+        except Exception as error:            # one song's failure doesn't stop the batch
+            problems = [f"{type(error).__name__}: {str(error).splitlines()[0]}"]
+            print(f"{slug}: FAILED  {problems[0]}")
         if problems:
             failed[slug] = problems
         print()

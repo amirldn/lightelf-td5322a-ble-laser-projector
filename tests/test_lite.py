@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import tempfile
+import json
 import unittest
 from pathlib import Path
 
@@ -349,8 +350,9 @@ class RealAudioTests(unittest.TestCase):
         self.assertEqual([d["bar"] for d in a["drops"]], [24, 76])
         self.assertEqual([d["bar"] for d in a["drops"] if d["biggest"]], [76])
 
-    def test_the_registered_lite_shows_validate(self):
-        for slug in lite.registry():
+    def test_the_example_lite_shows_validate(self):
+        """The public examples (your own songs, in music/lite_songs.json, are checked by tools.lite)."""
+        for slug in json.loads(lite.SONGS_FILE.read_text()):
             try:
                 song = lite.song(slug)
             except FileNotFoundError:

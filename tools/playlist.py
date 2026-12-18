@@ -80,7 +80,9 @@ def show_for(track: dict) -> tuple[str, str]:
         name = next((n for n in songs.SONGS if _matches(songs, n, state)), None)
     if name is None:
         return "", ""
-    return name, getattr(songs.load(name), "TIER", "story" if name == "delilah" else "lite, hand-scored")
+    if name in songs.BESPOKE:
+        return name, "story" if name == "delilah" else "lite, hand-built"
+    return name, "first pass (automatic)"
 
 
 def _matches(songs, name, state) -> bool:

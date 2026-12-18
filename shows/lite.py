@@ -43,7 +43,8 @@ from . import library, motion
 from .lyrics import parse_lyrics
 
 ROOT = Path(__file__).resolve().parent.parent
-SONGS_FILE = Path(__file__).with_name("lite_songs.json")
+SONGS_FILE = Path(__file__).with_name("lite_songs.json")     # the public examples
+MY_SONGS_FILE = ROOT / "music" / "lite_songs.json"            # your own songs: private, like the MP3s beside it
 ANALYSIS_DIR = ROOT / "music" / "analysis"
 ANALYSIS_VERSION = 3                    # tools.analyze_song.VERSION (not imported: that module needs numpy)
 
@@ -524,9 +525,13 @@ class Composer:
                 first = n - bars + k * span
                 last = first + span == n
                 on = self.choose(lit, near=4)
-                self.put(self.make("fx:riser", self.bar(first), 4 * span, "riser", on=on.id,
-                                   colors=("white", pair[0]) if not rainbow else ("white", "cyan"),
-                                   start=0.3 if last else 0.5, end=0.1 if last else 0.3))
+                riser = self.make("fx:riser", self.bar(first), 4 * span, "riser", on=on.id,
+                                  colors=("white", pair[0]) if not rainbow else ("white", "cyan"),
+                                  start=0.3 if last else 0.5, end=0.1 if last else 0.3)
+                # the riser's last flashes give way to the blackout: at fast tempos (drum and bass) they would
+                # land too close to it to send both
+                room = show.COMMAND_GAP_SECONDS + show.MIN_SLACK_SECONDS + 0.1
+                self.put([c for c in riser if c.at <= dark_at - room])
             self.dark(dark_at, f"blackout before the drop at bar {n}")
             self.put(hit)
 
@@ -1060,10 +1065,17 @@ class Song:
 
 
 def registry() -> dict[str, Song]:
-    """Every lite song in shows/lite_songs.json, by slug."""
-    if not SONGS_FILE.is_file():
-        return {}
-    return {slug: Song(slug, **entry) for slug, entry in json.loads(SONGS_FILE.read_text()).items()}
+    """Every lite song (shows/lite_songs.json and the private music/lite_songs.json), by slug."""
+    return {slug: Song(slug, **entry) for slug, entry in entries().items()}
+
+
+def entries() -> dict:
+    """The song list: the public examples (shows/lite_songs.json) and your own (music/lite_songs.json, private)."""
+    out = {}
+    for path in (SONGS_FILE, MY_SONGS_FILE):
+        if path.is_file():
+            out.update(json.loads(path.read_text()))
+    return out
 
 
 def synthetic(bpm: float, bar0: float, parts: list[tuple[str, int]], vocals=(), slug: str = "synthetic",
