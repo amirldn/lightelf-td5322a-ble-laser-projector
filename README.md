@@ -1,4 +1,4 @@
-# laser-projector-art
+# Light Elf (LightElf) TD5322A BLE laser projector: Python control from a Mac
 
 Drive a cheap **"Light Elf" Bluetooth (BLE) laser projector** from a Mac with Python: draw your own vector
 frames and single-stroke text, play the projector's built-in effects, use its Program mode, and run
