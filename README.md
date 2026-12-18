@@ -15,6 +15,27 @@ a New Year's Eve countdown that lands every cue on the second.
 
 *All clips are real webcam footage of the projector on a wall, controlled by this code.*
 
+### The shows, previewed in haze
+
+Two complete shows built with this code, rendered by `tools/render_video.py --haze`. The renderer draws every
+beam from the projector through a hazy room to the wall, the way the shows will look at a party. These are
+simulations of what the code sends, not footage, and they're silent here.
+
+| | | |
+|:-:|:-:|:-:|
+| ![Countdown: ARE YOU READY](docs/media/show-countdown-ready.webp) | ![Countdown: midnight](docs/media/show-countdown-midnight.webp) | ![Countdown: rainbow 2027](docs/media/show-countdown-2027.webp) |
+| Countdown: *ARE YOU READY?!* | 2, 1, half a second of black, midnight | The rainbow 2027 |
+| ![Delilah: a drop](docs/media/show-delilah-drop.webp) | ![Delilah: the last drop](docs/media/show-delilah-the-drop.webp) | ![Delilah: the outro credits](docs/media/show-delilah-credits.webp) |
+| Music show: drop one | The last drop, the first rainbow | The outro thanks the artists |
+
+**Full previews** (silent):
+- **[The New Year's Eve countdown, 14 minutes](https://amirldn.github.io/lightelf-td5322a-ble-laser-projector/#shows)**
+- **[The music show to *Delilah (pull me out of this)*, 4 minutes](https://amirldn.github.io/lightelf-td5322a-ble-laser-projector/#shows)**
+
+The music show is choreographed to the song by Fred again.. and Delilah Montagu (see
+[Credits](#credits-and-licence)). Play the song alongside the preview to see it in time. The previews leave out the
+song and its lyrics: with your own copy and a lyrics file in `music/`, the vocal lines appear on the wall too.
+
 ---
 
 ## Contents
