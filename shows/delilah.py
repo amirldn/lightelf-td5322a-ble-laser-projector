@@ -68,6 +68,8 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (123, "last push"), (131, "outro")]
 DROPS = (19, 27, 43, 59, 107, 123)          # bars whose downbeat lands out of a blackout
 BLACKOUT = 0.72                             # seconds of dark before a drop (the reel: 0.70-0.74)
+HOOK_BLACKOUT = 0.36                        # before a drop the hook is sung into: "this" lands two beats before
+                                            # the drop and is held, so it keeps the wall until the last moment
 
 HOOK = "PULL ME OUT OF THIS"
 OWN_WORDS = ("DELILAH", "PULL", "ME", "OUT", "OF", "THIS", "NYE", "2027")   # plus the party name and CREDITS
@@ -359,23 +361,26 @@ class Score:
     def dark(self, at: float, label: str) -> show.Cue:
         return self._add(show.blackout(at, label))
 
-    def drop(self, n: int, label: str, points, motion_) -> None:
-        """BLACKOUT seconds of dark, then a drawn look that finishes arriving exactly on the downbeat."""
+    def drop(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT) -> None:
+        """`blackout` seconds of dark, then a drawn look that finishes arriving exactly on the downbeat."""
         cue = show.encode(show.frame(bar(n), label, points, motion_))
-        self.dark(bar(n) - cue.seconds - BLACKOUT, f"blackout before bar {n}")
+        self.dark(bar(n) - cue.seconds - blackout, f"blackout before bar {n}")
         self._add(cue, text=None)
 
     def hook_into(self, n: int, first: Look, second: Look, label: str, lead_in: bool = True) -> None:
         """The phrase sung into the drop at bar n (the title hook, unless you gave that slot another line).
-        With room before it (lead_in) its first half lands half a bar early and its punchline on the downbeat
-        before the drop; otherwise the whole phrase is one frame on that downbeat. Then the blackout."""
+        The singer starts "pull me out of" on the downbeat of the bar before the drop and lands "this" on its
+        third beat (measured on the song, and flagged in review when it ran half a bar early). With room
+        (lead_in) the first half lands on that downbeat and the punchline on beat 3; otherwise the whole phrase
+        is one frame on the downbeat. Then a short blackout (HOOK_BLACKOUT: pass it to the drop)."""
         slot = self.slots[n - 1]
         text = slot.text or HOOK
         private = slot.yours and not _same(text, HOOK)
         parts = ["PULL ME OUT", "OF THIS"] if _same(text, HOOK) else motion.groups(text, 2, "Futural", G.budget(2))
         if lead_in and len(parts) == 2:
-            self.words(n - 2, label, parts[0], first, 2, beat=2, private=private)
-            self.words(n - 1, label, parts[1], second, 2, private=private)
+            self.words(n - 1, label, parts[0], first, 2, private=private)
+            # 0.1 s ahead of beat 3: it writes itself in as it arrives, and the 0.3 s command gap needs the room
+            self.words(n - 1, label, parts[1], second, 2, beat=1.75, private=private)
         else:
             self.words(n - 1, label, text, second, 2, private=private)
 
@@ -427,7 +432,7 @@ def _intro(s: Score) -> None:
 
 def _drop1(s: Score) -> None:
     m = motion
-    s.drop(19, "DROP 1: a sixteen-beam star, spinning and pumping", m.radial(16, ("white", "cyan")), {6: 215, 5: 110})
+    s.drop(19, "DROP 1: a sixteen-beam star, spinning and pumping", m.radial(16, ("white", "cyan")), {6: 215, 5: 110}, blackout=HOOK_BLACKOUT)
     _after(s, 19, "Drop 1: the star strobes at a third of a beat", m.star_strobe(WHITE, BLUE, 0))
     s.beams(21, "Drop 1: the lattice chase", m.lattice(BLUE, WHITE, 0))
     s.halves(22, "Drop 1: four beams click round / the fan scans", busy(m.cross_click(BLUE, WHITE, 0)),
@@ -474,7 +479,7 @@ def _refrain(s: Score) -> None:
 
 def _drop2(s: Score) -> None:
     m = motion
-    s.drop(43, "DROP 2: violet joins: a magenta and violet star", m.radial(16, ("purple", "red", "purple", "blue")), {6: 150, 5: 110})
+    s.drop(43, "DROP 2: violet joins: a magenta and violet star", m.radial(16, ("purple", "red", "purple", "blue")), {6: 150, 5: 110}, blackout=HOOK_BLACKOUT)
     _after(s, 43, "Drop 2: the scissor opens and closes", busy(m.scissor(VIOLET, BLUE, 0)))
     s.beams(45, "Drop 2: octagons rushing at you", busy(m.gate_rush(BLUE, VIOLET, 0), "twist"))
     s.halves(46, "Drop 2: rings rush out / the scissor again", busy(m.tunnel(VIOLET, WHITE, 0), "twist"),
@@ -623,7 +628,7 @@ def _build(s: Score) -> None:
 def _the_drop(s: Score) -> None:
     m, r = motion, motion.rainbow
     six = ("red", "yellow", "green", "cyan", "blue", "purple")
-    s.drop(107, "THE DROP: the whole rainbow at last: a sixteen-beam star", m.radial(16, six + ("white", "cyan")), {6: 225, 5: 110})
+    s.drop(107, "THE DROP: the whole rainbow at last: a sixteen-beam star", m.radial(16, six + ("white", "cyan")), {6: 225, 5: 110}, blackout=HOOK_BLACKOUT)
     _after(s, 107, "The drop: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8])
     s.beams(109, "The drop: the rainbow star strobes", r(m.star_strobe, 0))
     s.halves(110, "The drop: rainbow curtains / colour cuts", busy(r(m.curtain, 0), "flip"), m.burst(RAINBOW, 3))

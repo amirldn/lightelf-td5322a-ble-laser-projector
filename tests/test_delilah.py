@@ -108,12 +108,16 @@ class Grid(unittest.TestCase):
                 self.assertAlmostEqual(total, round(10 * beats * g.beat) / 10, places=6)
 
     def test_cues_land_on_the_beat_grid(self):
-        """Everything but the blackouts lands on a half beat of the song."""
+        """Everything but the blackouts lands on a quarter beat of the song (a hook's punchline lands a
+        quarter beat ahead of the sung word, so it writes itself in as the word is sung)."""
         for cue in OURS:
             if cue.kind == show.BLACKOUT:
                 continue
-            halves = (cue.at - delilah.BAR0) / (delilah.BEAT / 2)
-            self.assertAlmostEqual(halves, round(halves), places=3, msg=cue.label)
+            quarters = (cue.at - delilah.BAR0) / (delilah.BEAT / 4)
+            self.assertAlmostEqual(quarters, round(quarters), places=3, msg=cue.label)
+            if "'OF THIS'" not in cue.label:
+                halves = (cue.at - delilah.BAR0) / (delilah.BEAT / 2)
+                self.assertAlmostEqual(halves, round(halves), places=3, msg=cue.label)
 
 
 class Moves(unittest.TestCase):
@@ -144,14 +148,25 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_a_blackout_of_about_three_quarters_of_a_second_precedes_every_drop(self):
+    def test_a_blackout_precedes_every_drop(self):
+        """About three quarters of a second, as in the reel; shorter where the hook is sung into the drop, so
+        the held "this" keeps the wall until the last moment."""
+        hooked = (19, 43, 107)
         for n in delilah.DROPS:
             i = next(i for i, c in enumerate(OURS) if abs(c.at - delilah.bar(n)) < 1e-6)
             drop, dark = OURS[i], OURS[i - 1]
             self.assertEqual(dark.kind, show.BLACKOUT, f"bar {n}")
             self.assertEqual(drop.kind, show.FRAME, f"bar {n}")
             # dark from the blackout until the drop's frame starts to arrive
-            self.assertAlmostEqual(drop.at - drop.seconds - dark.at, delilah.BLACKOUT, delta=0.05, msg=f"bar {n}")
+            want = delilah.HOOK_BLACKOUT if n in hooked else delilah.BLACKOUT
+            self.assertAlmostEqual(drop.at - drop.seconds - dark.at, want, delta=0.05, msg=f"bar {n}")
+
+    def test_the_hook_lands_on_the_vocal(self):
+        """Before drop one the singer starts "pull me out of" on the downbeat of bar 18 and sings "this" on its
+        third beat (measured on the song): the words land there, not half a bar early."""
+        hook = [c for c in OURS if c.label.startswith("Hook 2")]
+        self.assertAlmostEqual(hook[0].at, delilah.bar(18), places=3)
+        self.assertAlmostEqual(hook[1].at, delilah.bar(18, 1.75), places=3)
 
     def test_the_risers_accelerate(self):
         scenes = delilah.G.riser(lambda i: motion.spec(motion.STAR8), 8, 0.3, 0.1)
