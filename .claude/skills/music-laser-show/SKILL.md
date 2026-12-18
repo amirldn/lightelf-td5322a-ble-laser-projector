@@ -1,0 +1,116 @@
+---
+name: music-laser-show
+description: Design and build a laser show synced to a song (or rework one) for the Light Elf projector in this repo - beat grid, sections, risers and drops, animated text, haze preview video and timing on the real laser. Use this whenever the user wants visuals "to music", a show for a particular track, a show that "flows with the music", reacts to a drop or the vocals, puts words or lyrics on the wall in time, copies the energy of a reference video (a reel, a festival clip), or says a show is boring, static or not synced; also when they hand over an MP3 or a video to learn from.
+---
+
+# Laser visuals to music
+
+The goal is a show that feels *played*, not a slideshow: something moves on the wall every fraction of a second,
+the big changes land on the music's downbeats, and each section of the song has its own identity. The hardware
+can't receive a picture per beat, so the trick is to let the projector run the fast work itself (Program-mode
+scene lists on its own clock) and to send a new list only every bar or two, timed so it lands on a downbeat.
+
+Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels), and the projector skill
+`lightelf-laser` before sending anything. A finished example to copy from is `shows/delilah.py`
+(Fred again.., "Delilah"), played by `tools/music.py`.
+
+## Workflow
+
+1. **Get the audio as a file** from the user (MP3/WAV/M4A) and keep it in `music/`, which is gitignored. Streaming
+   services don't hand out audio or beat data, so a file is the only reliable source. Never commit a song.
+2. **Fit the beat grid**: `.venv/bin/python -m tools.beatgrid music/song.mp3` (add `--bpm N` if its first guess
+   is off by a lot). It fits the grid to the kick drum, which is more trustworthy than a generic beat tracker
+   (on Delilah librosa said 136 BPM; the kicks said 133.996, which then matched every drop within 10 ms). It
+   prints the first beat, tempo and per-bar bass/mids/highs. Find the downbeat (bar one) by ear-proxy: the bar
+   where the bass energy jumps at a drop is a downbeat; count back in bars.
+3. **Map the sections** from the per-bar energy table: intro, builds, risers, drops, breakdowns, outro. Write
+   them as bar numbers. Bars are the unit for everything after this; seconds only appear via `bar(n, beat)`.
+4. **Study a reference if the user gave one** (a reel, a clip): `.venv/bin/python -m tools.video_sync clip.mp4
+   --sheet <scratch dir>` gives its motion per second, how many visible changes it makes per second, its strobe
+   runs, its blackouts and where its changes sit within the beat, plus contact sheets to look at. Watch it in
+   motion; stills hide the most important property (constant movement). See `references/reel-lessons.md` for
+   what one strong reference taught us.
+5. **Write the show module** (`shows/<song>.py`, modelled on `shows/delilah.py`): constants for the grid,
+   `bar(n, beat)`, the section list, then `cues()` returning the cue list. Keep text that belongs to the user
+   (party name, logo) in `shows/settings_local.py`, never in the module.
+6. **Render and measure**:
+   - Render the video with the song as its soundtrack: `.venv/bin/python -u -m tools.render_video --delilah`
+     (add `--haze` to see beams in the air, as in a hazy room). For a new song, add a flag or generalise
+     `render_song` the same way.
+   - Measure it with `.venv/bin/python -m tools.video_sync renders/<file>.mp4 --marks 0:intro,35.6:drop1,...`.
+   - Read the per-section **lit** motion, the change per lit pixel. The renders are mostly black margin, so use
+     the lit figure to compare them with a phone clip.
+   - Targets from a strong reference: lit motion **20-30** and **3-9** visible changes per second in every
+     active section; only deliberate blackouts and breaths go quiet.
+   - Then extract frames around each drop and hook and look at them.
+7. **Validate**: `.venv/bin/python -m unittest discover`, the song's tests (copy `tests/test_delilah.py`), then a
+   fake-laser run `.venv/bin/python -m tools.music --simulate` (it plays the audio, so only when the user is
+   there to hear it).
+8. **Put the video in front of the user** (the review page artifact with timestamped notes works well when they
+   are away) and iterate on their notes.
+9. **On the real laser**, only when the user asks: `tools.music --send --address ...` from the Bluetooth-enabled
+   Terminal tab. If they use Bluetooth speakers, measure the speaker lag once and pass `--audio-delay`.
+
+## Design rules that made the difference
+
+These come from measuring a reference show frame by frame against its own audio, and from a show the user
+called boring. The detail is in `references/reel-lessons.md`.
+
+- **Never hold still.** Every look needs internal motion: rotation, scanning (h/v move), zoom-breathing, a
+  draw-on, a colour chase, or an on/off flicker. A shape that sits unchanged for a bar is what "boring" means.
+- **Change the configuration every 1-2 seconds** (every half bar to a bar in a drop), with a bigger change every
+  4-8 bars. Repeats of a section should come back varied: same geometry in a new colour, mirrored, faster.
+- **Build by addition, take away before the drop**: 1 beam, 2, 4, a fan, a lattice; then strip back (a V, an X)
+  into darkness.
+- **Risers are accelerating strobes**: on/off steps of a third of a beat, then a sixth, then faster, into a
+  blackout of about **0.75 s**, then the densest look exactly on the downbeat.
+- **Colour is an event**: mostly blue/cyan/white; colour creeps in as a tint, arrives as a one-bar burst, or
+  punctuates a phrase end as a one-step gold flash. Save the full rainbow for the last drop.
+- **Contrast needs real quiet**: a breakdown can be one breathing beam, but it still moves.
+- **Text is a performer, not a caption**: each time words appear, give them a different font, colour (or a
+  colour fade across the letters), motion and entrance (letter by letter on the beat, drawing itself in, a word per
+  beat zooming in, a coin flip, a scan sideways, built from beams, landing as the hit after a blackout).
+
+## How to make it move on this hardware
+
+- **Program scene lists do the fast work.**
+  - A list has up to 20 steps of 0.1-25.5 s, and the projector loops it on its own clock.
+  - Within one list you can strobe (alternate a look with a blank step), chase colours, switch geometry on
+    every 8th, or accelerate (steps shrinking 0.3, 0.2, 0.1 s).
+  - Each step's channels add continuous motion on top: rotate ≥128, zoom ≥128, h/v move ≥128, wave, draw ≥128,
+    flow.
+  - See the channel table in `docs/FINDINGS.md`.
+- **Beat-lock the step lengths.**
+  - Steps are tenths of a second, but beats aren't, so alternate lengths whose average is the beat. At 134 BPM
+    that's 0.4 and 0.5 (`QUARTER`); for 8ths it's (0.2, 0.2, 0.2, 0.3).
+  - `locked()` in `shows/choreo.py` builds these and corrects for a list starting on its second step.
+  - Drift is a few ms per bar, so resend or change lists at least every 8 bars.
+- **Budget the sends.**
+  - Cues need 0.3 s between them.
+  - A 16-step list takes about 0.45 s to send. The mode switch adds about 0.19 s, and is skipped when a list
+    directly follows another list (`show.chain`).
+  - A drop cue therefore needs its blackout about 3 beats ahead, not 1. `lightelf.show.build` rejects
+    overlaps, so let it tell you.
+- **Drawn frames** (our own points, ≤160, about 100 to look solid) are for text, logos and custom shapes. They
+  can carry firmware motion too, but each is a full send (about 1 s for a big frame), so put them on phrase
+  boundaries.
+
+## Words and lyrics
+
+Lyrics are the user's to supply. Don't fetch, transcribe or write out a song's lyrics in any file, message or
+test, because that reproduces copyrighted text. Two things are fine:
+- Use the song's **title** words, plus words of our own (2027, the party name from settings).
+- Give the user **lyric slots**: a `<SONG>_LYRICS` block in `shows/settings_local.py` that they paste lines
+  into, one per vocal phrase, in order. The show fills the vocal phrases it detected, in that order, splits
+  long lines into on-beat word groups, and styles each one differently.
+
+Find the vocal phrases from the audio's structure (where the mid-band harmonic energy and the arrangement
+change), not from the words.
+
+## Before calling it done
+
+- [ ] Per-section lit motion and changes per second measured, and in the reference's range.
+- [ ] Every drop: a blackout of about 0.75 s, then the downbeat look lands within a frame.
+- [ ] Frames checked by eye around every drop and text moment; no garbled or unreadable text.
+- [ ] Tests pass; the show builds with no overlap; a fake-laser run lands every cue.
+- [ ] Nothing private or copyrighted is in a tracked file (song, lyrics, party name, logos, Bluetooth address).
