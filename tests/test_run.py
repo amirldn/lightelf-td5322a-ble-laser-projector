@@ -165,39 +165,44 @@ class Drops(unittest.TestCase):
         self.assertGreater(played[0].seconds, played[-2].seconds)
 
 
-class Count(unittest.TestCase):
-    def test_each_number_lands_on_its_counted_syllable(self):
-        """The numbers are whole as their syllables start (measured: COUNT, COUNT4); the third, which opens a
-        second frame, as soon after its syllable as two commands allow."""
-        for n, beats in ((23, run.COUNT), (71, run.COUNT), (31, run.COUNT4), (83, run.COUNT4)):
-            first = next(c for c in SUNG if getattr(c, "text", None) == "1 2" and abs(c.at - run.bar(n, beats[1])) < 0.02)
-            pre = getattr(first, "pre", 0)                               # a picture ahead of the numbers (the heart, bar 22)
-            two = first_lit(first, first_lit(first, pre) + 4)            # past the 1 and the wait after it
-            self.assertAlmostEqual(arrival(first, two - 2), run.bar(n, beats[0]), delta=0.03, msg=f"bar {n}: 1")
-            second = SUNG[SUNG.index(first) + 1]
-            self.assertTrue(second.text.startswith("3"))
-            three_done = arrival(second, next(i for i in range(first_lit(second), len(second.points)) if not second.points[i][2]) - 1)
-            self.assertLess(abs(three_done - run.bar(n, beats[2])), 0.14, f"bar {n}: 3")
-            if len(beats) == 4:
-                self.assertAlmostEqual(second.at, run.bar(n, beats[3]), delta=0.02, msg=f"bar {n}: 4")
+def counted(n: int) -> list:
+    """The count into bar n + 1: its frames, in order (texts '1', '2', ... or '3 <shout>')."""
+    return [c for c in SUNG if c.kind == show.FRAME and run.bar(n - 1) < c.at < run.bar(n + 1)
+            and (getattr(c, "text", None) or "")[:1].isdigit()]
 
-    def test_the_heart_is_whole_under_the_first_count_as_its_word_is_sung(self):
-        first = next(c for c in SUNG if getattr(c, "text", None) == "1 2" and c.at < run.bar(24))
-        self.assertGreater(first.pre, 10)
-        self.assertAlmostEqual(arrival(first, first.pre - 1), run.bar(22, 3.0), delta=0.03)
-        self.assertTrue(all(not getattr(c, "pre", 0) for c in SUNG if c is not first))
+
+class Count(unittest.TestCase):
+    def test_each_number_is_its_own_frame_on_its_syllable(self):
+        """One frame per number (a frame paced with blanked points showed its numbers late or not at all on
+        the real laser): each whole on its counted syllable or up to 0.15 s before it, never after."""
+        for n, beats in ((23, run.COUNT), (71, run.COUNT), (31, run.COUNT4), (83, run.COUNT4)):
+            frames = counted(n)
+            self.assertEqual([c.text.split()[0] for c in frames], [str(i + 1) for i in range(len(beats))], f"bar {n}")
+            for i, (cue, beat) in enumerate(zip(frames, beats)):
+                early = run.bar(n, beat) - cue.at
+                if len(beats) == 3 and i == 2:                  # the 3 shares its frame with the shout
+                    self.assertTrue(run.bar(n, beat) < cue.at < run.bar(n, run.SHOUT_AT[n]), f"bar {n}: 3")
+                else:
+                    self.assertTrue(-0.005 <= early <= 0.15, f"bar {n}: {i + 1} lands {early:+.2f} s early")
+
+    def test_the_heart_comes_up_with_the_first_count(self):
+        one = counted(23)[0]
+        self.assertGreater(len(one.points), 2 * len(counted(23)[1].points))   # the heart and the 1
+        # it rides with the 1 (no room for a frame of its own), so it can be a little after its own word
+        self.assertAlmostEqual(one.at, run.bar(22, 3.0), delta=0.15)
 
     def test_the_page_says_how_far_to_count(self):
         short = PAGE.replace("One, two, six (Go)", "One, two (Go)")
         cues = run.cues(lyrics=short)
-        self.assertEqual(len([c for c in cues if getattr(c, "text", "") == "1 2"]), 4)
+        self.assertEqual(len([c for c in cues if getattr(c, "text", "") == "1"]), 4)
 
     def test_the_title_word_is_whole_just_before_it_is_shouted(self):
+        """It shares a frame with the 3, ~0.36 s before it: that frame lands halfway between them."""
         for n, beat in run.SHOUT_AT.items():
             cue = next(c for c in SUNG if c.kind == show.FRAME and run.bar(n) < c.at < run.bar(n + 1)
                        and (getattr(c, "text", None) or "").endswith("!"))
             early = run.bar(n, beat) - cue.at
-            self.assertTrue(0 <= early <= 0.15, f"bar {n}: whole {early:.2f} s before the shout")
+            self.assertTrue(0 <= early <= 0.2, f"bar {n}: whole {early:.2f} s before the shout")
 
 
 class Sung(unittest.TestCase):
@@ -280,7 +285,8 @@ class Sung(unittest.TestCase):
     def test_pictures_outnumber_frames_of_words_alone(self):
         frames = [c for c in SUNG if c.kind == show.FRAME]
         pictures = [c for c in frames if getattr(c, "names", ())]
-        words = [c for c in frames if getattr(c, "text", None) and not getattr(c, "names", ())]
+        words = [c for c in frames if getattr(c, "text", None) and not getattr(c, "names", ())
+                 and not c.text[:1].isdigit()]                                   # the count's numbers are not words
         self.assertGreaterEqual(len(pictures), 50)
         self.assertGreater(len(pictures), 2.5 * len(words))
         for first, last in ((8, 23), (24, 56), (56, 64), (72, 76), (76, 100), (100, 108)):       # and in every part of the song

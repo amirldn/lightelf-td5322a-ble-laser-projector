@@ -226,30 +226,44 @@ class Score(motion.Score):
         quote = "" if private else f" '{text}'"
         return self._add(show.frame(at, f"{label}:{quote} ({font}, {look.scheme})", word + burst, motion_ or {5: 110}), text=text)
 
-    def count(self, n: int, digits: int, label: str, colors, shout: tuple[str, Look] | None = None, shout_at: float = 2.2,
+    def count(self, n: int, digits: int, label: str, colors, shout: tuple[str, Look] | None = None, shout_at: float | None = None,
               pre: tuple[float, list] | None = None) -> None:
-        """The count into bar n + 1: a number on every counted syllable (COUNT / COUNT4, measured), in two paced
-        frames (one cannot span them all: 160 points is 1.3 s). shout: the word shouted after a count of three,
-        complete at `shout_at` beats, just before it is heard. pre: (seconds, points) of a picture that is whole
-        at that moment, ahead of the 1, in the same frame (it stays up under the 1 and the 2)."""
+        """The count into bar n + 1: every counted number its own small frame, complete as its syllable is heard
+        (COUNT / COUNT4, measured). One frame per number, not one frame paced with blanked points: on the real
+        laser a frame that is still arriving loops everything received so far, waits included, so numbers drawn
+        that way showed late, together, or not at all (webcam, 2026-12-18). A number takes 0.13 s to send and
+        the projector wants 0.35 s between commands, and the syllables can be closer than that, so the numbers
+        are placed back from the last one: each lands on its syllable or a little before it, never after.
+        shout: the word shouted after a count of three, sharing the 3's frame (`shout_at` beats is when it is
+        heard; SHOUT_AT, measured, by default). pre: (seconds, points) of a picture that comes up with the 1, in its frame."""
         beats = COUNT4 if digits == 4 else COUNT
         xs = (-246, -82, 82, 246) if digits == 4 else (-200, 0, 200)
         y, h = (0, 200) if digits == 4 else (150, 190)
-        d = [digit(i + 1, xs[i], colors[i % len(colors)], h, y, budget=10) for i in range(digits)]
-        done = lambda beat, points: bar(n, beat) - len(points) / WIRE        # complete as the syllable starts
-        ahead = [(pre[0] - len(pre[1]) / WIRE, pre[1])] if pre else []
-        first = self.paced(f"{label}: 1, then 2, each on its syllable", ahead + [(done(beats[0], d[0]), d[0]), (done(beats[1], d[1]), d[1])],
-                           {5: 110}, text="1 2")
-        first.pre = len(pre[1]) if pre else 0
-        third = max(done(beats[2], d[2]), first.at + SEND_GAP + WIRE_HEAD)   # the second frame cannot start sooner
-        if digits == 4:
-            self.paced(f"{label}: 3, then 4", [(third, d[2]), (done(beats[3], d[3]), d[3])], {5: 110, 11: 50}, text="3 4")
-            return
-        text, look = shout
-        word = art.shift(motion.lettering(text, look.font, look.scheme, 210, budget=26, width=300), dy=-90)
-        named = f"'{text}'" if text == SHOUT else "the page's word"          # a word from the lyrics page stays out of labels
-        self.paced(f"{label}: 3, and {named} as it is shouted ({look.font}, {look.scheme})",
-                   [(third, d[2]), (done(shout_at, word), word)], {5: 110, 11: 60}, text=f"3 {text}")
+        frames = [digit(i + 1, xs[i], colors[i % len(colors)], h, y, budget=10) for i in range(digits)]
+        lands = [bar(n, b) for b in beats[:digits]]
+        whats = [str(i + 1) for i in range(digits)]
+        if pre:
+            frames[0], whats[0] = pre[1] + frames[0], "1, with the picture"
+        # a gentle wave, not the size pulse (cnf 5): a frame up for half a second is caught mid-pulse, sometimes as
+        # a dot (webcam, 2026-12-18); the wave moves it and keeps it full size
+        motions = [{11: 40}] * digits
+        if shout:
+            # the voice puts the 3 and the shout ~0.27 s apart, closer than two frames can land: they share
+            # one, landing between them (the 3 a touch late, the word a touch early)
+            text, look = shout
+            word = art.shift(motion.lettering(text, look.font, look.scheme, 210, budget=26, width=300), dy=-90)
+            named = f"'{text}'" if text == SHOUT else "the page's word"   # a word from the lyrics page stays out of labels
+            frames[-1] = frames[-1] + word
+            lands[-1] += 0.5 * (bar(n, SHOUT_AT[n] if shout_at is None else shout_at) - lands[-1])
+            whats[-1] = f"3 and {named} as it is shouted ({look.font}, {look.scheme})"
+            motions[-1] = {11: 60}
+        send = [show.build([show.frame(10.0, "", f, m)])[0].seconds for f, m in zip(frames, motions)]
+        room = show.COMMAND_GAP_SECONDS + show.MIN_SLACK_SECONDS + 0.01
+        for i in range(digits - 2, -1, -1):          # back from the last: room to send the next one after this
+            lands[i] = min(lands[i], lands[i + 1] - send[i + 1] - room)
+        for at, points, what, motion_, i in zip(lands, frames, whats, motions, range(digits)):
+            self._add(show.frame(at, f"{label}: {what}", points, motion_),
+                      text=f"3 {shout[0]}" if shout and i == digits - 1 else str(i + 1))
 
 
 def _after(s: Score, n: int, label: str, specs: list[tuple]) -> None:
