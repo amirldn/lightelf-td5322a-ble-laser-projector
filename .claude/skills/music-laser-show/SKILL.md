@@ -92,8 +92,14 @@ Build a new song on this kit rather than from scratch. `shows/delilah.py` scores
   frame whose parts each start on their own moment, and `Score.paced / sing / slam` place it: a count that
   slams in a number per syllable, a line that writes itself in from its vocal onset (karaoke), a drop frame
   that is dark first and whole on the downbeat when there is no room for a blackout cue. `shows/run.py` uses
-  all three. Not yet checked on the projector itself: see "Paced frames" in that module's tests and the
-  renderer's `trace_in`.
+  all three. **Checked on the projector (webcam, 2026-12-18): parts separated by waits do NOT arrive on cue.**
+  While a frame is still arriving the projector loops everything received so far, the blanked waits included,
+  so a part drawn before a long wait is only lit for a sliver of each loop and barely shows; the numbers of a
+  paced count came out late, together, or not at all. One part with no wait (a word or line writing itself in
+  as it arrives) and a dark lead before a single shape are fine. So anything that must be SEEN on its own
+  moment (a count, a hit on a word) gets a frame of its own, ~0.48 s apart at least (0.13 s to send a small
+  frame plus the 0.35 s gap), placed back from the last so each is early rather than late (`Score.count` in
+  shows/run.py). And a short-lived frame must not use the size pulse (cnf 5): it gets caught mid-pulse, as a dot.
 - **Pictures.** `shows/icons.py` (pictograms with steps and motions, `double_vision`) and `Score.picture` (a
   picture whole on its word): see "Pictures first, on the words".
 - **Songs by name.** Register the module in `shows/songs.py`; then `tools.render_video --song <name>` and
