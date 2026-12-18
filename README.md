@@ -238,6 +238,8 @@ Read more:
   Program mode channels and colours, and testing with a webcam.
 - **[docs/DRAWING.md](docs/DRAWING.md)**: how to design drawings that look good: point budgets, text, gradients, and
   designing for haze.
+- **[docs/show-craft.md](docs/show-craft.md)**: what makes a laser show good (sourced from show designers, laser
+  artists and the big NYE countdowns) and how each principle is applied on this hardware.
 - **[docs/countdown-design.md](docs/countdown-design.md)** and **[docs/night-design.md](docs/night-design.md)**: how
   the shows were designed.
 - **[.claude/skills/lightelf-laser](.claude/skills/lightelf-laser/SKILL.md)**: a Claude Code skill, so an AI agent can
@@ -254,7 +256,7 @@ Read more:
 | `lightelf/native.py` | built-in effect families |
 | `lightelf/program.py` | Program mode scenes |
 | `lightelf/show.py`, `live.py` | the cue engine and the live all-night runner |
-| `shows/` | the countdown, the night plan, logo looks, haze beam looks |
+| `shows/` | the countdown, the night plan, and the look library: scenes, on-device sequences, haze beams, geometry, logo and type, safari |
 | `tools/` | the command-line tools used above, plus the hardware test scripts |
 | `docs/` | findings, drawing guide, design notes, gallery page |
 

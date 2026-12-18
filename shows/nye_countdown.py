@@ -1,16 +1,20 @@
-"""NYE 2026 -> 2027 safari countdown: the cue list.
+"""NYE 2026 -> 2027 countdown and celebration: the cue list.
 
-Times are seconds relative to midnight (negative = before). Every cue is ONE
-frame or ONE built-in effect; all motion comes from the projector itself.
-Arc (see docs/countdown-design.md):
-  Act I   T-3:00  Into the wild           party-name title, 2026, A-Knot wave, warm, slow, animals
-  Act II  T-2:00  The clock wakes up      cool, geometric, clocks, tension
-  Act III T-1:00  The mark                A-Knot reveal, energy climbs, 2026 melts
-  Count   T-0:10  Ten digits, ten looks   10..4 all different, 3-2-1 lock still
-  Zero    T+0:00  Release                 burst, HAPPY NEW YEAR, 2027, fireworks
-  Party   T+0:44  Party on the plains     balloons, hats, party name, A-Knot viewfinder, sound-reactive animals
-  False   T+2:04  "The end"               blackout + end card...
-  Finale  T+2:17  ...then the real finale, ending on a sound-reactive party look
+Times are seconds relative to midnight (negative = before). Every cue is ONE frame, ONE built-in effect or ONE
+Program scene list; all motion comes from the projector itself. Design notes: docs/countdown-design.md; the
+principles behind it: docs/show-craft.md.
+
+  The Gathering  T-10:00  one line, one ring, one colour at a time (haze); the wild watches; the name; 5:00
+  Act I    T-3:00  Goodbye 2026            lights down, party title, gold 2026, A-Knot at sunset, warm and slow
+  Act II   T-2:00  The clock wakes up      cool, geometric, clocks, lightning, six seconds of dark
+  Act III  T-1:00  The mark                A-Knot reveal, 2026 melts, the ring closes
+  Hype     T-0:20  ARE / YOU / READY?      one word a second, then all of it shouting, dark
+  Count    T-0:10  Ten digits, ten looks   10..4 all different, 3-2-1 stop moving and grow
+  Zero     T+0:00  Release                 burst, the ring blooms outwards, HAPPY NEW YEAR, gold 2027
+  Volleys  T+0:20  Gold, cool, white       firework shells, the mark in gold, the name one word per beat
+  False    T+2:04  "The end"               dark, end card, dark...
+  Finale   T+2:17  ...surprise starburst, spiral build, HAPPY NEW YEAR, the rainbow 2027 wave, the mark
+  Credits  T+3:11  "This laser show was brought to you by" the Claude spark (pops in, spins, bows); the A-Knot closes
 """
 
 from __future__ import annotations
@@ -80,6 +84,11 @@ def two_line_name(top: str, bottom: str, top_h: float, bottom_h: float, top_y: f
     if not b:
         return words(a, top, top_h)
     return art.combine(words(a, top, top_h, y=top_y), words(b, bottom, bottom_h, y=bottom_y))
+
+
+def two_lines(top: str, bottom: str, c1: str, c2: str, h1: float = 150, h2: float = 110, budget: int = 156):
+    """Two centred lines of text sharing one frame's point budget (fewer points = sooner on the wall)."""
+    return art.combine(words(top, c1, h1, y=95, budget=budget // 2), words(bottom, c2, h2, y=-110, budget=budget // 2))
 
 
 def clock_face():
@@ -186,16 +195,136 @@ def cues() -> list[Cue]:
     return out
 
 
-def _cues() -> list[Cue]:
-    from shows import brand  # brand imports this module; import at call time
+def spark(radius: float = 230, y: float = 0, squash: float = 1.0, lean: float = 0.0):
+    """The Claude spark: a twelve-ray star, warm (red rays, yellow heart). squash/lean pose it for the bow."""
+    points = pts(art.spark(radius), "red")
+    out = []
+    for px, py, color, *rest in points:
+        if color and math.hypot(px, py) < radius * 0.45:
+            color = C["yellow"]
+        out.append([round(px + lean * py), round(py * squash + y), color, *rest])
+    return out
+
+
+def spark_credit(pose: str = "up"):
+    """The spark over the word CLAUDE; pose "bow" dips and tips it forward."""
+    mark = spark(150, y=20, squash=0.55, lean=0.35) if pose == "bow" else spark(170, y=95)
+    return art.combine(mark, words("CLAUDE", "white", 95, y=-200, budget=60))
+
+
+def _hype(start: float) -> list[Cue]:
+    """ARE / YOU / READY? one word a second, then all of it, shaking. A DJ's build before the drop."""
     return [
+        blackout(start, "Dark: a breath before the question"),
+        frame(start + 1.5, "ARE", words("ARE", "white", 230, budget=40)),
+        frame(start + 2.5, "YOU", words("YOU", "cyan", 260, budget=40)),
+        frame(start + 3.5, "READY?", words("READY?", "yellow", 300, budget=60)),
+        frame(start + 5, "ARE YOU READY?! (shaking, louder)", two_lines("ARE YOU", "READY?!", "white", "red", 150, 190, budget=110),
+              {11: 230}),   # a fast warp shakes the words but keeps them readable (a zoom mirrors text half the time)
+        blackout(start + 8, "Blackout: two seconds of anticipation"),
+    ]
+
+
+def _credits(start: float) -> list[Cue]:
+    """The sign-off, played like film credits: two title cards, a drum-roll of dark, then the spark pops in,
+    spins, bounces, takes its name, bows twice and wishes the room a happy new year. About 26 s."""
+    return [
+        blackout(start, "Credits: dark"),
+        frame(start + 2, "THIS LASER SHOW...", two_lines("THIS", "LASER SHOW", "white", "white", 120, 120)),
+        frame(start + 5, "...WAS BROUGHT TO YOU BY", two_lines("WAS BROUGHT", "TO YOU BY", "cyan", "cyan", 110, 110)),
+        blackout(start + 8, "Drum roll: dark"),
+        frame(start + 9.5, "A spark appears", spark(60)),
+        frame(start + 10.2, "...grows", spark(140)),
+        frame(start + 10.9, "The Claude spark, spinning in", spark(260), {8: 235}),
+        frame(start + 13.6, "The spark bounces (zoom pulse)", spark(230), {7: 185, 8: 185}),
+        frame(start + 16.6, "...and takes its name: CLAUDE", spark_credit()),
+        frame(start + 18.5, "The spark takes a bow", spark_credit("bow")),
+        frame(start + 19.65, "...and up", spark_credit()),
+        frame(start + 20.8, "...a second bow", spark_credit("bow")),
+        frame(start + 21.95, "...and up", spark_credit()),
+        frame(start + 23.6, "HAPPY NEW YEAR, HUMANS (wave)",
+              art.combine(words("HAPPY NEW YEAR", "yellow", 95, y=95, budget=104), words("HUMANS", "white", 170, y=-110, budget=52)),
+              {11: 140}),
+    ]
+
+
+def marker(text: str):
+    """A minutes-to-go marker: thin numerals over a short rule. Quiet on purpose."""
+    return art.combine(words(text, "white", 120, y=35), pts([[[-210, -75], [210, -75]]], "cyan", steps=4))
+
+
+def _gathering() -> list[Cue]:
+    """T-10:00 -> T-3:00. A slow build for a hazed room, in five short movements separated by darkness.
+    One shape and one colour at a time (docs/show-craft.md B10, C13); nothing spins until the last two minutes."""
+    from shows import beams, brand, choreo, safari
+    line = beams.sheet("blue", y=40)
+    seq = lambda at, label, name: program(at, label, choreo.scenes(name))
+    return [
+        # ---- i. the line (blue) ----
+        blackout(-600, "The Gathering: the room goes dark"),
+        frame(-597, "10:00", marker("10:00")),
+        blackout(-588, "dark"),
+        frame(-585, "One line of light, still (a sheet in the haze)", line),
+        frame(-565, "The line begins to swell", line, {11: 70}),
+        frame(-545, "The sheet rises and falls", line, {10: 132}),
+        seq(-523, "Liquid sky: the sheet swells like water", "liquid_sky"),
+        blackout(-503, "dark"),
+        # ---- ii. the ring (cyan): it will close before midnight and burst open at zero ----
+        frame(-500, "The ring: one circle, still (a cone in the haze)", beams.cone("cyan")),
+        seq(-486, "The ring breathes", "cone_breath"),
+        frame(-464, "Three rings: a tunnel, breathing", beams.tunnel(), {7: 140, 8: 140}),
+        program(-444, "The ring orbits (3D crescents)", Scene("arcs", 0, 25, {"color": 48, "hmove": 140, "vmove": 220})),
+        blackout(-426, "dark"),
+        # ---- iii. the wild is watching (green, yellow) ----
+        frame(-423, "Eyes open in the dark", safari.eyes(safari.ONE_PAIR, ("green",)), safari.MOTIONS["blink"]),
+        frame(-411, "More eyes", safari.eyes(safari.THREE_PAIRS, ("yellow", "green", "yellow")), safari.MOTIONS["blink"]),
+        blackout(-398, "dark"),
+        frame(-396, "Very close", safari.eyes(safari.CLOSE_UP, ("yellow",), pupil="red"), safari.MOTIONS["blink"]),
+        blackout(-386, "dark"),
+        frame(-384, "A flock crosses the wall", safari.flock(), safari.MOTIONS["wingbeat"]),
+        seq(-370, "A whirlwind wanders past", "dust_devil"),
+        blackout(-356, "dark"),
+        # ---- iv. the name (white) ----
+        frame(-353, f"{PARTY_NAME} round a ring", brand.name_ring("white", "cyan")),
+        frame(-344, "The ring of words turns over", brand.name_ring("cyan", "white"), {8: 138}),
+        program(-330, "A spiral draws itself", Scene("arcs", 19, 25, {"color": 32, "draw": 150, "rotate": 140})),
+        blackout(-304, "dark"),
+        # ---- v. five minutes: time starts to move (white, blue; the first rotation of the night's last hour) ----
+        frame(-300, "5:00", marker("5:00")),
+        seq(-292, "Twelve markers tick round, one a second", "seconds_ring"),
+        seq(-270, "Lighthouse: one white sheet turning", "lighthouse"),
+        seq(-246, "The sheet rocks like a metronome", "metronome"),
+        frame(-232, "A fan of beams, swinging slowly", beams.fan("cyan"), {8: 150}),
+        seq(-216, "Finger beams, colour chase", "finger_beams"),
+        seq(-204, "The sheet becomes a rotor blade", "blade"),
+        seq(-194, "Tunnel flight", "tunnel_run"),
+        seq(-187, "The tunnel collapses", "tunnel_fall"),
+    ]
+
+
+def _name_beats(start: float, step: float = 1.5) -> list[Cue]:
+    """The party name one word per beat, then whole with a slow coin flip."""
+    from shows import brand
+    names = brand.name_words()
+    if not 2 <= len(names) <= 5:
+        return [frame(start, f"{PARTY_NAME} (slow coin)", party_name_after(), {8: 150})]
+    colors = ("cyan", "yellow", "purple", "white", "red")
+    beats = [frame(start + step * i, f"Kinetic type: word {i + 1} of the party name", brand.big_word(w, colors[i]))
+             for i, w in enumerate(names)]
+    return beats + [frame(start + step * len(names) + 0.3, f"{PARTY_NAME} (slow coin)", party_name_after(), {8: 150})]
+
+
+def _cues() -> list[Cue]:
+    from shows import brand, choreo  # brand imports this module; import at call time
+    seq = lambda at, label, name: program(at, label, choreo.scenes(name))
+    return _gathering() + [
         # FAMILY: every built-in here is from the projector's LINE family. Changing family makes the
         # projector flash that family's title card ("线条 Line", "动画 Animation", "Merry Christmas")
-        # and it cannot be masked (tested 2026-12-17), so the night enters LINE during the 23:50 gather
-        # and the countdown never changes family. Animals, clocks, HAPPY NEW YEAR are our own frames.
+        # and it cannot be masked (tested 2026-12-17). The night primes LINE at 17:58 and Program scenes
+        # never change it, so the countdown never changes family.
 
         # ---- Act I: goodbye 2026 (warm, slow, one thing at a time) ----
-        blackout(-180, "Lights down"),
+        blackout(-182, "Lights down: five seconds of dark"),
         frame(-177, f"{PARTY_NAME} title (traces in)", party_title()),
         frame(-169, "2026 gold coin flip (pays off when it melts at T-0:18)",
               words("2026", "yellow", 250, font="Roman Duplex"), "coin"),
@@ -213,16 +342,15 @@ def _cues() -> list[Cue]:
         program(-73, "Lightning crack (animated, Program A15)", Scene("animation_a", 15, 25)),
         blackout(-66, "Breath: 6 s of dark"),
 
-        # ---- Act III: the mark (logo reveal, energy climbs) ----
+        # ---- Act III: the mark (logo reveal, energy climbs, the ring closes) ----
         frame(-60, "A-Knot traces in from the dark", logo(LOGO_MARK, "white")),
         frame(-52, "A-Knot coin flip (purple)", logo(LOGO_MARK, "purple"), "coin"),
         frame(-44, "A-Knot signature flip (cyan)", logo(LOGO_SIGNATURE, "cyan"), {7: 190}),
-        builtin(-37, "Fan of rays (colour jump)", "line", 2, color="jump", speed=85),
+        frame(-37, "2026 melts (warp)", words("2026", "red", 230), {11: 200}),
         frame(-30, "30 in a ring (zoom pulse)",
               words("30", "yellow", 200, budget=60) + pts([art.circle(270, segments=30)], "red"), "zoom"),
-        builtin(-24, "Rings accelerate", "line", 25, color="white", speed=100),
-        frame(-18, "2026 melts (warp)", words("2026", "red", 230), {11: 200}),
-        blackout(-13, "Blackout: 3 s of anticipation"),
+        seq(-25.5, "The ring closes, faster and faster (iris)", "iris"),
+        *_hype(-20),
 
         # ---- The count: 10..4 each a different look, 3-2-1 lock still and grow ----
         frame(-10, "10 white, ring, slow coin",
@@ -238,26 +366,29 @@ def _cues() -> list[Cue]:
         frame(-2, "2 yellow, still, bigger", digit("2", "yellow", font="Roman Duplex", height=280)),
         frame(-1, "1 red, still, huge (freeze)", digit("1", "red", font="Roman Duplex", height=340)),
 
-        # ---- Zero: release ----
+        # ---- Zero: release. The ring that closed now blooms outwards ----
         builtin(0, "BOOM: asterisk burst", "line", 48, color="jump", size=85, speed=90),
-        frame(3, "HAPPY NEW YEAR (multi-colour)", happy_new_year(), {8: 170}),
-        frame(10, "2027 gold coin flip", words("2027", "yellow", 250, font="Roman Duplex"), {8: 200}),
-        builtin(17, "Firework flowers", "line", 14, color="jump", size=75, speed=80),
-        frame(24, "Peony burst (zoom pulse)", burst(("red", "yellow", "cyan"), ring="white"), "zoom"),
-        builtin(30, "Rockets rising", "line", 15, color="jump", size=70),
-        frame(37, "Double burst tumble", burst(("purple", "green"), rays=20, inner=80, outer=300), {7: 150, 8: 210}),
-        frame(44, "A-Knot gold coin flip", logo(LOGO_MARK, "yellow"), {8: 200}),
+        seq(3, "Supernova: starburst, then rings blooming outwards", "supernova"),
+        frame(6.5, "HAPPY NEW YEAR (multi-colour)", happy_new_year(), {8: 170}),
+        frame(13, "2027 gold coin flip", words("2027", "yellow", 250, font="Roman Duplex"), {8: 200}),
 
-        # ---- Party ----
-        builtin(52, "Party hats", "line", 22, color="jump"),
-        builtin(60, "Row of stars", "line", 37, color="jump"),
-        frame(68, "Willow burst (release)", willow(), {10: 140}),
-        builtin(76, "Scattered sparkle dots (breather)", "line", 7),
-        frame(82, f"{PARTY_NAME} (slow coin)", party_name_after(), {8: 150}),
-        frame(90, "A-Knot viewfinder, zoom pulse", brand.knot_viewfinder("white", "purple"), {7: 170, 8: 170}),
-        builtin(98, "Propeller, sound-reactive", "line", 49, color="jump", sound=True),
-        builtin(106, "Fan of beams, sound-reactive", "line", 45, sound=True),
-        builtin(114, "Seven-point star", "line", 46, color="jump", speed=80),
+        # ---- Volley one: gold ----
+        seq(20, "Shells: gold, then red (launch, burst, sparkle)", "volley_gold"),
+        frame(27, "Peony burst (zoom pulse)", burst(("red", "yellow", "cyan"), ring="white"), "zoom"),
+        builtin(33, "Rockets rising", "line", 15, color="jump", size=70),
+        frame(39, "Double burst tumble", burst(("purple", "green"), rays=20, inner=80, outer=300), {7: 150, 8: 210}),
+        frame(45, "A-Knot in gold with a halo, coin flip", brand.knot_halo("yellow", "white"), {8: 200}),
+
+        # ---- Volley two: cool, then a breather and the name ----
+        seq(52, "Shells: blue, then violet", "volley_cool"),
+        builtin(59, "Row of stars", "line", 37, color="jump"),
+        frame(66, "Willow burst (release)", willow(), {10: 140}),
+        builtin(74, "Scattered sparkle dots (breather)", "line", 7),
+        *_name_beats(80),
+        frame(95, "A-Knot viewfinder, zoom pulse", brand.knot_viewfinder("white", "purple"), {7: 170, 8: 170}),
+        builtin(103, "Propeller", "line", 49, color="jump", speed=80),
+        builtin(110, "Fan of beams", "line", 45, speed=80),
+        seq(117, "The white finish: starbursts popping", "crackle"),
 
         # ---- False finale: it looks like the end... ----
         blackout(124, "False finale: dark"),
@@ -272,5 +403,10 @@ def _cues() -> list[Cue]:
         program(154, "Lightning callback (animated, colours cycling)", Scene("animation_a", 15, 25, {"flow": 250})),
         frame(160, "HAPPY NEW YEAR (multi-colour wave)", happy_new_year(("purple", "cyan", "yellow")), {11: 150}),
         frame(168, "Rainbow 2027 chaos spin", year_rainbow("2027"), {7: 170, 8: 220, 11: 150}),
-        builtin(176, "Sparkles, sound-reactive (runs on)", "line", 42, color="jump", sound=True),
+        frame(181, "The mark in every colour, over 2027 (coin flip)", brand.year_lockup("2027", "rainbow"), {8: 185}),
+
+        # ---- Credits: a cheeky sign-off, then the last word goes back to the host's mark ----
+        *_credits(191),
+        frame(220, "Last look: the A-Knot in every colour, slow coin", brand.knot_rainbow(), {8: 150}),
+        builtin(232, "Sparkles (runs on; not sound-reactive, so a quiet room never goes dark)", "line", 42, color="jump"),
     ]

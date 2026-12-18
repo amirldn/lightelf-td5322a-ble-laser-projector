@@ -154,3 +154,30 @@ Deviations from / additions to the interface above, as built in `lightelf/live.p
 * **Night rehearsal (tools.night --send --at 21:27, 5.5 min):** Line effects, Program looks and our frames mixed
   freely with no title card at any change. Dots group dropped (too faint).
 * Night plan now: Line effects + 63 Program looks + our frames; the only family change is the 17:58 prime.
+
+## Version 2: scenes, energy waves, the ring (2026-12-18)
+
+Supersedes the "Shape", "Moments" and "Countdown fit" rows above. Principles: [show-craft.md](show-craft.md).
+
+* **The night is built from authored scenes** (`shows/scenes.py`, 58 of them): 2–8 steps each, with an arc
+  (still → slow → fast) and dark beats. A step is a drawn frame, a Program sequence the projector plays itself
+  (`shows/choreo.py`), or darkness. Kinds: `beam` (haze aerials, `shows/beams.py`), `geometry`
+  (`shows/geometry.py`), `knot` and `type` (`shows/brand.py`), `safari` (`shows/safari.py`), `fire` (after
+  midnight). Single looks from the picks only play as **interludes**, one or two between scenes.
+* **Scene choice**: must fit the phase's energy range and kinds; then weighted towards the energy wanted now,
+  the least-played scene, and a different kind from the last one (beams lead, then a picture, then beams).
+* **Energy runs in waves, not a ramp.** Inside a phase the target climbs from the phase's low to its high across
+  each stretch between two moments (15 min; 30 in the calm phases), then drops. The **moment** is the crest:
+  :00 an A-Knot scene, :15/:45 a party-name or A-Knot scene, :30 a haze showcase, all at the phase's top energy.
+* **Phase change** = dark beat → logo sting → the new phase's quietest scene. `new_year` opens with
+  `fireworks_show` instead.
+* **Held back until midnight**: anything tagged `reserved` (bursts, shells, the closing ring, the supernova) and
+  every `after_midnight` scene (`fireworks_show`, `year_one`, `knot_spectrum`: the rainbow and the chaos spin).
+* **The ring is seeded on the hour** (hard cues at 21:00:22, 22:00:22, 23:00:22): it pulses twice and settles a
+  notch further shut each time. The countdown closes it completely and midnight bursts it open.
+* **The countdown block is 23:50:00 → 00:03:52** and owns its own "10:00" and "5:00" markers, so the `gather`
+  phase and the 23:50 / 23:55 anchors are gone; `peak` now runs to 23:50.
+* **Safari is motion, never a picture**: eyes that blink (a flip on a tiny frame), a flock crossing (scroll +
+  wave), paw prints appearing one a second, a striped sun climbing frame by frame and then shimmering, rain,
+  wind in grass, and the projector's own animated creatures galloping across with `hmove`.
+* `tools.gallery` renders every look and scene to `previews/library/` and validates that each can be sent.

@@ -1,4 +1,4 @@
-# NYE 2026 → 2027 safari countdown: design notes
+# NYE 2026 → 2027 countdown and celebration: design notes
 
 Files: `lightelf/show.py` (engine), `shows/nye_countdown.py` (cue list),
 `tools/countdown.py` (CLI), previews in `previews/countdown/` (`contact-sheet.png`
@@ -33,21 +33,54 @@ shows every cue in order).
 9. **Anticipation, then snap. Keep type readable.** Motion that gets a lead-in reads as deliberate. Too much motion delays comprehension. [Linearity: kinetic typography](https://www.linearity.io/blog/kinetic-typography/), [Made Good Designs: 12 principles](https://madegooddesigns.com/?p=3910)
    → Digits 10–4 each get a different motion (coin, flip, zoom, warp, tumble, scroll). Digits 3-2-1 *stop moving* and grow (white, then yellow, then red). The stillness after so much motion is the anticipation before the hit.
 
-## The arc
+## The arc (version 2: The Gathering, the count, four volleys, the finale)
+
+The show now runs **23:50:00 → 00:03:52** (117 cues, 14 min). It is longer at the *front*: seven quiet minutes
+built for haze replace the random low-energy fill that used to precede the countdown. The principles are in
+[show-craft.md](show-craft.md); the letters below refer to its sections.
+
+**Motifs, each introduced early and brought back changed (A6):**
+
+| Motif | First seen | Returns |
+|---|---|---|
+| **The ring** (the year, the clock, the "ball") | hour stings at 21:00 / 22:00 / 23:00 close it a notch each; T-8:20 a still cyan circle | breathes, becomes a tunnel, orbits; T-0:30 circles the "30"; T-0:24 **closes faster and faster** (iris); T+0:03 **bursts outwards** as rainbow rings |
+| **The line** (a sheet of light) | T-9:45, one blue line held still for 20 s | swells, rises, turns (lighthouse), rocks (metronome), spins (blade) |
+| **The A-Knot** | T-2:40 in sunset colours | T-1:00 traced in from black, then purple, cyan; gold with a halo at T+0:45; the end card; every colour at T+3:01 |
+| **2026 → 2027** | T-2:49 gold 2026 | T-0:18 melts; T+0:13 gold 2027; T+2:48 the rainbow 2027 wave |
+| **The name** | T-5:53 round a ring | T-2:57 the title; T+1:20 one word per beat, then whole |
+| **Lightning** | T-1:13 | T+2:34, colours cycling |
 
 | Time | Section | Cues | Why |
 |---|---|---|---|
-| T-3:00 | **Act I: Into the wild** | blackout, **party-name** title tracing in (`PARTY_NAME` in `shows/settings.py`), gold **2026** coin flip, A-Knot in sunset colours with a slow wave, palm beach + bird, INTO THE WILD marquee, ostrich, eagle | Names the party first, then sets the world; the 2026 shown here is the one that melts at T-0:18. Warm, slow, one idea at a time, little motion (principle 1). The slow wave on the A-Knot foreshadows the rainbow 2027 wave in the finale. |
-| T-2:00 | **Act II: The clock wakes up** | "2:00" coin flip (lands on 23:58:00), hexagon tunnel, clock at 11:59 slow-spinning, built-in clock, TIME FLIES, lightning, 6 s dark | Cool colours and geometry raise tension (5). The clock motif begins (7). Lightning cracks the mood, then a breath of darkness (3, 4). |
-| T-1:00 | **Act III: The mark** | A-Knot traces in from black (lands 23:59:00), purple coin flip, cyan signature flip, colour-jump ray fan, "30" in a ring with zoom pulse, accelerating rings, red "2026" melting (warp), 3 s blackout | The host's mark is revealed by the projector's own draw-in. Energy rises cue by cue. The old year visibly melts. Darkness sets up the count (2). |
-| T-0:10 | **The count** | 10 white in a blue ring (slow coin) · 9 cyan script (fast coin) · 8 green (flip) · 7 yellow serif (zoom) · 6 purple (warp) · 5 red duplex (tumble) · 4 blue in a cyan diamond (scroll) · 3 white still · 2 yellow still, bigger · 1 red still, huge | Ten different looks for 10–4, then lock-in for 3-2-1: no motion, growing scale, colour heating to red (9). Each digit is ≤45 points (≤0.42 s on the wire), so it draws itself in the half-second before its beat. |
-| T+0:00 | **Release** | asterisk burst (colour jump), HAPPY NEW YEAR, gold 2027 coin flip, burst trails, peony burst (zoom), rocket, double burst (tumble), gold A-Knot | The first firework-style looks of the night (1). Blackout and stillness give way to maximum motion and colour (2). |
-| T+0:52 | **Party on the plains** | balloons, party hats, willow burst (falling), twinkling stars (breather), two-line **party name** slow coin flip, **first sunrise of 2027** (bookends the sunset), sound-reactive winged lion and flamingo, seven-point star | Celebration with a breather in the middle (3). The safari story closes with a sunrise. Sound-reactive animals hand the show to the DJ. |
-| T+2:04 | **False finale** | dark, end card (A-Knot + 2027), dark | It looks over (8). |
-| T+2:17 | **Real finale** | surprise starburst, giant burst (fast zoom), fast burst trails, lightning, HAPPY NEW YEAR (colour jump), rainbow 2027 chaos spin | The biggest, fastest motion of the show. |
-| T+2:56 | **Run-on** | sound-reactive sparkles (colour jump) | Keeps running for the party after the script ends. |
+| T-10:00 | **The Gathering i: the line** | dark, a quiet "10:00" marker, dark; one blue line still for 20 s; it swells; it rises and falls; liquid sky (on-device); dark | One colour, held still, is a whole piece in haze (B10, C13). Abstraction first, numbers later (B9). |
+| T-8:20 | **ii: the ring** | one cyan circle, still; it breathes (keyframed); three rings as a tunnel; the ring orbits in 3D; dark | Introduces the show's main shape as a cone of light. |
+| T-7:03 | **iii: the wild is watching** | eyes open in the dark and blink; more eyes; dark; one huge pair, very close; dark; a flock crosses; a whirlwind wanders past; dark | The safari thread, as motion and darkness rather than pictures. The blink is the projector's flip on a 38-point frame. |
+| T-5:53 | **iv: the name** | the party name set round a ring; the ring turns over; a spiral draws itself; dark | First words of the block, small and slow. |
+| T-5:00 | **v: time starts to move** | "5:00" marker; twelve markers ticking once a second; lighthouse; metronome; a fan of beams; finger-beam chase; the sheet becomes a rotor blade; tunnel flight; the tunnel collapses | The ritual cue (D17), then the first rotation in ten minutes: each look is a little faster than the last. |
+| T-3:02 | **Act I: Goodbye 2026** | five seconds of dark; the **party title** traces in; gold **2026** coin flip; A-Knot in sunset colours; rainbow arc; GOODBYE marquee; sine wave; wavy ring | Warm, slow, one idea at a time. |
+| T-2:00 | **Act II: The clock wakes up** | "2:00" (lands on 23:58:00), octagon tunnel, clock at 11:59, TIME FLIES, lightning, 6 s dark | Cool colours and geometry raise tension. |
+| T-1:00 | **Act III: The mark** | A-Knot traces in from black (23:59:00), purple coin flip, cyan signature flip, red 2026 melts, "30" in a ring, **the ring closes faster and faster** | The reveal, the old year dissolving, then the one legible motion towards zero (D17): the ring that has been open all night shuts. |
+| T-0:20 | **ARE YOU READY?** | dark; **ARE** / **YOU** / **READY?** one word a second, each bigger and warmer; then all of it in white and red, shaking (fast warp); 2 s blackout | A DJ's build: a question the room answers out loud, then silence before the drop. Short words are few points, so each lands on its beat. |
+| T-0:10 | **The count** | 10 … 4 each a different look; 3-2-1 still, growing, heating to red | Unchanged from version 1: stillness before the hit (B12). |
+| T+0:00 | **Release** | asterisk burst; **supernova** (starburst, then rings blooming outwards in every colour); HAPPY NEW YEAR; gold 2027 | A stacked hit (D18). The closing ring reverses. First multi-colour of the block (A4). |
+| T+0:20 | **Volley one: gold** | keyframed shells (launch, ring burst, star, sparkle) gold then red; peony; rockets; double burst; **A-Knot in gold with a halo** | Fireworks grammar: single-colour sections, a pause between (D20). |
+| T+0:52 | **Volley two: cool** | shells blue then violet; row of stars; willow (release); sparkle dots (breather); **the party name one word per beat**, then whole; A-Knot viewfinder; propeller and fan built-ins; the white finish | The breather sits in the middle; the name arrives as kinetic type. |
+| T+2:04 | **False finale** | dark, end card (A-Knot + 2027), dark | It looks over. |
+| T+2:17 | **Real finale** | surprise starburst, giant burst, spinning pinwheel, lightning, HAPPY NEW YEAR wave, **rainbow 2027 chaos spin** (13 s), then the A-Knot in every colour over 2027 | Kept exactly as the host liked it, with five more seconds on the 2027 wave and the mark to close. |
+| T+3:11 | **Credits** | dark; "THIS LASER SHOW"; "WAS BROUGHT TO YOU BY"; a drum-roll of dark; a tiny spark appears, grows, **spins in** (the Claude spark, red rays and a yellow heart); it bounces, settles over the word CLAUDE, and **bows twice**; "HAPPY NEW YEAR, HUMANS" | A light-hearted sign-off played as film credits, 26 s. The bow is a four-frame flip-book (up, down, up, down), since nothing here can tween. |
+| T+3:40 | **Last look** | the A-Knot in every colour, slow coin | The last word belongs to the host's mark. |
+| T+3:52 | **Run-on** | sparkles built-in (not sound-reactive, so a quiet room never goes dark) | The night's `new_year` phase then opens with the `fireworks_show` scene. |
 
-58 cues, 6 minutes. Timing headroom is tightest at the zero hit: there is 0.14 s spare between "1" landing at T-1 and the burst starting to send.
+Timing headroom at the zero hit: 0.14 s spare between "1" landing at T-1 and the burst starting to send (the
+tightest anywhere is 0.10 s, inside the credits, where nothing is at stake).
+The night locks the whole block (from 15 s before the first cue to 2 min after the last).
+
+### On-device sequences used here (`shows/choreo.py`)
+
+`liquid_sky`, `cone_breath`, `dust_devil`, `seconds_ring`, `lighthouse`, `metronome`, `finger_beams`, `blade`,
+`tunnel_run`, `tunnel_fall`, `iris`, `supernova`, `volley_gold`, `volley_cool`, `crackle`. Each is one command of
+at most 20 scenes that the projector steps by itself. `iris` is a one-shot: a list starts at its second scene, so
+the "rest" scene sits in slot 1 and plays last (`choreo.one_shot`). It rests on a tiny ring, never a pinpoint.
 
 ## Engineering notes / unknowns
 

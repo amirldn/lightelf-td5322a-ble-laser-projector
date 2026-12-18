@@ -70,7 +70,8 @@ class StubPlan:
         cues = [
             frame(-6 * H, "WELCOME", words("WELCOME", "yellow"), hold=60, id="frame:welcome"),
             frame(-3 * H, "3 HOURS TO GO", words("3 HOURS", "cyan"), "coin", hold=30, id="frame:hours"),
-            frame(-600, "10 MIN", words("10 MIN", "cyan"), hold=30, id="frame:minutes"),
+            # the real countdown owns T-10:00 onwards (its "10:00" marker), so the stub marks 30 minutes instead
+            frame(-1800, "30 MIN", words("30 MIN", "cyan"), hold=30, id="frame:minutes"),
             frame(1 * H, "2027", words("2027", "yellow", 200), "coin", hold=30, id="frame:2027"),
             blackout(5 * H, "Good night: dark", id="blackout:end"),
         ]

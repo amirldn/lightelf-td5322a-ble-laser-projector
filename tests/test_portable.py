@@ -31,6 +31,34 @@ class NoLogoTests(unittest.TestCase):
             self.assertTrue(0 < len(points) <= art.DRAW_POINT_BUDGET)
 
 
+class LibraryTests(unittest.TestCase):
+    """Every scene, sequence and look can be sent, whatever the party is called and with no artwork."""
+
+    def test_library_valid_for_any_party_name_without_logos(self):
+        from shows import brand
+        from tools import gallery
+
+        for name in ("PARTY", "NYE PARTY", "SAM AND ALEX'S NYE ROOFTOP PARTY"):
+            with self.subTest(name=name), mock.patch.object(settings, "LOGO_DIR", Path("/nonexistent/logo/dir")), \
+                    mock.patch.object(brand, "PARTY_NAME", name), mock.patch.object(nye_countdown, "PARTY_NAME", name):
+                sheets = gallery.library()   # encode() raises on any frame over budget or outside the safe area
+                self.assertGreater(sum(len(cues) for cues in sheets.values()), 300)
+                self.assertEqual(len(nye_countdown.cues()), len(nye_countdown._cues()))
+
+    def test_scenes_respect_the_house_rules(self):
+        from lightelf import show
+        from shows import night, scenes
+
+        self.assertGreaterEqual(len(scenes.SCENES), 50)
+        for phase in night.PHASES:   # every phase has scenes to play at both ends of its energy range
+            fits = [s for s in scenes.SCENES.values() if s.kind in phase.kinds and (not s.only or phase.name in s.only)]
+            for energy in phase.energy:
+                self.assertTrue(any(s.energy == energy for s in fits), f"{phase.name}: no scene at energy {energy}")
+        for name, step in scenes.all_steps():   # the host's rule: nothing from the Christmas group, ever
+            for scene in step.scenes or []:
+                self.assertNotEqual(scene.group, "christmas", f"{name}: {step.label}")
+
+
 class PartyNameTests(unittest.TestCase):
     def test_split_name(self):
         split = nye_countdown.split_name
