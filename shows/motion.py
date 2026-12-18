@@ -23,7 +23,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from lightelf import art, hershey
+from lightelf import art, hershey, show
 from lightelf.program import MAX_SCENES, Scene
 
 # --- Program colours and pictures ------------------------------------------------------------------------
@@ -374,6 +374,38 @@ def rays_round(count: int = 8, color: str = "yellow", inner: float = 230, outer:
     return out
 
 
+# --- paced frames: one frame whose parts arrive on cue ---------------------------------------------------------
+# The projector draws a frame while it is still arriving (docs/FINDINGS.md section 1), four points every 32 ms. So
+# blanked points are time: put some ahead of a part and it appears that much later, with nothing more to send.
+# That is how a count lands a number a beat, a line writes itself in as it is sung, and a drop gets its dark gap,
+# all inside one command (two commands can never be closer than a third of a second, plus their own length).
+
+WIRE = WRITE_BYTES / POINT_BYTES / WRITE_SECONDS        # points a second on the wire (125)
+POINT_LIMIT = art.DRAW_POINT_BUDGET
+
+
+def rest(n: int, before: list[list[int]]) -> list[list[int]]:
+    """n blanked points parked where the part `before` which they wait starts (dark: nothing is drawn)."""
+    x, y = (before[0][0], before[0][1]) if before else (0, 0)
+    return [[x, y, 0, 0] for _ in range(max(0, n))]
+
+
+def paced(parts: list[tuple[float, list[list[int]]]], dark: float = 0.0) -> tuple[list[list[int]], float]:
+    """One frame from parts that should each START arriving at their own time: [(seconds, points), ...], in
+    order (any time base). Blanked points fill the waits; `dark` seconds of them lead the frame, so whatever
+    was on the wall goes dark that long before the first part shows. Returns (points, landing): the frame, and
+    when its last point is out, in the same time base (a show.frame cue's `at`). A part that has not finished
+    when the next is due just runs late; more than a frame can hold (160 points, 1.3 s) is an error."""
+    out = rest(round(dark * WIRE), parts[0][1])
+    t0, lead = parts[0][0], len(out)
+    for at, points in parts:
+        out += rest(lead + round((at - t0) * WIRE) - len(out), points)
+        out += [list(p) for p in points]
+    if len(out) > POINT_LIMIT:
+        raise ValueError(f"a paced frame of {len(out)} points (the limit is {POINT_LIMIT}): {(len(out) - lead) / WIRE:.2f} s of parts")
+    return out, t0 + (len(out) - lead) / WIRE
+
+
 # --- lettering ---------------------------------------------------------------------------------------------
 
 FONTS = ("Futural", "Script", "Times Roman", "Cursive", "Times Italic", "Roman Duplex")
@@ -384,7 +416,7 @@ SCHEMES = {  # per-letter colours, cycled. One colour = solid.
     "ice": ("cyan", "blue", "purple"), "aqua": ("cyan", "white"), "royal": ("purple", "blue"),
     "frost": ("white", "cyan", "blue"), "dusk": ("purple", "red"), "neon": ("purple", "red", "yellow"),
     "sunset": ("yellow", "red", "purple"), "fire": ("yellow", "red"), "champagne": ("white", "yellow"),
-    "mint": ("green", "cyan"),
+    "mint": ("green", "cyan"), "toxic": ("green", "white"), "lime": ("green", "yellow"), "alarm": ("red", "white"),
     "rainbow": ("red", "yellow", "green", "cyan", "blue", "purple"),
 }
 
@@ -734,3 +766,97 @@ def building(look: Look, i: int, n: int) -> Look:
     share = i / max(1, n - 1)
     scheme = BUILD_SCHEMES[round(share * (len(BUILD_SCHEMES) - 1))]
     return Look(look.style, look.font, scheme, scale=0.55 + 0.45 * share, drive=share)
+
+
+# --- the score: a cue list written bar by bar ----------------------------------------------------------------------
+
+class Score:
+    """The cue list of a song being written. Every method takes a bar (and a beat) and adds what lands there.
+    grid: the song's tempo; bar(n, beat): seconds into the song; blackout: seconds of dark before a drop."""
+
+    def __init__(self, grid: Grid, bar, blackout: float = 0.72) -> None:
+        self.cues: list[show.Cue] = []
+        self.grid, self.bar, self.blackout = grid, bar, blackout
+
+    def _add(self, cue: show.Cue, **tags) -> show.Cue:
+        for k, v in tags.items():
+            setattr(cue, k, v)
+        self.cues.append(cue)
+        return cue
+
+    def lead(self, at: float) -> float:
+        """Beats since the cue before time `at` (how long there is to send a frame that lands then)."""
+        before = [c.at for c in self.cues if c.at < at - 1e-6]
+        return min(4.0, (at - max(before)) / self.grid.beat) if before else 4.0
+
+    def beams(self, n: float, label: str, specs: list[tuple], beats: float = 4, beat: float = 0) -> show.Cue:
+        """A pattern as a Program list locked to `beats`, landing on bar n + beat."""
+        scenes = self.grid.fit(specs, beats) if len(specs) > 1 else self.grid.hold(specs[0])
+        return self._add(show.program(self.bar(n, beat), label, scenes), scenes=scenes)
+
+    def halves(self, n: float, label: str, first: list[tuple], second: list[tuple]) -> None:
+        """Two patterns in one bar: the configuration changes on the half bar."""
+        a, _, b = label.partition(" / ")
+        head = a.split(": ")[0] + ": " if ": " in a else ""
+        self.beams(n, a, first[:len(first) // 2] if len(first) > 4 else first, 2)
+        self.beams(n, head + (b or a), second[:len(second) // 2] if len(second) > 4 else second, 2, beat=2)
+
+    def riser(self, n: float, label: str, lit, beats: float = 4, start: float = 0.3, end: float = 0.1, beat: float = 0,
+              between=None):
+        scenes = self.grid.riser(lit, beats, start, end, between)
+        return self._add(show.program(self.bar(n, beat), label, scenes), scenes=scenes)
+
+    def frame(self, n: float, label: str, points, motion_=None, beat: float = 0, text: str | None = None) -> show.Cue:
+        return self._add(show.frame(self.bar(n, beat), label, points, motion_), text=text)
+
+    def words(self, n: float, label: str, text: str, look: Look, beats: float, beat: float = 0, single: bool = True,
+              private: bool = False) -> None:
+        """A text moment: `text` dressed as `look` (see STYLES), its frames landing on the beat.
+        private: keep the words out of the cue's label (the user's own lines are theirs)."""
+        quote = "" if private else f" '{text}'"
+        lead = self.lead(self.bar(n, beat))
+        if cost(text, "Futural") <= self.grid.budget(3):    # short enough for 114 points: sent in a second, so
+            lead = min(lead, 3)                             # it stands whole for longer before the next arrives
+        for step in text_steps(text, look, self.grid, beats, lead, single):
+            self.frame(n, f"{label}:{quote} {step.note} ({look.font}, {look.scheme})", step.points, step.motion,
+                       beat + step.beat, text=text)
+
+    def dark(self, at: float, label: str) -> show.Cue:
+        return self._add(show.blackout(at, label))
+
+    def drop(self, n: int, label: str, points, motion_, blackout: float | None = None) -> None:
+        """`blackout` seconds of dark, then a drawn look that finishes arriving exactly on the downbeat."""
+        cue = show.encode(show.frame(self.bar(n), label, points, motion_))
+        self.dark(self.bar(n) - cue.seconds - (self.blackout if blackout is None else blackout), f"blackout before bar {n}")
+        self._add(cue, text=None)
+
+    def paced(self, label: str, parts: list[tuple[float, list]], motion_=None, dark: float = 0.0,
+              text: str | None = None) -> show.Cue:
+        """One frame whose parts start arriving at their own times (seconds into the song): see `paced`."""
+        points, at = paced(parts, dark)
+        return self._add(show.frame(at, label, points, motion_), text=text)
+
+    def room(self, at: float) -> int:
+        """The most points a frame landing at `at` seconds may have, given the cue before it (the 0.3 s command
+        gap, a little slack, and whole 20-byte writes)."""
+        before = [c.at for c in self.cues if c.at < at - 1e-6]
+        if not before:
+            return POINT_LIMIT
+        writes = int((at - max(before) - CUE_GAP) / WRITE_SECONDS)
+        return max(0, min(POINT_LIMIT, (writes * WRITE_BYTES - FRAME_BYTES) // POINT_BYTES))
+
+    def slam(self, n: float, label: str, points, motion_=None, dark: float | None = None, beat: float = 0) -> show.Cue:
+        """A drop with no time for a blackout cue: one frame that is dark first (blanked points) and then the
+        look, complete exactly on bar n + beat. dark: seconds; None = as long as the wire allows after the cue
+        before, up to the score's blackout. A look too big for the room it has is thinned."""
+        at = self.bar(n, beat)
+        room = self.room(at)
+        points = hard_fit(points, room)
+        most = (room - len(points)) / WIRE
+        dark = min(self.blackout, most) if dark is None else min(dark, most)
+        return self.paced(label, [(at - len(points) / WIRE, points)], motion_, dark)
+
+    def sing(self, onset: float, label: str, points, motion_=None, lead: float = 0.1, text: str | None = None) -> show.Cue:
+        """A line that writes itself in as it is sung: its first point goes out `lead` beats before the vocal
+        `onset` (seconds), the rest follow at the wire's pace."""
+        return self.paced(label, [(onset - lead * self.grid.beat, points)], motion_, text=text)

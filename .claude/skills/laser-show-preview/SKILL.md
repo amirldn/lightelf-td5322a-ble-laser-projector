@@ -15,7 +15,7 @@ it isn't a capture, so say "simulated preview" and keep anything unseen on the r
 .venv/bin/python -u -m tools.render_video                         # the NYE countdown -> renders/countdown.mp4
 .venv/bin/python -u -m tools.render_video --from -30 --until 30   # part of it (seconds from midnight)
 .venv/bin/python -u -m tools.render_video --signage               # every sign once
-.venv/bin/python -u -m tools.render_video --delilah --haze        # a song show, muxed with music/<song>.mp3
+.venv/bin/python -u -m tools.render_video --song delilah --haze   # a song show, muxed with music/<song>.mp3
 ```
 
 - Add `--cues-json renders/review/<show>.json` to write the cue list the review page shows (song shows get a

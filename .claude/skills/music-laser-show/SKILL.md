@@ -11,7 +11,7 @@ can't receive a picture per beat, so the trick is to let the projector run the f
 scene lists on its own clock) and to send a new list only every bar or two, timed so it lands on a downbeat.
 
 Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels), and the projector skill
-`lightelf-laser` before sending anything. A finished example to copy from is `shows/delilah.py`
+`lightelf-laser` before sending anything. Finished examples to copy from are `shows/delilah.py` and `shows/run.py` (words-led, faster)
 (Fred again.., "Delilah"), played by `tools/music.py`.
 
 ## Workflow
@@ -34,9 +34,9 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
    `bar(n, beat)`, the section list, then `cues()` returning the cue list. Keep text that belongs to the user
    (party name, logo) in `shows/settings_local.py`, never in the module.
 6. **Render and measure**:
-   - Render the video with the song as its soundtrack: `.venv/bin/python -u -m tools.render_video --delilah`
-     (add `--haze` to see beams in the air, as in a hazy room). For a new song, add a flag or generalise
-     `render_song` the same way.
+   - Render the video with the song as its soundtrack: `.venv/bin/python -u -m tools.render_video --song delilah`
+     (add `--haze` to see beams in the air, as in a hazy room). A new song is found by the name it has in
+     `shows/songs.py`.
    - Measure it with `.venv/bin/python -m tools.video_sync renders/<file>.mp4 --marks 0:intro,35.6:drop1,...`.
    - Read the per-section **lit** motion, the change per lit pixel. The renders are mostly black margin, so use
      the lit figure to compare them with a phone clip.
@@ -74,9 +74,19 @@ Build a new song on this kit rather than from scratch. `shows/delilah.py` scores
   - `Looks`: rotates style, font and colour so no two text moments match.
 - **Shape-preserving thinning.** `shape_fit`/`hard_fit` drop the points that matter least to each letter.
   Thinning evenly across a line turned every O into a V.
-- **Lyrics.** `parse_lyrics` and `slots` live in `shows/delilah.py` (move them into the kit when a second song
-  needs them). They read a raw Genius copy, and `python -m shows.delilah --slots --no-words` prints where
-  each line landed.
+- **Lyrics.** `shows/lyrics.py` has `parse_lyrics` (reads a raw Genius copy; tolerates a torn first header;
+  `tags={}` keeps the page's own section names), `Slot` and `assign` (gives the page's lines to a song's
+  slots, section by section). Each song lists its own slots with measured positions:
+  `python -m shows.run --slots --no-words` prints where each line lands without printing it.
+- **Paced frames: blanked points are time.** A frame is drawn while it arrives, at 125 points a second, so
+  blanked points inside it delay what follows. `motion.paced([(seconds, points), ...], dark=)` builds one
+  frame whose parts each start on their own moment, and `Score.paced / sing / slam` place it: a count that
+  slams in a number per syllable, a line that writes itself in from its vocal onset (karaoke), a drop frame
+  that is dark first and whole on the downbeat when there is no room for a blackout cue. `shows/run.py` uses
+  all three. Not yet checked on the projector itself: see "Paced frames" in that module's tests and the
+  renderer's `trace_in`.
+- **Songs by name.** Register the module in `shows/songs.py`; then `tools.render_video --song <name>` and
+  `tools.music --song <name>` find it.
 
 ## Lessons from the Delilah rebuild
 

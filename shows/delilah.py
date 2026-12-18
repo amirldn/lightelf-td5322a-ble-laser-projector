@@ -20,6 +20,7 @@ How it moves (the rules come from watching a studio beam show frame by frame; sh
 
 Words. The vocal phrases were found from the audio's structure (mid-band harmonic energy per sixteenth and
 bar-to-bar similarity), not from the words: `_slots` lists them, with the section of the song each belongs to.
+(Reading a lyrics page and giving its lines to the slots is the kit's: shows/lyrics.py.)
 The show itself only ever writes the title words, the artists' names and our own words (the party name, NYE,
 2027). Every text moment gets a different entrance, font and colour scheme (motion.STYLES, motion.Looks), and
 a line that repeats builds: bigger, faster and more colourful each time.
@@ -39,13 +40,12 @@ Without headers the lines simply fill the phrases in order. Page furniture (a ti
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass
 from pathlib import Path
 
 from lightelf import art, show
 
 from . import brand, motion, settings
+from .lyrics import Slot, assign, parse_lyrics, same as _same
 from .motion import (BLUE, CYAN, GOLD, MAGENTA, OWN, RAINBOW, RED, VIOLET, WHITE, Look, busy, spec)
 from .nye_countdown import year_rainbow
 
@@ -89,22 +89,6 @@ def where(t: float) -> str:
 
 # --- the vocal phrases: where words go ------------------------------------------------------------------
 
-@dataclass
-class Slot:
-    """One vocal phrase, `beats` long from `bar`. kind: 'line' (the whole wall), 'hook' (where the title phrase
-    is sung), 'caption' (a line under the A-Knot in the wall show) or 'adlib' (an aside, small). `text` is what
-    it says: ours until a line of yours takes it, None = no words (beams play instead)."""
-    bar: float
-    beats: float
-    kind: str
-    section: tuple            # (the lyric section it belongs to, which occurrence): ("refrain", 0)
-    text: str | None = None
-    look: Look | None = None
-    yours: bool = False
-    half: bool = False        # its word groups land on the half bars (else it is one frame)
-    rest: bool = False        # a repeat that is left to the beams (every other one, where the song is building)
-
-
 def _slots() -> list[Slot]:
     """Every vocal phrase in the song, in order, with our own words in the ones we fill by default."""
     S = Slot
@@ -131,53 +115,6 @@ def _slots() -> list[Slot]:
     ]
 
 
-TAGS = {"intro": "intro", "predrop": "pre-drop", "prechorus": "pre-drop", "build": "pre-drop", "drop": "drop",
-        "chorus": "drop", "refrain": "refrain", "verse": "refrain", "hook": "refrain", "bridge": "bridge"}
-FURNITURE = re.compile(r"(?i)^(\d+\s+contributors?.*|translations?|you might also like|\d*embed|see .* live.*)$")
-
-
-@dataclass
-class Line:
-    text: str                 # the sung words ("" if the line was only an aside)
-    asides: list[str]         # the bracketed ad-libs on it
-
-
-def parse_lyrics(text: str) -> tuple[list[tuple[str | None, list[Line]]], dict[float, str]]:
-    """A pasted lyrics page -> ([(section tag or None, its lines)], {bar: pinned line}). Section headers
-    ([Refrain: Singer]) become tags, (bracketed) words become asides, and the page's furniture is dropped: a
-    first line ending in "Lyrics", "N Contributors", "Translations", "You might also like", "Embed" (also when
-    it is glued to the end of the last line), blank lines and # comments."""
-    sections: list[tuple[str | None, list[Line]]] = [(None, [])]
-    pinned: dict[float, str] = {}
-    first = True
-    for raw in (text or "").splitlines():
-        line = re.sub(r"\d*Embed$", "", raw.strip()).strip()
-        if not line or line.startswith("#") or FURNITURE.match(line):
-            continue
-        if first and line.lower().endswith(" lyrics"):
-            first = False
-            continue
-        first = False
-        pin = re.match(r"(?i)bar\s+(\d+(?:\.\d+)?)\s*:\s*(.+)", line)
-        if pin:
-            pinned[float(pin.group(1))] = pin.group(2).strip()
-            continue
-        header = re.match(r"^\[([^\]:]+)(?::[^\]]*)?\]$", line)
-        if header:
-            tag = re.sub(r"[^a-z]", "", header.group(1).lower())
-            sections.append((TAGS.get(tag, tag), []))
-            continue
-        asides = [a.strip() for a in re.findall(r"\(([^)]*)\)", line) if a.strip()]
-        sung = re.sub(r"\s+", " ", re.sub(r"\([^)]*\)", " ", line)).strip()
-        sections[-1][1].append(Line(sung, asides))
-    return [s for s in sections if s[1]], pinned
-
-
-def _same(a: str | None, b: str | None) -> bool:
-    key = lambda t: re.sub(r"[^a-z0-9]", "", (t or "").lower())
-    return key(a) == key(b) != ""
-
-
 def lyrics_source() -> str:
     """Your lines: settings.DELILAH_LYRICS, else music/delilah-lyrics.txt if it is there, else nothing."""
     if settings.DELILAH_LYRICS.strip():
@@ -188,51 +125,9 @@ def lyrics_source() -> str:
 def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
     """The phrase slots with their words and looks, and notes about anything that had no room.
     lyrics: the pasted text ("" = none); None reads lyrics_source()."""
-    out, notes = _slots(), []
+    out = _slots()
     sections, pinned = parse_lyrics(lyrics_source() if lyrics is None else lyrics)
-
-    def give(slot: Slot, text: str) -> None:
-        slot.text, slot.yours = text, True
-
-    def fill(pool: list[Slot], lines: list[Line], name: str) -> None:
-        """Lines into a pool of slots in order: the title phrase to the pool's hook slots, asides to its ad-lib
-        slots, everything else to its line and caption slots (a pool with only a hook slot gives it away)."""
-        free = {k: [s for s in pool if not s.yours and s.kind in kinds]
-                for k, kinds in (("hook", ("hook",)), ("line", ("line", "caption")), ("adlib", ("adlib",)))}
-        for n, line in enumerate(lines, 1):
-            if line.text:
-                kind = "hook" if _same(line.text, HOOK) and free["hook"] else "line"
-                if not free[kind]:
-                    kind = "hook" if free["hook"] and not _same(line.text, HOOK) and not free["line"] else None
-                if kind and free[kind]:
-                    give(free[kind].pop(0), line.text)
-                else:
-                    notes.append(f"{name}, line {n}: no vocal phrase left for it (not shown)")
-            for aside in line.asides:
-                if free["adlib"]:
-                    give(free["adlib"].pop(0), aside)
-                else:
-                    notes.append(f"{name}, line {n}: no room for its ad-lib (skipped)")
-
-    seen: dict[str, int] = {}
-    for tag, lines in sections:
-        if tag is None:
-            continue
-        nth = seen.get(tag, 0)
-        seen[tag] = nth + 1
-        pool = [s for s in out if s.section == (tag, nth)]
-        if pool:
-            fill(pool, lines, f"{tag} {nth + 1}")
-        else:
-            notes.append(f"{tag} {nth + 1}: the song has no such section here ({len(lines)} line(s) not shown)")
-    loose = [line for tag, lines in sections if tag is None for line in lines]
-    if loose:
-        fill(out, loose, "unsectioned")
-    for at, line in pinned.items():
-        slot = min(out, key=lambda s: abs(s.bar - at))
-        if slot.bar != at:
-            notes.append(f"bar {at:g} has no vocal phrase: its line went to the nearest one, bar {slot.bar:g}")
-        give(slot, line)
+    notes = assign(out, sections, pinned, HOOK)
 
     for slot in out:
         if slot.kind == "adlib" and slot.text and len(slot.text) > 14:
@@ -298,55 +193,12 @@ def slot_report(lyrics: str | None = None, words: bool = True) -> str:
 
 # --- the score --------------------------------------------------------------------------------------------------
 
-class Score:
-    """The cue list being written. Every method takes a bar (and a beat) and adds what lands there."""
+class Score(motion.Score):
+    """The cue list being written (motion.Score), plus the two moves that read this song's vocal phrases."""
 
     def __init__(self, table: list[Slot]) -> None:
-        self.cues: list[show.Cue] = []
+        super().__init__(G, bar, BLACKOUT)
         self.slots = {s.bar: s for s in table}
-
-    def _add(self, cue: show.Cue, **tags) -> show.Cue:
-        for k, v in tags.items():
-            setattr(cue, k, v)
-        self.cues.append(cue)
-        return cue
-
-    def lead(self, at: float) -> float:
-        """Beats since the cue before time `at` (how long there is to send a frame that lands then)."""
-        before = [c.at for c in self.cues if c.at < at - 1e-6]
-        return min(4.0, (at - max(before)) / BEAT) if before else 4.0
-
-    def beams(self, n: float, label: str, specs: list[tuple], beats: float = 4, beat: float = 0) -> show.Cue:
-        """A pattern (motion.py) as a Program list locked to `beats`, landing on bar n + beat."""
-        scenes = G.fit(specs, beats) if len(specs) > 1 else G.hold(specs[0])
-        return self._add(show.program(bar(n, beat), label, scenes), scenes=scenes)
-
-    def halves(self, n: float, label: str, first: list[tuple], second: list[tuple]) -> None:
-        """Two patterns in one bar: the configuration changes on the half bar."""
-        a, _, b = label.partition(" / ")
-        head = a.split(": ")[0] + ": " if ": " in a else ""
-        self.beams(n, a, first[:len(first) // 2] if len(first) > 4 else first, 2)
-        self.beams(n, head + (b or a), second[:len(second) // 2] if len(second) > 4 else second, 2, beat=2)
-
-    def riser(self, n: float, label: str, lit, beats: float = 4, start: float = 0.3, end: float = 0.1, beat: float = 0,
-              between=None):
-        scenes = G.riser(lit, beats, start, end, between)
-        return self._add(show.program(bar(n, beat), label, scenes), scenes=scenes)
-
-    def frame(self, n: float, label: str, points, motion_=None, beat: float = 0, text: str | None = None) -> show.Cue:
-        return self._add(show.frame(bar(n, beat), label, points, motion_), text=text)
-
-    def words(self, n: float, label: str, text: str, look: Look, beats: float, beat: float = 0, single: bool = True,
-              private: bool = False) -> None:
-        """A text moment: `text` dressed as `look` (see motion.STYLES), its frames landing on the beat.
-        private: keep the words out of the cue's label (your own lines are yours)."""
-        quote = "" if private else f" '{text}'"
-        lead = self.lead(bar(n, beat))
-        if motion.cost(text, "Futural") <= G.budget(3):     # short enough for 114 points: sent in a second, so
-            lead = min(lead, 3)                             # it stands whole for longer before the next arrives
-        for step in motion.text_steps(text, look, G, beats, lead, single):
-            self.frame(n, f"{label}:{quote} {step.note} ({look.font}, {look.scheme})", step.points, step.motion,
-                       beat + step.beat, text=text)
 
     def say(self, n: float, label: str = "Words") -> bool:
         """The vocal phrase at bar n, if it has words: True if it wrote something (else the caller plays beams)."""
@@ -357,15 +209,6 @@ class Score:
         self.words(int(n // 1), f"{label}{whose}, {slot.section[0]} {slot.section[1] + 1}", slot.text, slot.look, slot.beats,
                    (n % 1) * 4, single=not slot.half, private=slot.yours)
         return True
-
-    def dark(self, at: float, label: str) -> show.Cue:
-        return self._add(show.blackout(at, label))
-
-    def drop(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT) -> None:
-        """`blackout` seconds of dark, then a drawn look that finishes arriving exactly on the downbeat."""
-        cue = show.encode(show.frame(bar(n), label, points, motion_))
-        self.dark(bar(n) - cue.seconds - blackout, f"blackout before bar {n}")
-        self._add(cue, text=None)
 
     def hook_into(self, n: int, first: Look, second: Look, label: str, lead_in: bool = True) -> None:
         """The phrase sung into the drop at bar n (the title hook, unless you gave that slot another line).

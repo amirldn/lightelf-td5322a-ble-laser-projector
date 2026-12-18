@@ -397,33 +397,35 @@ def signage_reel(gap: float = 2.0):
     return cues, t
 
 
-def render_song(fps: int = 20, haze: bool = False, lyrics: Path | None = None, start: float | None = None,
-                until: float | None = None):
-    """The Delilah show from the song's first sample to its end, then the song muxed in as the soundtrack.
-    lyrics: a text file of lines for the show's vocal-phrase slots (as DELILAH_LYRICS in shows/settings_local.py);
-    the render is then saved as delilah-lyrics*.mp4. start/until: render only that part of the song (a clip)."""
-    from shows import delilah
-    cues = delilah.cues(lyrics.read_text() if lyrics else None)
+def render_song(name: str = "delilah", fps: int = 20, haze: bool = False, lyrics: Path | None = None,
+                start: float | None = None, until: float | None = None):
+    """A music show (shows/songs.py) from the song's first sample to its end, then the song muxed in as the
+    soundtrack. lyrics: a text file of lines for the show's vocal phrases instead of its own private lyrics file;
+    the render is then saved as <name>-lyrics*.mp4. start/until: render only that part of the song (a clip)."""
+    from shows import songs
+    song = songs.load(name)
+    cues = song.cues(lyrics.read_text() if lyrics else None)
     if lyrics:
-        print(delilah.slot_report(lyrics.read_text()))
-    t0, t1 = start or 0.0, min(until or delilah.DURATION, delilah.DURATION)
-    tag = ("-lyrics" if lyrics else "") + ("-haze" if haze else "") + ("-clip" if (t0, t1) != (0.0, delilah.DURATION) else "")
-    silent = ROOT / "renders" / f"delilah{tag}-silent.mp4"
-    out = ROOT / "renders" / f"delilah{tag}.mp4"
+        print(song.slot_report(lyrics.read_text()))
+    t0, t1 = start or 0.0, min(until or song.DURATION, song.DURATION)
+    tag = ("-lyrics" if lyrics else "") + ("-haze" if haze else "") + ("-clip" if (t0, t1) != (0.0, song.DURATION) else "")
+    silent = ROOT / "renders" / f"{name}{tag}-silent.mp4"
+    out = ROOT / "renders" / f"{name}{tag}.mp4"
+    title = song.TITLE.split(" (")[0]
 
     def head(t):
-        b = (t - delilah.BAR0) / delilah.BAR
-        name = next((s for first, s in reversed(delilah.SECTIONS) if b >= first), "intro")
+        b = (t - song.BAR0) / song.BAR
+        section = next((s for first, s in reversed(song.SECTIONS) if b >= first), "intro")
         bar_beat = f"bar {int(b // 1)}  beat {int(b % 1 * 4) + 1}" if b >= 0 else "count-in"
-        return f"Delilah   {int(t // 60)}:{int(t % 60):02d}   {bar_beat}   {name}"
+        return f"{title}   {int(t // 60)}:{int(t % 60):02d}   {bar_beat}   {section}"
 
-    print(f"Rendering Delilah: {len(cues)} cues, {delilah.DURATION:.0f} s -> {silent}")
+    print(f"Rendering {title}: {len(cues)} cues, {song.DURATION:.0f} s -> {silent}")
     render(cues, t0, t1, silent, fps, header=head, haze=haze, trace_in=True)
-    song = ROOT / delilah.AUDIO
-    if not song.is_file():
-        print(f"No {song}: kept the silent video only.")
+    audio = ROOT / song.AUDIO
+    if not audio.is_file():
+        print(f"No {audio}: kept the silent video only.")
         return silent
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(silent), "-ss", f"{t0:.3f}", "-i", str(song), "-map", "0:v", "-map",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(silent), "-ss", f"{t0:.3f}", "-i", str(audio), "-map", "0:v", "-map",
                     "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
                     str(out)], check=True)
     print(f"Saved {out} (with the song)")
@@ -452,9 +454,10 @@ def main(argv=None):
     p.add_argument("--out", type=Path, default=ROOT / "renders" / "countdown.mp4")
     p.add_argument("--signage", action="store_true", help="render every wayfinding sign once instead")
     p.add_argument("--haze", action="store_true", help="show the beams in the air, as in a hazy room")
-    p.add_argument("--delilah", action="store_true", help="render the Delilah music show, with the song if "
-                                                         "music/delilah.mp3 is there")
-    p.add_argument("--lyrics", type=Path, help="with --delilah: a text file of your own lines for the vocal phrases")
+    p.add_argument("--song", metavar="NAME", help="render a music show (delilah, run: see shows/songs.py), with the "
+                                                  "song if its MP3 is in music/")
+    p.add_argument("--delilah", action="store_const", const="delilah", dest="song", help="the same as --song delilah")
+    p.add_argument("--lyrics", type=Path, help="with --song: a text file of lines for the vocal phrases")
     p.add_argument("--cues-json", type=Path, help="also write the cue list for the review page to this file")
     a = p.parse_args(argv)
     _attach_scenes()
@@ -467,12 +470,13 @@ def main(argv=None):
         render(cues, 0, end + 1, out, a.fps, header=lambda t: f"Signage reel   {int(t // 60)}:{int(t % 60):02d}")
         print(f"Saved {out}")
         return
-    if a.delilah:
+    if a.song:
         if a.cues_json:
-            from shows import delilah
-            write_cues(delilah.cues(a.lyrics.read_text() if a.lyrics else None), a.cues_json,
-                       bar=lambda t: max(-1, math.floor((t - delilah.BAR0) / delilah.BAR + 1e-6)))
-        return render_song(a.fps, a.haze, a.lyrics, a.start, a.until)
+            from shows import songs
+            song = songs.load(a.song)
+            write_cues(song.cues(a.lyrics.read_text() if a.lyrics else None), a.cues_json,
+                       bar=lambda t: max(-1, math.floor((t - song.BAR0) / song.BAR + 1e-6)))
+        return render_song(a.song, a.fps, a.haze, a.lyrics, a.start, a.until)
     from shows import nye_countdown
     cues = nye_countdown.cues()
     t0 = a.start if a.start is not None else min(c.at for c in cues) - 2

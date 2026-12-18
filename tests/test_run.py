@@ -1,0 +1,275 @@
+"""The Run! show: it must fit the projector, stay on the song's grid, never sit still, put every sung line on the
+wall as it is sung, count on the counted syllables, and thank the artists. The lyric tests use neutral placeholder
+text shaped like the pasted lyrics page (torn first header included): the song's words are not in this repo."""
+
+import re
+import unittest
+
+from lightelf import show
+from shows import lyrics, motion, run, songs
+
+PAGE = """Verse]
+Alpha bravo, charlie delta echo
+Foxtrot golf, hotel india
+Juliet kilo, lima mike
+November oscar papa quebec
+Alpha bravo, charlie delta echo
+Foxtrot golf, hotel india
+Juliet kilo, lima mike
+November oscar, romeo sierra?
+
+[Build]
+Alpha bravo, charlie delta echo
+Foxtrot golf, hotel india
+Juliet kilo, lima mike
+November oscar papa quebec
+Alpha bravo, charlie delta echo
+Foxtrot golf, hotel india
+Juliet kilo, lima mike, tango
+One, two, six (Go)
+[Drop]
+One, two, six, seven
+Hey
+Charlie delta echo
+Hey
+Charlie delta echo
+
+[Bridge]
+Uniform victor whiskey
+Xray yankee zulu?
+Tango uniform?
+Victor whiskey xray yankee?
+Zulu alpha bravo?
+Alpha bravo charlie, delta echo foxtrot
+
+[Build]
+One, two, six (Go)
+Lima mike
+Papa quebec romeo
+
+[Drop]
+One, two, six, seven"""
+
+OURS = run.cues(lyrics="")              # the show with no lyrics file
+SUNG = run.cues(lyrics=PAGE)            # the show with a page of lines
+TABLE = {s.role: s for s in run.slots(PAGE)[0]}
+
+
+def arrival(cue: show.Cue, k: int) -> float:
+    """When point k of a frame is out (a frame is drawn as it arrives)."""
+    return cue.at - (len(cue.points) - 1 - k) / motion.WIRE
+
+
+def first_lit(cue: show.Cue, after: int = 0) -> int:
+    return next(i for i in range(after, len(cue.points)) if cue.points[i][2])
+
+
+class Fits(unittest.TestCase):
+    def test_both_shows_build_within_the_projectors_limits(self):
+        for cues in (OURS, SUNG):
+            self.assertGreater(len(cues), 110)
+            for cue in cues:
+                if cue.kind == show.FRAME:
+                    self.assertLessEqual(len(cue.points), 160, cue.label)
+                if show.is_program(cue):
+                    self.assertLessEqual(len(cue.scenes), 20, cue.label)
+            for a, b in zip(cues, cues[1:]):
+                self.assertGreaterEqual(b.send_start - a.at, 0.35 - 1e-6, f"{a.label} -> {b.label}")
+
+    def test_it_ends_dark_before_the_song_does(self):
+        self.assertEqual(SUNG[-1].kind, show.BLACKOUT)
+        self.assertLess(SUNG[-1].at, run.DURATION)
+
+    def test_the_songs_are_found_by_name(self):
+        self.assertIs(songs.load("run"), run)
+        self.assertEqual(songs.load("delilah").TITLE.split()[0], "Delilah")
+
+
+class Grid(unittest.TestCase):
+    def test_the_grid_is_the_songs(self):
+        self.assertAlmostEqual(run.bar(0), 0.296, places=3)
+        self.assertAlmostEqual(run.bar(24), 42.963, places=2)        # drop 1
+        self.assertAlmostEqual(run.bar(76), 135.407, places=2)       # the last drop
+        self.assertIn("THE drop", run.where(run.bar(76) + 0.1))
+
+    def test_beams_land_on_the_beat(self):
+        for cue in SUNG + OURS:
+            if show.is_program(cue):
+                halves = (cue.at - run.BAR0) / (run.BEAT / 2)
+                self.assertAlmostEqual(halves, round(halves), places=3, msg=cue.label)
+
+
+class Moves(unittest.TestCase):
+    def test_nothing_holds_longer_than_two_bars(self):
+        for cues in (OURS, SUNG):
+            lit = [c for c in cues if c.kind != show.BLACKOUT]
+            for a, b in zip(lit, lit[1:]):
+                self.assertLessEqual(b.at - a.at, 2 * run.BAR + 0.01, a.label)
+
+    def test_every_look_moves_inside_itself(self):
+        for cue in OURS + SUNG:
+            if show.is_program(cue):
+                self.assertTrue(motion.moves(cue.scenes), cue.label)
+            elif cue.kind == show.FRAME:
+                c = cue.cnf or [0] * 13
+                self.assertTrue(c[5] or c[11] or any(v >= 128 for v in c[6:11]), cue.label)
+
+    def test_the_drops_change_at_least_every_bar_and_a_bit(self):
+        for first, last in ((24, 30), (40, 47), (76, 82), (84, 87), (92, 99)):
+            ats = [c.at for c in SUNG if run.bar(first) - 0.01 <= c.at <= run.bar(last) + 0.01]
+            for a, b in zip(ats, ats[1:]):
+                self.assertLessEqual(b - a, 1.25 * run.BAR + 0.01, f"bar {first}-{last} at {a:.1f}s")
+
+
+class Paced(unittest.TestCase):
+    def test_blanked_points_are_time(self):
+        a, b = [[0, 0, 0, 0], [10, 0, 7, 0]], [[50, 50, 0, 0], [60, 50, 7, 0], [70, 50, 7, 0]]
+        points, at = motion.paced([(10.0, a), (10.4, b)], dark=0.2)
+        lead = round(0.2 * motion.WIRE)
+        self.assertTrue(all(p[2] == 0 for p in points[:lead + 1]))           # dark first
+        self.assertEqual(points.index(b[1]) - 1, lead + round(0.4 * motion.WIRE))   # b starts 0.4 s after a
+        self.assertAlmostEqual(at, 10.4 + len(b) / motion.WIRE, places=6)
+        self.assertEqual(sum(1 for p in points if p[2]), 3)                  # nothing extra is lit
+
+    def test_a_frame_cannot_hold_more_than_its_points(self):
+        with self.assertRaises(ValueError):
+            motion.paced([(0.0, [[0, 0, 0, 0]]), (2.0, [[0, 0, 0, 0]])])
+
+
+class Drops(unittest.TestCase):
+    def test_a_blackout_cue_precedes_the_drops_that_have_time_for_one(self):
+        for n in run.DROPS:
+            i = next(i for i, c in enumerate(SUNG) if abs(c.at - run.bar(n)) < 1e-6)
+            drop, dark = SUNG[i], SUNG[i - 1]
+            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
+            want = run.SHORT_BLACKOUT if n == 100 else run.BLACKOUT
+            self.assertAlmostEqual(drop.at - drop.seconds - dark.at, want, delta=0.05, msg=f"bar {n}")
+
+    def test_the_drops_the_count_runs_into_are_dark_first_and_whole_on_the_downbeat(self):
+        for n in run.SLAMS:
+            drop = next(c for c in SUNG if c.kind == show.FRAME and abs(c.at - run.bar(n)) < 0.02)
+            dark = first_lit(drop) - 1
+            self.assertGreaterEqual(dark / motion.WIRE, 0.08, f"bar {n}")
+            self.assertGreaterEqual(len(drop.points) - dark, 28, f"bar {n}")           # a dense star
+
+    def test_the_rainbow_waits_for_the_last_drop(self):
+        flowing = lambda c: any(s.channels.get("flow", 0) >= 128 for s in c.scenes)
+        lists = [c for c in SUNG if show.is_program(c)]
+        self.assertFalse(any(flowing(c) for c in lists if c.at < run.bar(76)))
+        self.assertGreater(sum(flowing(c) for c in lists if c.at >= run.bar(76)), 12)
+
+    def test_the_risers_tighten(self):
+        scenes = run.G.riser(lambda i: motion.spec(motion.STAR8), 8, 0.3, 0.1)
+        played = scenes[1:] + scenes[:1]
+        self.assertGreater(played[0].seconds, played[-2].seconds)
+
+
+class Count(unittest.TestCase):
+    def test_each_number_lands_on_its_counted_syllable(self):
+        """The numbers are whole as their syllables start (measured: COUNT, COUNT4); the third, which opens a
+        second frame, as soon after its syllable as two commands allow."""
+        for n, beats in ((23, run.COUNT), (71, run.COUNT), (31, run.COUNT4), (83, run.COUNT4)):
+            first = next(c for c in SUNG if getattr(c, "text", None) == "1 2" and abs(c.at - run.bar(n, beats[1])) < 0.02)
+            two = first_lit(first, first_lit(first) + 4)                 # past the 1 and the wait after it
+            self.assertAlmostEqual(arrival(first, two - 2), run.bar(n, beats[0]), delta=0.03, msg=f"bar {n}: 1")
+            second = SUNG[SUNG.index(first) + 1]
+            self.assertTrue(second.text.startswith("3"))
+            three_done = arrival(second, next(i for i in range(first_lit(second), len(second.points)) if not second.points[i][2]) - 1)
+            self.assertLess(abs(three_done - run.bar(n, beats[2])), 0.14, f"bar {n}: 3")
+            if len(beats) == 4:
+                self.assertAlmostEqual(second.at, run.bar(n, beats[3]), delta=0.02, msg=f"bar {n}: 4")
+
+    def test_the_page_says_how_far_to_count(self):
+        short = PAGE.replace("One, two, six (Go)", "One, two (Go)")
+        cues = run.cues(lyrics=short)
+        self.assertEqual(len([c for c in cues if getattr(c, "text", "") == "1 2"]), 4)
+
+    def test_the_title_word_is_whole_just_before_it_is_shouted(self):
+        for n, beat in run.SHOUT_AT.items():
+            cue = next(c for c in SUNG if c.kind == show.FRAME and run.bar(n) < c.at < run.bar(n + 1)
+                       and (getattr(c, "text", None) or "").endswith("!"))
+            early = run.bar(n, beat) - cue.at
+            self.assertTrue(0 <= early <= 0.15, f"bar {n}: whole {early:.2f} s before the shout")
+
+
+class Sung(unittest.TestCase):
+    def test_the_torn_first_header_still_names_a_section(self):
+        sections, _ = lyrics.parse_lyrics(PAGE, tags={})
+        self.assertEqual([tag for tag, _ in sections], ["verse", "build", "drop", "bridge", "build", "drop"])
+        self.assertEqual(sections[1][1][-1].asides, ["Go"])
+
+    def test_every_line_of_the_page_has_a_phrase(self):
+        _, notes = run.slots(PAGE)
+        self.assertEqual(notes, [])
+        self.assertEqual(TABLE["verse 7"].text, "November oscar, romeo sierra?")
+        self.assertEqual(TABLE["bridge 2"].text, "Tango uniform?")
+        self.assertEqual(TABLE["calm 1"].text, "Papa quebec romeo")
+        self.assertEqual(TABLE["shout 0"].text, "Go")
+
+    def test_long_lines_write_themselves_in_as_they_are_sung(self):
+        """Verse, build, bridge and the calm lines: the first point is out within a quarter of a second of the
+        measured vocal onset (never more than that before it), and the line is whole before the singer is done."""
+        roles = [f"verse {k}" for k in range(8)] + [f"build {k}" for k in range(7)] + [f"bridge {k}" for k in range(6)] + ["calm 0", "calm 1"]
+        for role in roles:
+            slot = TABLE[role]
+            cue = next(c for c in SUNG if getattr(c, "text", None) == slot.text and abs(c.send_start - run.bar(slot.bar)) < 0.5)
+            onset = run.bar(slot.bar)
+            self.assertTrue(-0.26 <= arrival(cue, 0) - onset <= 0.05, f"{role}: starts {arrival(cue, 0) - onset:+.2f} s")
+            self.assertLessEqual(cue.at, onset + slot.beats * run.BEAT + 0.3, f"{role}: whole {cue.at - onset:.2f} s after the onset")
+
+    def test_the_short_lines_of_the_drop_are_whole_as_they_are_sung(self):
+        for role, late in (("shout-line 0", 0.5), ("short 0", 0), ("shout-line 1", 0), ("short 1", 0)):
+            slot = TABLE[role]
+            cue = next(c for c in SUNG if (getattr(c, "text", None) or "").lower() == slot.text.lower()
+                       and abs(c.at - run.bar(slot.bar)) < 0.4)
+            self.assertAlmostEqual(cue.at, run.bar(slot.bar, late), places=3, msg=role)
+
+    def test_a_line_that_comes_round_again_is_dressed_differently(self):
+        again = [c for c in SUNG if getattr(c, "text", None) == TABLE["verse 0"].text]
+        self.assertEqual(len(again), 4)
+        self.assertEqual(len({(tuple(c.cnf), c.label.split(";")[-1]) for c in again}), 4)
+        self.assertEqual(len({c.points[first_lit(c)][2] for c in again}), 3)       # frost, mint, lime, fire: three first colours
+
+    def test_the_lines_stay_out_of_the_cue_labels(self):
+        for cue in SUNG:
+            for private in ("alpha", "foxtrot", "juliet", "november", "uniform", "xray", "tango", "lima mike", "papa", "hey", "charlie", "'go", "zulu"):
+                self.assertNotIn(private, cue.label.lower())
+
+    def test_the_report_places_every_phrase_without_its_words(self):
+        report = run.slot_report(PAGE, words=False)
+        self.assertIn("0:14.1", report)                 # verse line 1: bar 7, beat 3
+        self.assertNotIn("Alpha", report)
+        self.assertIn("Alpha", run.slot_report(PAGE))
+
+
+class Words(unittest.TestCase):
+    def test_without_the_lyrics_only_our_own_words_go_on_the_wall(self):
+        ok = set(run.OWN_WORDS)
+        for text in run.CREDITS:
+            ok |= set(re.findall(r"[A-Z0-9&]+", text))
+        texts = [c.text for c in OURS if getattr(c, "text", None)]
+        self.assertGreater(len(texts), 12)
+        for text in texts:
+            for word in re.findall(r"[A-Z0-9&]+", text.upper()):
+                self.assertIn(word, ok, text)
+
+    def test_the_artists_are_thanked_before_the_final_blackout_and_can_be_read(self):
+        for cues in (OURS, SUNG):
+            credits = [c for c in cues if getattr(c, "text", None) in run.CREDITS]
+            self.assertEqual([c.text for c in credits], [run.CREDITS[0], run.CREDITS[0], run.CREDITS[1]])
+            self.assertTrue(all(run.bar(100) < c.at < cues[-1].at for c in credits))
+            after = cues[cues.index(credits[-1]) + 1]
+            self.assertGreaterEqual(credits[2].send_start - credits[0].at, 1.4 * run.BAR)     # MPH, whole
+            self.assertGreaterEqual(after.send_start - credits[2].at, 1.2 * run.BAR)          # the featured artists, whole
+            self.assertEqual(after.text, run.SHOUT)                                           # then the title
+
+    def test_fonts_and_colours_keep_changing(self):
+        labels = " ".join(c.label for c in SUNG if getattr(c, "text", None))
+        fonts = {f for f in motion.FONTS if f in labels}
+        self.assertGreaterEqual(len(fonts), 4)
+        colours = {tuple(sorted({p[2] for p in c.points if p[2]})) for c in SUNG if getattr(c, "text", None)}
+        self.assertGreaterEqual(len(colours), 10)
+
+
+if __name__ == "__main__":
+    unittest.main()

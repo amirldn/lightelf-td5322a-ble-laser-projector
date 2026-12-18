@@ -255,8 +255,12 @@ the file, the show uses the song's title words. The Mac plays the song and the l
 ```bash
 .venv/bin/python -u -m tools.music --simulate                           # the song + a fake laser
 .venv/bin/python -u -m tools.music --send --address <address> --audio-delay 0.2   # Bluetooth speaker lag
-.venv/bin/python -u -m tools.render_video --delilah                     # preview video with the song
+.venv/bin/python -u -m tools.render_video --song delilah                # preview video with the song
 ```
+
+A second one, `shows/run.py`, is written to *Run!* by MPH, featuring Chris Lorenzo & EV: the sung lines write
+themselves in as they are sung, and the count into each drop lands a number on every counted syllable. It wants
+`music/run.mp3` and `music/run-lyrics.txt`; add `--song run` to either tool.
 
 To write one for another song, measure its grid first (`pip install librosa` once):
 `.venv/bin/python -u -m tools.beatgrid your-song.mp3` prints the tempo, the first beat and a per-bar bass / mids /
@@ -345,6 +349,9 @@ thumbnails in the gallery come from it, and its licence is kept in
 Fred Gibson, Benjamin James Gibson and Delilah Montagu. The song and its lyrics belong to their writers and rights
 holders and aren't included here: only the choreography is. Please listen to and buy the song from the artists.
 The show's outro credits them on the wall.
+
+A second show is choreographed to *Run!* by **MPH**, featuring **Chris Lorenzo** and **EV**. The same holds: the
+song and its lyrics are theirs and aren't included, and the show's outro credits them on the wall.
 
 This project: MIT, see [LICENSE](LICENSE). It isn't affiliated with the projector's maker, and the vendor app and
 anything extracted from it aren't included.

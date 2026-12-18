@@ -1,11 +1,12 @@
 """Play a music-synced laser show: the Mac plays the song and the laser follows it on one clock.
 
-  .venv/bin/python -u -m tools.music                                    # dry run: the cue timeline
+  .venv/bin/python -u -m tools.music                                    # dry run: the cue timeline (Delilah)
+  .venv/bin/python -u -m tools.music --song run                         # another song (see shows/songs.py)
   .venv/bin/python -u -m tools.music --simulate                         # play the song, fake laser
   .venv/bin/python -u -m tools.music --send --address <id>              # the real thing
   .venv/bin/python -u -m tools.music --send --address <id> --audio-delay 0.2   # Bluetooth speaker lag
 
-The song (music/delilah.mp3) is yours and stays out of git. It starts --lead seconds after launch; the laser
+The song (music/<song>.mp3) is yours and stays out of git. It starts --lead seconds after launch; the laser
 connects before that. Each cue is sent early enough to land on its beat (see lightelf/show.py). If the music
 comes out of a speaker that lags (Bluetooth speakers: ~0.1-0.3 s), pass --audio-delay so the song is started
 that much earlier and the beams still hit with what you hear.
@@ -19,7 +20,7 @@ import time
 from pathlib import Path
 
 from lightelf import show
-from shows import delilah
+from shows import songs
 from tools.countdown import perform
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,6 +44,7 @@ async def run(cues, song: Path, clock, address, connect_lead: float, audio_delay
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--song", default="delilah", choices=sorted(songs.SONGS), help="which music show (default: delilah)")
     p.add_argument("--simulate", action="store_true", help="play the song against a fake laser (no Bluetooth)")
     p.add_argument("--send", action="store_true", help="really connect and perform")
     p.add_argument("--address", help="laser address from tools.probe (needed with --send)")
@@ -51,11 +53,12 @@ def main() -> None:
     p.add_argument("--audio-delay", type=float, default=0.0, help="speaker lag in seconds (start the song earlier)")
     args = p.parse_args()
 
-    cues = delilah.cues()
-    song = ROOT / delilah.AUDIO
-    print(f"{delilah.TITLE} by {delilah.ARTIST}: {len(cues)} cues, {delilah.BPM:.1f} BPM\n")
+    piece = songs.load(args.song)
+    cues = piece.cues()
+    song = ROOT / piece.AUDIO
+    print(f"{piece.TITLE} by {piece.ARTIST}: {len(cues)} cues, {piece.BPM:.1f} BPM\n")
     for cue in cues:
-        print(f"  {cue.at:7.2f}s  {delilah.where(cue.at)}  {cue.label}")
+        print(f"  {cue.at:7.2f}s  {piece.where(cue.at)}  {cue.label}")
     if not (args.send or args.simulate):
         print("\nDry run only. Add --simulate (fake laser) or --send --address <id> to perform.")
         return
