@@ -94,19 +94,28 @@ class SpotifyApp:
         return parse(done.stdout, sampled)
 
 
-def crossfade_seconds() -> float | None:
-    """Spotify's crossfade length if it is switched on (it shifts every song change), else None."""
+def crossfade_warning() -> str | None:
+    """A warning if Spotify's saved settings say crossfade is on (it shifts every song change off the beat).
+    Newer Spotify versions keep the setting elsewhere and may leave a stale value in this file, so it only asks
+    you to check."""
     root = Path.home() / "Library" / "Application Support" / "Spotify"
-    on, length = False, None
+    on, length, moved = False, None, False
     for prefs in [root / "prefs", *root.glob("Users/*/prefs")]:
         try:
             text = prefs.read_text(errors="ignore")
         except OSError:
             continue
         on = on or re.search(r"^audio\.crossfade_v2=true$", text, re.M) is not None
+        moved = moved or "audio.crossfade_migrated_to_ps=true" in text
         if (m := re.search(r"^audio\.crossfade\.time_v2=(\d+)$", text, re.M)):
             length = int(m.group(1)) / 1000.0
-    return (length or 5.0) if on else None
+    if not on:
+        return None
+    seconds = f" ({length:.1f} s)" if length else ""
+    if moved:
+        return (f"Spotify's saved settings mention crossfade{seconds}; that file can be stale, so check that "
+                "Settings > Playback > Crossfade is off (it shifts every song change off the beat).")
+    return f"Spotify crossfade is ON{seconds}: turn it off in Settings > Playback, or every song change lands off the beat."
 
 
 class FakePlayer:
@@ -159,10 +168,8 @@ class FakePlayer:
 
 
 def main() -> None:
-    fade = crossfade_seconds()
-    if fade:
-        print(f"WARNING: Spotify crossfade is ON ({fade:.1f} s). Turn it off (Settings > Playback) or every "
-              "song change will be off the beat.")
+    if (warning := crossfade_warning()):
+        print("WARNING: " + warning)
     app = SpotifyApp()
     try:
         while True:

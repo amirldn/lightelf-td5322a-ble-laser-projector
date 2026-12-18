@@ -260,9 +260,8 @@ def music_layer(args, clock, log):
         player = spotify.FakePlayer(clock, [(start, "play", f"fake-{args.play}", song.TITLE, song.ARTIST,
                                              song.DURATION, 0.0)])
     else:
-        if (fade := spotify.crossfade_seconds()):
-            log(f"WARNING: Spotify crossfade is ON ({fade:.1f} s): turn it off in Spotify's Settings > Playback, "
-                "or every song change lands off the beat.")
+        if (warning := spotify.crossfade_warning()):
+            log("WARNING: " + warning)
         player = spotify.SpotifyApp(now=clock.now)
     return music.MusicLayer(player, library.find, latency=args.audio_latency, log=log)
 

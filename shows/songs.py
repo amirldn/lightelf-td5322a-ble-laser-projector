@@ -16,6 +16,7 @@ SONGS = {"delilah": "shows.delilah", "run": "shows.run"}
 # Spotify track id (the part after open.spotify.com/track/) -> show name
 SPOTIFY = {
     "16iHE1uKRvAKd1Mt13udlV": "run",          # MPH, EV, Chris Lorenzo - Run
+    "0Ftrkz2waaHcjKb4qYvLmz": "delilah",      # Fred again.., Delilah Montagu - Delilah (pull me out of this)
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)
