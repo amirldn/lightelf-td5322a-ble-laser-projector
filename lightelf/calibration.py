@@ -1,0 +1,83 @@
+"""Fit the shows to the room: how big the picture is, where it sits, and straightening a tilted projector.
+
+Saved per room in calibration.json at the repo root (not in git: it's about your wall). Two layers:
+
+* size (10-100): the projector's own display-size setting. It shrinks EVERYTHING in hardware (our drawings, the
+  built-in Program graphics and effects) and stays sharp: the mirrors just swing less. Sent when a show connects
+  (lightelf/live.py), keeping every other setting exactly as the projector had it.
+* x, y, rotate, scale, keystone_v, keystone_h: applied to our own drawn frames just before they are sent
+  (lightelf/show.py, tools.logo, tools.draw). The projector's built-in graphics can't be moved or straightened
+  this way, so aim the projector square-on first and use these for the last bit.
+
+Keystone is a true perspective correction: keystone_v > 0 narrows the top (a projector tilted up draws its top
+wider), keystone_h > 0 narrows the right. Typical values are under 0.3. Tune it all with tools.calibrate.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+
+PATH = Path(__file__).resolve().parent.parent / "calibration.json"
+LIMIT = 400          # the projector's coordinate space is -400..400
+
+
+@dataclass(frozen=True)
+class Calibration:
+    size: int | None = None        # projector display size 10-100 (None: leave the projector's own setting)
+    x: float = 0.0                 # shift right, in drawing units (the show area is +-340)
+    y: float = 0.0                 # shift up
+    rotate: float = 0.0            # degrees anticlockwise
+    scale: float = 1.0             # extra software scale (prefer `size`: it also shrinks the built-in graphics)
+    keystone_v: float = 0.0        # > 0 narrows the top
+    keystone_h: float = 0.0        # > 0 narrows the right
+
+    @property
+    def identity(self) -> bool:
+        return (self.x, self.y, self.rotate, self.scale, self.keystone_v, self.keystone_h) == (0, 0, 0, 1, 0, 0)
+
+    def point(self, x: float, y: float) -> tuple[float, float]:
+        x, y = x * self.scale, y * self.scale
+        if self.rotate:
+            a = math.radians(self.rotate)
+            x, y = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+        w = 1.0 + self.keystone_h * x / LIMIT + self.keystone_v * y / LIMIT
+        if w > 0.05:
+            x, y = x / w, y / w
+        return x + self.x, y + self.y
+
+    def apply(self, points):
+        """Points [[x, y, colour, flags], ...] moved onto the wall; anything pushed past the edge is held at it."""
+        if self.identity:
+            return points
+        out = []
+        for p in points:
+            x, y = self.point(p[0], p[1])
+            out.append([max(-LIMIT, min(LIMIT, round(x))), max(-LIMIT, min(LIMIT, round(y))), *p[2:]])
+        return out
+
+    def save(self, path: Path = PATH) -> None:
+        path.write_text(json.dumps({k: v for k, v in asdict(self).items()}, indent=1) + "\n")
+
+
+def load(path: Path = PATH) -> Calibration:
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return Calibration()
+    known = {f.name for f in fields(Calibration)}
+    return Calibration(**{k: v for k, v in data.items() if k in known})
+
+
+def settings_with(settings, **changes) -> str:
+    """A settings write that changes only `changes` and keeps everything else as the projector reported it
+    (settings are saved on the projector, so a write must never reset what it didn't mean to)."""
+    from .protocol import settings_command
+
+    values = dict(dmx_address=settings.dmx_address, channel=settings.channel, display_size=settings.display_size,
+                  xy=settings.xy, red=settings.red, green=settings.green, blue=settings.blue, light=settings.light,
+                  cfg=settings.cfg, power=settings.power)
+    values.update(changes)
+    return settings_command(**values, cmd_new_type=False)

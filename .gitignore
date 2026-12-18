@@ -10,6 +10,9 @@ shows/settings_local.py
 logos/
 *.svg
 
+# Your room: how big the picture is and where it sits (lightelf/calibration.py)
+calibration.json
+
 # Private recordings and device data: webcam footage, BLE probe dumps, show logs
 captures/
 probe-results/

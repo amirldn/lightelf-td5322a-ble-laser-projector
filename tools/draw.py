@@ -13,6 +13,7 @@ import asyncio
 import sys
 from pathlib import Path
 
+from lightelf import calibration
 from lightelf import art
 from lightelf.client import LaserClient
 from lightelf.protocol import draw_points_command, power_command
@@ -37,7 +38,7 @@ async def send(address: str, frames, hold: float) -> None:
         print(f"Unlocked: device_type={reply.device_type} version={reply.version}")
         await laser.send(power_command(True, cmd_new_type=False))
         for i, (name, points) in enumerate(frames):
-            command = draw_points_command(points, cmd_new_type=False)
+            command = draw_points_command(calibration.load().apply(points), cmd_new_type=False)
             print(f"Drawing {name}: {len(points)} points, {len(command) // 2} bytes")
             await laser.send(command)
             if i < len(frames) - 1:

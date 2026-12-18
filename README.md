@@ -227,6 +227,13 @@ LOGO_MARK = "my-logo.svg"
 
 Without a logo, the shows draw a placeholder knot.
 
+**Fit it to your wall.** Projector far from the wall, or tilted? `tools.calibrate` puts a test pattern up
+(a box around the show area, a cross in the middle, an arrow pointing up) and lets you shrink, move, rotate and
+keystone it: `.venv/bin/python -u -m tools.calibrate --address <id> --interactive`, then type `size 60`,
+`kv 0.1`, `save`. `size` is the projector's own display size, so it shrinks everything, built-in graphics too,
+and stays sharp; position, rotation and keystone straighten our own drawings. Saved to `calibration.json` (your
+room, not in git), and every show uses it from then on.
+
 **Follow the music.** Play Spotify on the same Mac and the night follows it: when a song that has a show starts
 (`shows/songs.py` lists them by Spotify track id, or matches title and artist), that show takes over the wall in
 time with the song, from wherever the song is, through skips, scrubs and pauses. The set list fills in between
@@ -283,7 +290,14 @@ A second one, `shows/run.py`, is written to *Run!* by MPH, featuring Chris Loren
 themselves in as they are sung, and the count into each drop lands a number on every counted syllable. It wants
 `music/run.mp3` and `music/run-lyrics.txt`; add `--song run` to either tool.
 
-To write one for another song, measure its grid first (`pip install librosa` once):
+**A show for any song, automatically.** For the rest of a playlist there is a lighter tier: put the song at
+`music/<slug>.mp3` (and its lyrics page at `music/<slug>-lyrics.txt` if you like) and run
+`.venv/bin/python -u -m tools.lite --new <slug> --render`. It measures the tempo, downbeat, drops and vocal
+phrases, builds a show from the look library (pictures and words on the sung lines, risers and blackouts into the
+drops, credits at the end), checks it and renders a preview. `--all` does every song in `music/` that has no show.
+It needs `pip install librosa` once.
+
+To score one by hand instead, measure its grid first:
 `.venv/bin/python -u -m tools.beatgrid your-song.mp3` prints the tempo, the first beat and a per-bar bass / mids /
 highs map, where the drops and breakdowns stand out.
 

@@ -26,7 +26,7 @@ import math
 import time
 from dataclasses import dataclass, field
 
-from . import art, native
+from . import art, calibration, native
 from .client import COMMAND_GAP_SECONDS, DEFAULT_WRITE_DELAY, WRITE_CHUNK_SIZE
 from .protocol import draw_points_command, mode_command, parse_draw_block
 
@@ -199,6 +199,9 @@ def _frame_problems(cue: Cue) -> list[str]:
     return problems
 
 
+_ROOM = calibration.load()     # where this room's wall is (calibration.json; identity when there is none)
+
+
 def encode(cue: Cue, *, draw_mode_switch: bool = False, after_builtin: bool = True) -> Cue:
     """Encode one cue's commands and validate it (frames only). Raises ShowError.
 
@@ -209,7 +212,7 @@ def encode(cue: Cue, *, draw_mode_switch: bool = False, after_builtin: bool = Tr
         cue.commands = []
         if draw_mode_switch and after_builtin:
             cue.commands.append(mode_command(mode="draw"))
-        cue.commands.append(draw_points_command(cue.points, cnf_values=cue.cnf, cmd_new_type=False))
+        cue.commands.append(draw_points_command(_ROOM.apply(cue.points), cnf_values=cue.cnf, cmd_new_type=False))
         problems = _frame_problems(cue)
         if problems:
             raise ShowError(f"{_when(cue.at)} {cue.label}: " + "; ".join(problems))

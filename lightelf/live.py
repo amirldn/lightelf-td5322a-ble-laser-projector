@@ -175,6 +175,21 @@ class SimLink:
         await self.clock.sleep(0.1)  # reply
 
 
+async def apply_size(client) -> None:
+    """Set the projector's display size to the room's calibration (calibration.json), if it says one and the
+    projector isn't already there. Every other setting is written back exactly as the projector reported it."""
+    from . import calibration
+    from .protocol import parse_device_state
+
+    room = calibration.load()
+    if room.size is None:
+        return
+    _, raw = await client.query()
+    settings = parse_device_state(raw).settings
+    if settings is not None and settings.display_size != room.size:
+        await client.send(calibration.settings_with(settings, display_size=max(10, min(100, int(room.size)))))
+
+
 class BleLink:
     """The real projector, via LaserClient. Imported lazily: nothing touches Bluetooth until open()."""
 
@@ -204,6 +219,7 @@ class BleLink:
             if reply.device_type != 0:
                 raise SystemExit(f"device_type={reply.device_type}: only type 0 supported")
             await client.send(power_command(True, cmd_new_type=False))
+            await apply_size(client)
         except BaseException:
             await client.__aexit__(None, None, None)
             raise

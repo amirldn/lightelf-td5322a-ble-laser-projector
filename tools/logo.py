@@ -11,6 +11,7 @@ import argparse
 import asyncio
 from pathlib import Path
 
+from lightelf import calibration
 from lightelf import art
 from lightelf.client import LaserClient
 from lightelf.protocol import draw_points_command, parse_draw_block, power_command
@@ -45,7 +46,7 @@ def main() -> None:
         p.error(f"{args.svg} not found: pass --svg, or set LOGO_DIR / LOGO_MARK in shows/settings_local.py")
 
     points = art.svg_points(str(args.svg), art.COLORS[args.color], size=args.size)
-    command = draw_points_command(points, cnf_values=art.motion_cnf(args.motion), cmd_new_type=False)
+    command = draw_points_command(calibration.load().apply(points), cnf_values=art.motion_cnf(args.motion), cmd_new_type=False)
     assert parse_draw_block(command).point_count == len(points)
     PREVIEW_DIR.mkdir(exist_ok=True)
     preview = PREVIEW_DIR / f"{args.svg.stem}.png"
