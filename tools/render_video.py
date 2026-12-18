@@ -47,6 +47,9 @@ def _attach_scenes():
     show.program = program
 
 
+ZOOM_LOOP = 0.9   # seconds per loop of a drawn frame's size animation (cnf 5 below 128); a guess until filmed
+
+
 def speed(v: int) -> float:
     """Firmware motion value 128..255 -> radians per second (roughly what the webcam showed)."""
     return 0.6 + 7.0 * max(0, v - 128) / 127
@@ -61,7 +64,11 @@ def frame_lines(points, cnf, t):
     scale = 1.0 - 0.6 * size / 255
     if zoom >= 128:
         scale *= 0.62 + 0.38 * (0.5 + 0.5 * math.sin(speed(zoom) * t))
-    ang = speed(rot) * t if rot >= 128 else 0.0
+    elif zoom:   # FINDINGS section 4: ~30 grows from a point on a loop, ~70 shrinks on a loop, ~110 pulses
+        loop = (t / ZOOM_LOOP) % 1.0
+        scale *= max(0.03, loop) if zoom < 50 else max(0.03, 1 - loop) if zoom < 90 else \
+            0.62 + 0.38 * (0.5 + 0.5 * math.cos(2 * math.pi * loop))
+    ang = speed(rot) * t if rot >= 128 else math.pi / 2 * rot / 32
     cx = math.cos(speed(vspin) * t) if vspin >= 128 else 1.0
     cy = math.cos(speed(hspin) * t) if hspin >= 128 else 1.0
     amp = 40 * warp / 255
@@ -151,9 +158,14 @@ def program_lines(scene, t, t_cue):
     visible = len(pts)
     if ch.get("draw", 0) >= 128:
         visible = int(len(pts) * ((speed(ch["draw"]) * t_cue / (2 * math.pi)) % 1.0)) + 1
+    wave = ch.get("wave", 0)
+    amp = 8 + 34 * (wave - 128) / 127 if wave >= 128 else 0
     out, prev = [], None
     for i, p in enumerate(pts[:visible]):
         x, y = p[0] * 0.8 * scale * fx, p[1] * 0.8 * scale * fy
+        if amp:   # wobbly lines: a travelling ripple across the picture
+            x, y = (x + amp * math.sin(y / 60 + speed(wave) * 1.6 * t_cue),
+                    y + amp * math.sin(x / 60 + speed(wave) * 1.6 * t_cue))
         x, y = x * math.cos(ang) - y * math.sin(ang) + ox, x * math.sin(ang) + y * math.cos(ang) + oy
         colour = program_colour(ch.get("color", 80), p[2], i, t_cue) if p[2] else 0
         if ch.get("flow", 0) >= 128 and colour:
@@ -279,7 +291,7 @@ def haze_view(sq, t: float, rays: int = 1400, steps: int = 150):
         ys, xs = np.nonzero(lum > 0.3)
         if len(xs):
             if len(xs) > rays:
-                pick = np.random.default_rng(int(t * 20)).choice(len(xs), rays, replace=False)
+                pick = np.random.default_rng(int(t * 20) % 2 ** 32).choice(len(xs), rays, replace=False)
                 ys, xs = ys[pick], xs[pick]
             colour = wall[ys, xs]                                            # (N, 3)
             s = np.linspace(0.02, 1.0, steps, dtype=np.float32)[None, :]
@@ -311,7 +323,9 @@ def clock(seconds_from_midnight: float) -> str:
     return f"{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}"
 
 
-def render(cues, t0, t1, out: Path, fps: int = 20, header=None, haze: bool = False):
+def render(cues, t0, t1, out: Path, fps: int = 20, header=None, haze: bool = False, trace_in: bool = False):
+    """trace_in: show a drawn frame arriving (the projector draws the part it has while the rest is still on the
+    wire, FINDINGS section 1), so a frame writes itself in over its send time and lands complete on its beat."""
     cues = sorted(cues, key=lambda c: c.at)
     font = ImageFont.load_default(size=18)
     small = ImageFont.load_default(size=14)
@@ -329,14 +343,21 @@ def render(cues, t0, t1, out: Path, fps: int = 20, header=None, haze: bool = Fal
         cue = cues[idx] if idx >= 0 else None
         t_cue = t - cue.at if cue else 0.0
         still = cue is None or cue.kind == show.BLACKOUT or (
-            cue.kind == show.FRAME and not any(v >= 128 for v in (cue.cnf or [])) and not (cue.cnf or [0] * 13)[11])
+            cue.kind == show.FRAME and not any(v >= 128 for v in (cue.cnf or [])) and not (cue.cnf or [0] * 13)[11]
+            and not (cue.cnf or [0] * 13)[5])
+        arriving = None
+        if trace_in and idx + 1 < len(cues):
+            nxt = cues[idx + 1]
+            if nxt.kind in (show.FRAME, show.BLACKOUT) and nxt.send_start <= t:
+                share = (t - nxt.send_start) / max(nxt.seconds, 1e-6)
+                arriving, still = nxt.points[:int(len(nxt.points) * share)], False
         sign = "-" if t < 0 else "+"
         rel = abs(t)
         head = header(t) if header else f"{clock(t)}   T{sign}{int(rel // 60)}:{int(rel % 60):02d}"
         key = (idx, None if still else round(t_cue * fps), head, f if haze else None)
         if key != cache_key:
             canvas = Image.new("RGB", (W, H), (4, 4, 8))
-            sq = laser_square(cue, t_cue)
+            sq = laser_square(cue, t_cue) if arriving is None else draw_lines(frame_lines(arriving, None, 0.0))
             if haze:
                 canvas.paste(haze_view(sq, t), (0, 0))
             elif sq is not None:
@@ -376,11 +397,17 @@ def signage_reel(gap: float = 2.0):
     return cues, t
 
 
-def render_song(fps: int = 20, haze: bool = False):
-    """The Delilah show from the song's first sample to its end, then the song muxed in as the soundtrack."""
+def render_song(fps: int = 20, haze: bool = False, lyrics: Path | None = None, start: float | None = None,
+                until: float | None = None):
+    """The Delilah show from the song's first sample to its end, then the song muxed in as the soundtrack.
+    lyrics: a text file of lines for the show's vocal-phrase slots (as DELILAH_LYRICS in shows/settings_local.py);
+    the render is then saved as delilah-lyrics*.mp4. start/until: render only that part of the song (a clip)."""
     from shows import delilah
-    cues = delilah.cues()
-    tag = "-haze" if haze else ""
+    cues = delilah.cues(lyrics.read_text() if lyrics else None)
+    if lyrics:
+        print(delilah.slot_report(lyrics.read_text()))
+    t0, t1 = start or 0.0, min(until or delilah.DURATION, delilah.DURATION)
+    tag = ("-lyrics" if lyrics else "") + ("-haze" if haze else "") + ("-clip" if (t0, t1) != (0.0, delilah.DURATION) else "")
     silent = ROOT / "renders" / f"delilah{tag}-silent.mp4"
     out = ROOT / "renders" / f"delilah{tag}.mp4"
 
@@ -391,12 +418,12 @@ def render_song(fps: int = 20, haze: bool = False):
         return f"Delilah   {int(t // 60)}:{int(t % 60):02d}   {bar_beat}   {name}"
 
     print(f"Rendering Delilah: {len(cues)} cues, {delilah.DURATION:.0f} s -> {silent}")
-    render(cues, 0, delilah.DURATION, silent, fps, header=head, haze=haze)
+    render(cues, t0, t1, silent, fps, header=head, haze=haze, trace_in=True)
     song = ROOT / delilah.AUDIO
     if not song.is_file():
         print(f"No {song}: kept the silent video only.")
         return silent
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(silent), "-i", str(song), "-map", "0:v", "-map",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(silent), "-ss", f"{t0:.3f}", "-i", str(song), "-map", "0:v", "-map",
                     "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
                     str(out)], check=True)
     print(f"Saved {out} (with the song)")
@@ -413,6 +440,7 @@ def main(argv=None):
     p.add_argument("--haze", action="store_true", help="show the beams in the air, as in a hazy room")
     p.add_argument("--delilah", action="store_true", help="render the Delilah music show, with the song if "
                                                          "music/delilah.mp3 is there")
+    p.add_argument("--lyrics", type=Path, help="with --delilah: a text file of your own lines for the vocal phrases")
     a = p.parse_args(argv)
     _attach_scenes()
     if a.signage:
@@ -423,13 +451,13 @@ def main(argv=None):
         print(f"Saved {out}")
         return
     if a.delilah:
-        return render_song(a.fps, a.haze)
+        return render_song(a.fps, a.haze, a.lyrics, a.start, a.until)
     from shows import nye_countdown
     cues = nye_countdown.cues()
     t0 = a.start if a.start is not None else min(c.at for c in cues) - 2
     t1 = a.until if a.until is not None else max(c.at for c in cues) + 20
     print(f"Rendering {len(cues)} cues, {t1 - t0:.0f} s at {a.fps} fps -> {a.out}")
-    render(cues, t0, t1, a.out, a.fps)
+    render(cues, t0, t1, a.out, a.fps, haze=a.haze)
     print(f"Saved {a.out}")
 
 

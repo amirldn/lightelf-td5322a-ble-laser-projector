@@ -17,6 +17,16 @@ Wayfinding signage (shows/signage.py) is personalised here too: where things are
     CHIP_SIDE = "right"
     CHIP_LOCATION = "BY THE FRONT DOOR"
     SIGNAGE_TEXT = {"draw_go": ("HAVE A", "GO")}      # only the lines you want to change
+
+The Delilah show (shows/delilah.py) can put your own lines on the wall, one per vocal phrase, in order. Long lines
+are split into word groups that land on the beat; `bar 94: ...` pins a line to the phrase at that bar. Check where
+they landed with `.venv/bin/python -m shows.delilah --slots`:
+
+    DELILAH_LYRICS = '''
+    first line
+    second line
+    bar 94: a pinned line
+    '''
 """
 
 from __future__ import annotations
@@ -28,6 +38,8 @@ LOGO_DIR = Path(__file__).resolve().parent.parent / "logos"   # gitignored folde
 LOGO_MARK = "mark.svg"            # the main symbol (the show calls it the "A-Knot")
 LOGO_SIGNATURE = "signature.svg"  # a second, more detailed version of the symbol
 LOGO_WORDMARK = "wordmark.svg"    # a name / wordmark drawn under the symbol in lockups
+
+DELILAH_LYRICS = ""          # your own lines for the Delilah show's vocal phrases (see above); empty = ours only
 
 # --- signage: wayfinding that plays every now and then (shows/signage.py) ------------------------------
 # Sides are as a guest sees them, facing the wall the laser draws on. Single-stroke capitals throughout.

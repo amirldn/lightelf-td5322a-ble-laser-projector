@@ -21,6 +21,22 @@ RED, VIOLET, BLUE, GREEN, OWN = 16, 32, 48, 64, 80
 RAINBOW = (16, 32, 48, 64, 112, 144, 176, 208)
 
 
+def locked(make, count: int, unit: tuple) -> list[Scene]:
+    """A beat-locked list: `count` steps, step i = make(i) -> (group, picture, channels), lasting unit[i % len(unit)]
+    seconds (tenths only: the firmware's clock). Rotated so step 0 is what plays first (a list starts at its
+    second scene). shows/delilah.py locks these to a song, shows/reel.py to a 120 BPM pulse."""
+    steps = []
+    for i in range(count):
+        group, picture, channels = make(i)
+        steps.append(Scene(group, picture, unit[i % len(unit)], channels))
+    return steps[-1:] + steps[:-1]
+
+
+def hold(group: str, picture: int, **channels) -> list[Scene]:
+    """One look, held until the next cue (no stepping)."""
+    return [Scene(group, picture, 25.5, channels)]
+
+
 def heartbeat() -> list[Scene]:
     """A red heart that beats lub-dub at ~70 bpm."""
     heart = lambda size, s: Scene("arcs", 39, s, {"color": RED, "size": size})

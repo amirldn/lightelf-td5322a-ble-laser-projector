@@ -91,9 +91,10 @@ def analyse(path: str, audio_path: str | None = None, marks=None, bpm: float | N
     lit_motion = np.where(lit_n > 20, (d * lit).sum((1, 2)) / np.maximum(lit_n, 1), 0.0)
     t = (np.arange(len(diff)) + 1) / rate
     dur = len(v) / rate
-    floor = max(6.0, float(np.percentile(diff, 70)))
-    ev = t[peaks(diff, floor)]
-    big = t[peaks(diff, max(25.0, float(np.percentile(diff, 92))))]
+    # Events and strobe hits are counted on the per-lit-pixel motion, so a render that is mostly black margin
+    # registers the same visible changes as a full-frame phone clip.
+    ev = t[peaks(lit_motion, max(10.0, float(np.percentile(lit_motion, 70))))]
+    big = t[peaks(lit_motion, max(30.0, float(np.percentile(lit_motion, 92))))]
 
     dark = lum < max(6.0, float(np.percentile(lum, 5)) + 2)
     blackouts, s = [], None

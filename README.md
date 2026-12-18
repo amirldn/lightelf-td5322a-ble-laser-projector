@@ -176,8 +176,9 @@ combinations make looks none of them makes alone. Also try `seq:tick_tock`, `seq
 
 Shows are lists of timed cues. Try them on a **fake laser** first: these runs print what would happen and need no projector.
 
-**The New Year's Eve countdown** is a 6-minute piece: sunset, a building countdown, a fake ending, a blackout,
-then the big reveal at midnight.
+**The New Year's Eve countdown** is a 14-minute piece on a 120 BPM pulse: one beam that multiplies into a
+lattice, a countdown in cool colours only, half a second of black, a white star on midnight, then colour, a
+logo framed by beams, a fake ending and the real finale.
 
 ```bash
 .venv/bin/python -u -m tools.countdown                                  # timeline + preview images

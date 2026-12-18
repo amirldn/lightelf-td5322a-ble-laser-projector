@@ -131,6 +131,30 @@ def program(at: float, label: str, scene, **live) -> Cue:
     return cue
 
 
+def is_program(cue: Cue) -> bool:
+    return cue.motion.startswith("program")
+
+
+def chain(cues: list[Cue]) -> list[Cue]:
+    """A Program list that follows another needs no mode switch: send the list alone, so the new look starts the
+    moment it lands, on its beat (with the switch after it, the list could take effect ~0.5 s early). It is also
+    ~0.5 s quicker to send, which is what lets beat-locked lists follow each other closely."""
+    cues = sorted(cues, key=lambda q: q.at)
+    for prev, cue in zip(cues, cues[1:]):
+        if is_program(cue) and is_program(prev):
+            cue.commands = cue.commands[:1]
+    return cues
+
+
+def standalone(cue: Cue) -> list[str]:
+    """The commands that show `cue` whatever came before it: a chained Program list gets its mode switch back
+    (for a show started part-way through, or a look re-sent after a reconnect)."""
+    if is_program(cue) and len(cue.commands) == 1:
+        from lightelf.program import enter_command
+        return cue.commands + [enter_command()]
+    return cue.commands
+
+
 def blackout(at: float, label: str = "blackout", **live) -> Cue:
     """An empty frame (two blanked points): instant darkness, galvos parked at centre."""
     return Cue(at, BLACKOUT, label, points=[], motion="dark", **live)
@@ -297,7 +321,7 @@ async def play(laser, cues: list[Cue], clock: ShowClock, log=print) -> None:
         last_past = cues[first - 1]
         if upcoming[0].send_start - now > last_past.seconds + COMMAND_GAP_SECONDS + 0.2:
             log(f"catch-up: re-sending {last_past.label!r}")
-            for command in last_past.commands:
+            for command in standalone(last_past):
                 await laser.send(command)
     for n, cue in enumerate(upcoming, 1):
         await clock.sleep_until(cue.send_start)

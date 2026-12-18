@@ -15,7 +15,7 @@ from pathlib import Path
 
 from lightelf import sheet, show
 from lightelf.program import scenes_command
-from shows import beams, choreo, geometry, scenes
+from shows import beams, choreo, geometry, reel, scenes
 
 OUT = Path(__file__).resolve().parent.parent / "previews" / "library"
 
@@ -35,6 +35,9 @@ def library() -> dict[str, list[show.Cue]]:
     sheets["looks-geometry"] = [show.encode(show.frame(0, name, *geometry.look(name)[:2])) for name in geometry.LOOKS]
     sheets["looks-haze"] = [show.encode(show.frame(0, name, f(), beams.MOTIONS[m])) for name, (f, _, m) in beams.LOOKS.items()]
     sheets["sequences"] = [show.program(0, f"seq:{name}", choreo.scenes(name)) for name in choreo.SEQUENCES]
+    sheets["looks-reel"] = [show.encode(show.frame(0, name, f(), m)) for name, (f, _, m) in reel.LOOKS.items()] + \
+                           [_cue(f"wall show {n}: {step.label}", step) for n, step in enumerate(reel.wall_show(), 1)]
+    sheets["sequences-reel"] = [show.program(0, f"reel:{name}", build()) for name, (build, *_) in reel.SEQUENCES.items()]
     for name, scene in scenes.SCENES.items():
         steps = scene.build("ice")
         sheets.setdefault(f"scenes-{scene.kind}", []).extend(
@@ -50,7 +53,7 @@ def main() -> None:
     frames = sum(1 for cues in sheets.values() for c in cues if c.kind == show.FRAME)
     programs = sum(1 for cues in sheets.values() for c in cues if c.kind == show.BUILTIN)
     print(f"{len(scenes.SCENES)} scenes, {len(choreo.SEQUENCES)} sequences, {len(geometry.LOOKS)} geometry looks, "
-          f"{len(beams.LOOKS)} haze looks: {frames} frames and {programs} Program lists all valid.")
+          f"{len(beams.LOOKS)} haze looks, {len(reel.LOOKS)} + {len(reel.SEQUENCES)} reel looks: {frames} frames and {programs} Program lists all valid.")
     if args.check:
         return
     for name, cues in sheets.items():

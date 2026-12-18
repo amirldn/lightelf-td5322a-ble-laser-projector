@@ -22,6 +22,7 @@ practice that no page we read documents.
 4. **Save something.** Hold the strongest looks for one climax so they land as a surprise.
    [Ticket Fairy](https://www.ticketfairy.com/blog/kinetic-festival-lighting-without-chaos-movement-cues-for-drops)
    → Multi-colour "jump", fireworks and the rainbow 2027 are tagged `reserved` and appear only after midnight.
+   The countdown itself is blue, cyan, white and violet until 00:00:01.
 5. **One big reveal, designed first.** Anyma's Sphere show was built around a slow wall that opens.
    [Cool Hunting](https://coolhunting.com/culture/interview-alexander-wessely-on-the-end-of-genesys)
    → Ours is the ring: it closes for ten minutes, the room goes dark, and at zero it bursts outward.
@@ -56,7 +57,8 @@ practice that no page we read documents.
 13. **Know the aerial vocabulary**: hot beams, fans, tunnels (a circle), sheets (a line), and **liquid sky**, the
     haze swirling inside a sheet. Sheets work as a "false ceiling" that can rise and fall. Haze is non-negotiable.
     [Pangolin](https://pangolin.com/blogs/news/types-of-laser-shows)
-    → `shows/beams.py` and the on-device sequences in `shows/choreo.py` (blade, lighthouse, tunnel run, harp…).
+    → `shows/beams.py`, the on-device sequences in `shows/choreo.py` (blade, lighthouse, tunnel run, harp…) and the
+    beat-locked beams, lattices and framed-logo looks in `shows/reel.py`.
     Slow or still planes let the haze do the moving.
 14. **Graphics and aerials are different modes; cut between them, don't mix.** (Pangolin.) "Two well-chosen
     effects look better than all five at once." *(vendor help page, not read in full)*
@@ -77,13 +79,13 @@ practice that no page we read documents.
     → "10:00" and "5:00" markers; the party title opens the last three minutes; the ring closes step by step.
 18. **Midnight is a stacked hit.** At zero the numerals light, confetti drops and fireworks start together, then
     familiar music. (Same source.)
-    → Burst → rings bloom outward → HAPPY NEW YEAR → gold 2027 → firework volleys, all inside 25 s.
+    → Half a second of black → a white star → every colour → HAPPY NEW YEAR → rainbow rings → gold 2027, inside 20 s.
 19. **Seed the evening.** Sydney runs a 9 pm show and timed light segments before the midnight show.
     (Sydney NYE.) → Hours-to-go anchors, plus short "ring" stings on the hour that preview the motif.
 20. **Fireworks grammar: opening, body, false finale, grand finale**, in single-colour sections with pauses, the
     biggest last. [Epic Fireworks](https://epicfireworks.com/blogs/news/the-ultimate-guide-to-at-home-firework-displays-part-fifteen-diy-choreography),
     [NRPA](https://nrpa.org/parks-recreation-magazine/2019/december/anatomy-of-a-great-fireworks-display) *(NRPA: snippet only)*
-    → The celebration is four volleys (gold, red, cool, white), a false end card, then the real finale.
+    → Shells, the beat-locked beams in colour, the wall show, a white finish, a false end card, then the real finale.
 21. **Be on time.** People notice a countdown that is two seconds out (see `countdown-design.md`, principle 6).
     → Every hard cue is scheduled to *finish* sending on its beat; the engine refuses overlaps.
 22. **Darkness just before zero.** *(Unsourced; universal practice.)* → 3 s of black before "10".

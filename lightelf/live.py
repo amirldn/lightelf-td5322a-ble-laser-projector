@@ -402,7 +402,7 @@ class LiveRunner:
         if id(cue) in self.landed or not still_relevant:
             return
         if show.fits_before(cue, now, self._next_hard()):
-            if await self._send(cue.commands):
+            if await self._send(show.standalone(cue)):
                 self.landed.add(id(cue))
                 self._record(cue, "catch-up", self.clock.now() - cue.at)
 

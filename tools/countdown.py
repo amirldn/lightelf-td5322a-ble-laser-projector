@@ -48,8 +48,8 @@ def print_timeline(cues: list[show.Cue], midnight: float) -> None:
     frames = [c for c in cues if c.points]
     print(f"\n{len(cues)} cues, {show.when(cues[0].send_start)} to {show.when(cues[-1].at)} "
           f"({cues[-1].at - cues[0].send_start:.0f} s). Tightest slack {tight.slack:.2f} s before "
-          f"{show.when(tight.at)} {tight.label!r}. Largest frame {max(len(c.points) for c in frames)} points, "
-          f"max |coord| {max(art.frame_bounds(c.points) for c in frames)}.")
+          f"{show.when(tight.at)} {tight.label!r}. Largest frame {max((len(c.points) for c in frames), default=0)} points, "
+          f"max |coord| {max((art.frame_bounds(c.points) for c in frames), default=0)}.")
 
 
 def write_previews(cues: list[show.Cue]) -> Path:
@@ -144,6 +144,8 @@ def main() -> None:
 
     selected = [c for c in nye_countdown.cues()
                 if (args.start is None or c.at >= args.start) and (args.until is None or c.at <= args.until)]
+    if selected:   # a part-show may open on a chained Program list: give it its mode switch back
+        selected[0].commands = show.standalone(selected[0])
     try:
         cues = show.build(selected, draw_mode_switch=args.draw_mode_switch)
     except show.ShowError as error:

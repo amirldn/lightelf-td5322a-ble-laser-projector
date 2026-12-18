@@ -51,6 +51,42 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
 9. **On the real laser**, only when the user asks: `tools.music --send --address ...` from the Bluetooth-enabled
    Terminal tab. If they use Bluetooth speakers, measure the speaker lag once and pass `--audio-delay`.
 
+## The kit: `shows/motion.py`
+
+Build a new song on this kit rather than from scratch. `shows/delilah.py` scores a whole song with it.
+
+- **Beat-locked lists.** `Grid(bpm, first_beat)` carries the tempo. `Grid.fit(patterns, beats)` spreads any
+  number of steps over any number of beats, snapping each boundary to the true time (under 50 ms of drift
+  inside a list). `Grid.riser(lit, beats)` is an accelerating on/off strobe (0.3 s down to 0.1 s) for builds.
+  `Grid.budget(beats)` gives the largest frame that arrives in time.
+- **22 beam patterns** that move on their own: `beam`, `twin`, `sweep`, `fan_scan`, `lattice`, `weave`,
+  `curtain`, `tunnel`, `star_strobe`, `scissor`, `pinwheel`, `rails`, `gate_rush`, `star_chase`, `iris`,
+  `ladder`, `orbit`, `cross_click`, `bloom`, `liquid`, `spiral`, `burst`. Each takes two colours and a
+  variant `k`.
+  - Wrap them in `busy(...)` (adds scanning, zoom or twist), `strobe(...)` (on/off at a third of a beat),
+    `rainbow(...)`, `tint(...)` or `take_away(...)` (strip back before a drop).
+  - Benchmarked one bar each, step-only patterns scored 8-18 lit motion; with motion channels added, 22-52.
+- **Text** has three parts:
+  - `lettering(text, font, scheme, ...)`: per-letter colour `SCHEMES` (ice, dusk, sunset, rainbow...), fonts
+    from `lightelf/fonts`.
+  - `STYLES`: 17 entrances: write, words, stack, coin, wave, roll, grow, tilt, chase, spin, tumble, zoom, beams,
+    hit, echo, pulse, whisper.
+  - `Looks`: rotates style, font and colour so no two text moments match.
+- **Shape-preserving thinning.** `shape_fit`/`hard_fit` drop the points that matter least to each letter.
+  Thinning evenly across a line turned every O into a V.
+- **Lyrics.** `parse_lyrics` and `slots` live in `shows/delilah.py` (move them into the kit when a second song
+  needs them). They read a raw Genius copy, and `python -m shows.delilah --slots --no-words` prints where
+  each line landed.
+
+## Lessons from the Delilah rebuild
+
+- **A full line of text costs about 1.25 s to send**, and the projector draws it in as it arrives. So:
+  - give anything that must be read, above all the artist credits, **two bars**, not one;
+  - keep text frames to about 110 points where you can;
+  - alternate long repeated lines with beam bars rather than writing them every bar (motion beats repetition).
+- **Script and cursive fonts only survive on short words.** Long lines fall back to the plain font.
+- **Look at the frames as well as the numbers.** The motion figures were fine while every O was a V.
+
 ## Design rules that made the difference
 
 These come from measuring a reference show frame by frame against its own audio, and from a show the user
@@ -95,17 +131,22 @@ called boring. The detail is in `references/reel-lessons.md`.
   can carry firmware motion too, but each is a full send (about 1 s for a big frame), so put them on phrase
   boundaries.
 
-## Words and lyrics
+## Words, lyrics and credits
 
-Lyrics are the user's to supply. Don't fetch, transcribe or write out a song's lyrics in any file, message or
-test, because that reproduces copyrighted text. Two things are fine:
-- Use the song's **title** words, plus words of our own (2027, the party name from settings).
-- Give the user **lyric slots**: a `<SONG>_LYRICS` block in `shows/settings_local.py` that they paste lines
-  into, one per vocal phrase, in order. The show fills the vocal phrases it detected, in that order, splits
-  long lines into on-beat word groups, and styles each one differently.
+Lyrics are the user's to supply. Don't fetch, transcribe or type out a song's lyrics yourself: that would be
+reproducing copyrighted text. Ask the user to upload them as a text file (a raw copy from Genius is ideal),
+alongside the MP3. Copy that file unchanged to `music/<song>-lyrics.txt`, which is gitignored. The show's parser
+reads it at runtime:
+- `[Section: singer]` headers anchor lines to the song's sections.
+- `(ad-libs)` get a whisper style.
+- Repeats of a line get a different style each time and build towards the next drop.
+- Genius page clutter is skipped: the "… Lyrics" title, contributor counts, "Embed", "You might also like".
 
-Find the vocal phrases from the audio's structure (where the mid-band harmonic energy and the arrangement
-change), not from the words.
+The words never go into code, tests, docs or tracked files. Refer to lines by section and index.
+Without a lyrics file, use the song's **title** words plus words of our own (2027, the party name from settings).
+
+**Credit the artists** in the outro before the final blackout (artist and featured vocalist), animated in the
+show's style. The user sends these videos to the artists.
 
 ## Before calling it done
 
