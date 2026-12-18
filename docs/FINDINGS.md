@@ -183,3 +183,8 @@ Phone-camera exposure exaggerates brightness and smears motion. Judge shapes and
   Disturb, and resync the wall clock (`lightelf/live.py` does this).
 - Built-in effects are one ~110-byte mode command (~0.2 s). A 1-scene Program list is 26 bytes. A full
   160-point frame takes ~1.3 s. Plan cue timing around these.
+- **Bluetooth speakers or amplifiers hide the projector.** While the Mac streams music over Bluetooth, its BLE
+  scans miss most devices: the projector didn't show up in 25 s of scanning, then appeared straight away
+  (signal -44) once the music was paused. Connect to the laser *before* starting the music. Once connected, the
+  link held for a whole song (194 cues, median +0.01 s from their beats). The sound itself came out 0.46 s after
+  Spotify's position; measure your own setup with `tools.latency`.
