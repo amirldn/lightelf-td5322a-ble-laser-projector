@@ -1,32 +1,42 @@
 """The music shows, by name: `tools.render_video --song run`, `tools.music --song delilah`.
 
-A song module gives TITLE, ARTIST, AUDIO (the private MP3's path), DURATION, BPM, BAR0, BAR, SECTIONS, and the
-functions cues(lyrics=None), where(seconds) and slot_report(lyrics, words). shows/delilah.py and shows/run.py are
-the two to copy from. SPOTIFY maps a Spotify track id to the show that plays when that track is playing
-(lightelf/music.py); a track not listed is also matched by title and artist.
+Two tiers. A bespoke show is a module scored by hand (shows/delilah.py and shows/run.py are the two to copy
+from). A lite show is an entry in shows/lite_songs.json, built by rule from the song's analysis and the look
+library (shows/lite.py, `python -m tools.lite <slug>`). Either way `load(name)` gives TITLE, ARTIST, AUDIO (the
+private MP3's path), DURATION, BPM, BAR0, BAR, SECTIONS, and the functions cues(lyrics=None), where(seconds) and
+slot_report(lyrics, words). SPOTIFY maps a Spotify track id to the show that plays when that track is playing
+(lightelf/music.py); a track not listed is also matched by title and artist, a bespoke show before a lite one.
 """
 
 from __future__ import annotations
 
 import importlib
+import json
 import re
+from pathlib import Path
 
-SONGS = {"delilah": "shows.delilah", "run": "shows.run"}
+BESPOKE = {"delilah": "shows.delilah", "run": "shows.run"}
+LITE = json.loads(Path(__file__).with_name("lite_songs.json").read_text())      # slug -> its few settings (shows/lite.py)
+SONGS = {**BESPOKE, **{slug: "shows.lite" for slug in LITE if slug not in BESPOKE}}
 
 # Spotify track id (the part after open.spotify.com/track/) -> show name
 SPOTIFY = {
+    **{entry["spotify"]: slug for slug, entry in LITE.items() if entry.get("spotify")},
     "16iHE1uKRvAKd1Mt13udlV": "run",          # MPH, EV, Chris Lorenzo - Run
-    "0Ftrkz2waaHcjKb4qYvLmz": "delilah",      # Fred again.., Delilah Montagu - Delilah (pull me out of this)
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)
 
 
 def load(name: str):
-    """The show module for a song name."""
+    """The show for a song name: a bespoke show's module, or a lite song (which needs its analysis: FileNotFoundError
+    without one)."""
     if name not in SONGS:
         raise SystemExit(f"No music show called {name!r}. There are: {', '.join(SONGS)}")
-    return importlib.import_module(SONGS[name])
+    if name in BESPOKE:
+        return importlib.import_module(BESPOKE[name])
+    from . import lite
+    return lite.song(name)
 
 
 def _norm(text: str) -> str:
@@ -40,7 +50,12 @@ class Library:
     def __init__(self, names=None, log=print) -> None:
         from lightelf.music import SongShow
         self.log = log
-        self.modules = {name: load(name) for name in (names or SONGS)}
+        self.modules = {}
+        for name in (names or SONGS):
+            try:
+                self.modules[name] = load(name)
+            except FileNotFoundError as missing:           # a lite song whose audio was never analysed on this machine
+                log(f"music    {missing}")
         self.shows = {name: SongShow(name, m.TITLE, m.cues()) for name, m in self.modules.items()}
 
     def name_for(self, state) -> str | None:

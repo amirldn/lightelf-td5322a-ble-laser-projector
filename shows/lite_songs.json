@@ -1,0 +1,38 @@
+{
+ "run-lite": {
+  "title": "Run!",
+  "artist": "MPH",
+  "credits": [
+   "MPH",
+   "CHRIS LORENZO & EV"
+  ],
+  "audio": "music/run.mp3",
+  "palette": "jungle",
+  "seed": 1,
+  "sung": [
+   [
+    8,
+    24
+   ],
+   [
+    56,
+    64
+   ],
+   [
+    72,
+    76
+   ]
+  ]
+ },
+ "delilah-lite": {
+  "title": "Delilah (pull me out of this)",
+  "artist": "Fred again..",
+  "audio": "music/delilah.mp3",
+  "palette": "ice",
+  "seed": 1,
+  "credits": [
+   "FRED AGAIN..",
+   "DELILAH MONTAGU"
+  ]
+ }
+}

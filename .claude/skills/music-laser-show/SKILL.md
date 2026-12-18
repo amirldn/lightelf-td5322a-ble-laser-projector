@@ -264,6 +264,57 @@ pre-drop hook half a bar early. Measure the singing instead:
   word early.
 - Pin every fixed landing with a test, so later rework can't drift it.
 
+## Lite shows: the playlist tier
+
+A whole playlist cannot be scored by hand, so there are two tiers. **Bespoke** (`shows/delilah.py`, `shows/run.py`)
+is everything above: a storyboard, pictures drawn for the song, every bar placed. **Lite** (`shows/lite.py`) is
+built by rule from a measured analysis and the look library, and is meant to look like a bespoke show that nobody
+storyboarded: a picture and the word on most sung lines, patterns that change every bar or half bar in the drops,
+a riser and a blackout into every drop, the rainbow kept for the biggest one, credits at the end. Reach for it
+first for any new song; promote a song to bespoke only when it deserves a story.
+
+Per song (about 20 s of computer time, plus a look at the result):
+
+1. Put the MP3 at `music/<slug>.mp3` and, if it has words, its Genius page at `music/<slug>-lyrics.txt`.
+2. `.venv/bin/python -u -m tools.lite --new <slug>` (title, artists and Spotify id come from the playlist export in
+   `music/playlist/*.json` if the slug is the track's title, else pass `--title/--artist`). It analyses the song
+   (`tools/analyze_song.py`, cached in `music/analysis/<slug>.json`), builds the show, and checks it. `--all` does
+   this for every MP3 in `music/` that has no show; `--list` says which songs have what.
+3. **Look at `music/analysis/<slug>.png`** (energy per bar, sections, drops, vocal onsets) and at the report. The
+   analysis is right about tempo, downbeat and drops for the songs with hand-fitted grids (within 0.001 BPM and
+   5 ms), but check every new song by eye: a wrong downbeat shifts everything by a beat. Fix it in the song's
+   entry in `shows/lite_songs.json`, never in code: `bpm` (when the tempo is read at a wrong relative), `shift`
+   (beats to move the downbeat), `drops` (bars that are the drops, the last the biggest), `sung` (bar ranges where
+   the lyrics are really sung, when a synth in the voice's band fools the onset finder), then `--force`.
+4. `--render` writes the haze preview with the song (`renders/<slug>-haze.mp4`) and the cue list for the review
+   page (`renders/review/<slug>.json`). Watch it; measure it with `tools.video_sync` like any show.
+5. Tune with the other entry fields, not code: `palette` (ice, ember, jungle, violet, gold), `seed` (another roll
+   of the same rules), `credits` (how the artists read on the wall, each up two bars), `keywords` (words to
+   prefer from a line), `pictures` (`{word: icon name}` for this song's own imagery).
+
+How a lite show is put together (`Composer.build`, in this order, each layer only where the last left room):
+credits and the final dark; for each drop a riser (`fx:riser`, accelerating), 0.75 s of dark and the densest
+frame on the downbeat (a rainbow one for the biggest); the sung lines, read from the lyrics page at runtime: each
+line's key word gets **its pictogram on the vocal onset and the word half a bar later** in rotating fonts,
+colours and entrances (`KEYWORD_ICONS` maps ~350 words to the library's `icon:` looks, `HINT_ICONS` catches
+everyday words; a repeated line shows its next word and the picture's next step; a counted line is fingers);
+lines under a `[Drop]`/`[Chorus]` header and a word sung into the drop land inside the drop; the mark and the
+party name once each in a calm part; then the fill: calm beam and geometry looks every two bars in intros and
+breaks, a climb through the builds, and in drops an 8-bar phrase of beam patterns (busy and strobe wrappers,
+halves, a picture bar that brings the song's own pictures back, a word moment), all picked by `library.find` with
+the seed and never the look just used. Without a lyrics page the title's words and party pictures take the
+word moments.
+
+Rules it enforces (`lite.validate`, and `tests/test_lite.py` on made-up songs): sends in time, 160 points, rainbow
+only in the biggest drop, dark before every drop, no look twice running, no drop still for over two bars,
+credits readable, ends dark; and two things learned on the wall: **no parts timed by waits inside one frame** (a
+counted number or a hit gets its own cue, 0.48 s apart at least) and **no size pulse on a frame replaced within a
+bar and a half** (it is swapped for a gentle warp).
+
+Grow it where every song gains: a word with no picture goes in `KEYWORD_ICONS` (or a new pictogram in
+`shows/icons.py` + the library), a look that reads badly leaves its pool (`lite.pool`). Lyric words never go in
+code, labels or reports: the report names lines by section and number (`--words` prints them to your terminal).
+
 ## Reviewing with the user
 
 Render the show with its song (and `--haze` if the room has haze) and put it on the review page; the

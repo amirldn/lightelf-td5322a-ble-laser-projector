@@ -46,6 +46,22 @@ library.find(kind=("icon", "beam", "reel"), tags={"sting"}, exclude={"strobe"}) 
 cue = library.get(item.id).cues(0, hold=hold)[0]             # the cue the night sends
 ```
 
+### A whole show from the library: lite music shows
+
+`shows/lite.py` builds a complete music show from nothing but library looks and a measured analysis of the song:
+`library.find` by kind, tag and energy for each section (calm looks in intros and breaks, beam patterns and the
+`fx:` wrappers in drops, `text:` entrances for the words, `icon:` pictograms for the words that have one, `logo:`
+looks now and then, credits at the end). One command per song:
+
+```
+.venv/bin/python -u -m tools.lite --new my-song --render     # music/my-song.mp3 -> analysis -> show -> checks -> preview
+.venv/bin/python -u -m tools.lite --all                      # every song in music/ that has no show yet
+```
+
+The song's few settings live in `shows/lite_songs.json`; the song, its lyrics and its analysis stay in the
+gitignored `music/`. A look you add to the library with the right kind, energy and tags is picked up by every
+lite show. The full workflow is in `.claude/skills/music-laser-show/SKILL.md` ("Lite shows: the playlist tier").
+
 ## What every look accepts
 
 Anything a look has no use for is ignored, so the same call works on all of them.
