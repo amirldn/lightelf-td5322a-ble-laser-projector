@@ -206,10 +206,49 @@ def spark(radius: float = 230, y: float = 0, squash: float = 1.0, lean: float = 
     return out
 
 
-def spark_credit(pose: str = "up"):
-    """The spark over the word CLAUDE; pose "bow" dips and tips it forward."""
-    mark = spark(150, y=20, squash=0.55, lean=0.35) if pose == "bow" else spark(170, y=95)
-    return art.combine(mark, words("CLAUDE", "white", 95, y=-200, budget=60))
+def fine_words(msg: str, color: str, height: float, font: str, budget: int, y: float = 0):
+    """Text simplified by shape (Douglas-Peucker, as for SVG logos) rather than by thinning every n-th point,
+    so serif and script lettering keeps its curves inside the point budget."""
+    from lightelf import svg
+    segments = [[[round(x), round(py), C[color]] for x, py in stroke]
+                for stroke in art.text(msg, height=height, y=y, font=font)]
+    fitted = svg.fit_segments_to_point_budget(segments, max_points=budget, steps_per_segment=2, initial_tolerance=0.5)
+    return svg.drawing_to_points(fitted, steps_per_segment=2)
+
+
+def script_lines(top: str, bottom: str, color: str, height: float = 125, budget: int = 156):
+    """Two lines of joined-up script, the budget shared by letter count."""
+    share = round(budget * len(top) / (len(top) + len(bottom)))
+    return art.combine(fine_words(top, color, height, "Script", share, y=80),
+                       fine_words(bottom, color, height, "Script", budget - share, y=-100))
+
+
+def mini_spark(radius: float, x: float = 0, y: float = 0, rays: int = 12):
+    """A small Claude spark drawn as bare rays (two points each), alternating red and yellow."""
+    strokes = art.rays(rays, radius * 0.25, radius, cx=x, cy=y)
+    out = []
+    for i, ray in enumerate(strokes):
+        out += pts([ray], "red" if i % 2 else "yellow")
+    return out
+
+
+def claude_lockup(pose: str = "up"):
+    """The spark beside a serif "Claude", like the wordmark; pose "bow" squashes and tips the spark forward."""
+    height, radius = 102, 55
+    word = fine_words("Claude", "white", height, "Times Roman", 118)
+    xs = [q[0] for q in word]
+    gap = radius * 0.5
+    left = -(2 * radius + gap + max(xs) - min(xs)) / 2
+    if pose == "bow":
+        mark = art.shift(spark(radius, squash=0.55, lean=0.35), left + radius, -radius * 0.25)
+    else:
+        mark = art.shift(spark(radius), left + radius, height * 0.33)
+    return art.combine(art.fit_point_budget(mark, 30), art.shift(word, left + 2 * radius + gap - min(xs), 0))
+
+
+def happy_new_year_card():
+    """The sign-off: a small spark over "Happy New Year" in script."""
+    return art.combine(mini_spark(48, y=150), fine_words("Happy New Year", "yellow", 125, "Script", 134, y=-40))
 
 
 def _hype(start: float) -> list[Cue]:
@@ -227,24 +266,20 @@ def _hype(start: float) -> list[Cue]:
 
 def _credits(start: float) -> list[Cue]:
     """The sign-off, played like film credits: two title cards, a drum-roll of dark, then the spark pops in,
-    spins, bounces, takes its name, bows twice and wishes the room a happy new year. About 26 s."""
+    spins, bounces, stands beside its serif name, takes a bow and wishes the room a happy new year. About 26 s."""
     return [
         blackout(start, "Credits: dark"),
-        frame(start + 2, "THIS LASER SHOW...", two_lines("THIS", "LASER SHOW", "white", "white", 120, 120)),
-        frame(start + 5, "...WAS BROUGHT TO YOU BY", two_lines("WAS BROUGHT", "TO YOU BY", "cyan", "cyan", 110, 110)),
+        frame(start + 2, "this laser show...", fine_words("this laser show", "white", 125, "Times Italic", 158)),
+        frame(start + 5, "...was brought to you by", script_lines("was brought", "to you by", "cyan")),
         blackout(start + 8, "Drum roll: dark"),
         frame(start + 9.5, "A spark appears", spark(60)),
         frame(start + 10.2, "...grows", spark(140)),
         frame(start + 10.9, "The Claude spark, spinning in", spark(260), {8: 235}),
         frame(start + 13.6, "The spark bounces (zoom pulse)", spark(230), {7: 185, 8: 185}),
-        frame(start + 16.6, "...and takes its name: CLAUDE", spark_credit()),
-        frame(start + 18.5, "The spark takes a bow", spark_credit("bow")),
-        frame(start + 19.65, "...and up", spark_credit()),
-        frame(start + 20.8, "...a second bow", spark_credit("bow")),
-        frame(start + 21.95, "...and up", spark_credit()),
-        frame(start + 23.8, "HAPPY NEW YEAR FROM CLAUDE (wave)",
-              art.combine(words("HAPPY NEW YEAR", "yellow", 95, y=95, budget=84), words("FROM CLAUDE", "white", 110, y=-110, budget=76)),
-              {11: 140}),
+        frame(start + 16.6, "...and takes its place beside its name: Claude", claude_lockup()),
+        frame(start + 18.6, "The spark takes a bow", claude_lockup("bow")),
+        frame(start + 20.3, "...and up", claude_lockup()),
+        frame(start + 22.2, "Happy New Year, from Claude (gentle wave)", happy_new_year_card(), {11: 110}),
     ]
 
 
