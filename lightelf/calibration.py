@@ -9,6 +9,11 @@ Saved per room in calibration.json at the repo root (not in git: it's about your
   (lightelf/show.py, tools.logo, tools.draw). The projector's built-in graphics can't be moved or straightened
   this way, so aim the projector square-on first and use these for the last bit.
 
+crop_bottom / crop_top / crop_left / crop_right (projector units, -400..400, after all the above): nothing of
+our drawings is drawn past them, so a picture can be large without coming down to eye level. Lines that cross
+a crop edge are cut exactly at it. The projector's built-in graphics ignore the crop: keep those above heads by
+aiming the projector high.
+
 Keystone is a true perspective correction: keystone_v > 0 narrows the top (a projector tilted up draws its top
 wider), keystone_h > 0 narrows the right. Typical values are under 0.3. Tune it all with tools.calibrate.
 """
@@ -33,10 +38,25 @@ class Calibration:
     scale: float = 1.0             # extra software scale (prefer `size`: it also shrinks the built-in graphics)
     keystone_v: float = 0.0        # > 0 narrows the top
     keystone_h: float = 0.0        # > 0 narrows the right
+    crop_bottom: float | None = None   # nothing drawn below this y (projector units, after the moves above)
+    crop_top: float | None = None
+    crop_left: float | None = None
+    crop_right: float | None = None
 
     @property
     def identity(self) -> bool:
-        return (self.x, self.y, self.rotate, self.scale, self.keystone_v, self.keystone_h) == (0, 0, 0, 1, 0, 0)
+        return ((self.x, self.y, self.rotate, self.scale, self.keystone_v, self.keystone_h) == (0, 0, 0, 1, 0, 0)
+                and not self.cropped)
+
+    @property
+    def cropped(self) -> bool:
+        return any(v is not None for v in (self.crop_bottom, self.crop_top, self.crop_left, self.crop_right))
+
+    def window(self) -> tuple[float, float, float, float]:
+        """(left, bottom, right, top): where drawing is allowed."""
+        pick = lambda v, default: default if v is None else max(-LIMIT, min(LIMIT, v))
+        return (pick(self.crop_left, -LIMIT), pick(self.crop_bottom, -LIMIT),
+                pick(self.crop_right, LIMIT), pick(self.crop_top, LIMIT))
 
     def point(self, x: float, y: float) -> tuple[float, float]:
         x, y = x * self.scale, y * self.scale
@@ -49,17 +69,72 @@ class Calibration:
         return x + self.x, y + self.y
 
     def apply(self, points):
-        """Points [[x, y, colour, flags], ...] moved onto the wall; anything pushed past the edge is held at it."""
+        """Points [[x, y, colour, flags], ...] moved onto the wall, then cropped; anything pushed past the edge of
+        the projector's space is held at it."""
         if self.identity:
             return points
-        out = []
+        moved = []
         for p in points:
             x, y = self.point(p[0], p[1])
-            out.append([max(-LIMIT, min(LIMIT, round(x))), max(-LIMIT, min(LIMIT, round(y))), *p[2:]])
-        return out
+            moved.append([max(-LIMIT, min(LIMIT, x)), max(-LIMIT, min(LIMIT, y)), *p[2:]])
+        if self.cropped:
+            moved = crop(moved, self.window())
+        return [[round(p[0]), round(p[1]), *p[2:]] for p in moved]
 
     def save(self, path: Path = PATH) -> None:
         path.write_text(json.dumps({k: v for k, v in asdict(self).items()}, indent=1) + "\n")
+
+
+def crop(points, window):
+    """Cut a frame to window = (left, bottom, right, top). A frame is a path: each point is reached by a line in
+    its own colour (colour 0 = a blanked move). A lit line that leaves the window is cut where it crosses the
+    edge, and the path moves dark until it comes back in. A frame entirely outside comes back as one dark point
+    at the centre of the window (the projector needs at least one)."""
+    left, bottom, right, top = window
+    inside = lambda x, y: left <= x <= right and bottom <= y <= top
+    out = []
+
+    def dark_to(x, y):
+        out.append([x, y, 0, 0])
+
+    prev = None
+    for p in points:
+        x, y = p[0], p[1]
+        if prev is None or not p[2]:                  # the first point, or a blanked move: just go there, dark
+            if inside(x, y):
+                dark_to(x, y)
+            prev = (x, y)
+            continue
+        seg = _clip(prev[0], prev[1], x, y, window)
+        if seg is not None:
+            (ax, ay), (bx, by) = seg
+            if not out or (out[-1][0], out[-1][1]) != (ax, ay):
+                dark_to(ax, ay)                       # came back in (or started outside): move dark to the entry
+            out.append([bx, by, *p[2:]])
+        prev = (x, y)
+    if not out:
+        out = [[(left + right) / 2, (bottom + top) / 2, 0, 0]]
+    return out
+
+
+def _clip(x0, y0, x1, y1, window):
+    """Liang-Barsky: the part of the segment inside the window, or None."""
+    left, bottom, right, top = window
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x0 - left), (dx, right - x0), (-dy, y0 - bottom), (dy, top - y0)):
+        if p == 0:
+            if q < 0:
+                return None
+            continue
+        t = q / p
+        if p < 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return None
+    return (x0 + t0 * dx, y0 + t0 * dy), (x0 + t1 * dx, y0 + t1 * dy)
 
 
 def load(path: Path = PATH) -> Calibration:

@@ -33,6 +33,27 @@ class Transform(unittest.TestCase):
         self.assertEqual(Calibration(x=1).apply([[0, 0, 7, 3]])[0][2:], [7, 3])
 
 
+class Crop(unittest.TestCase):
+    def test_a_line_crossing_the_floor_is_cut_at_it(self):
+        out = Calibration(crop_bottom=-100).apply([[0, -300, 0, 0], [0, 300, 7, 0]])
+        self.assertEqual(out, [[0, -100, 0, 0], [0, 300, 7, 0]])
+
+    def test_a_line_wholly_below_is_gone_and_nothing_lit_goes_below(self):
+        out = Calibration(crop_bottom=-100).apply([[-300, -300, 0, 0], [300, -300, 2, 0], [300, 300, 2, 0], [-300, 300, 2, 0]])
+        self.assertTrue(all(p[1] >= -100 for p in out))
+        lit = [p for p in out if p[2]]
+        self.assertEqual(len(lit), 2)                       # the two lines that stay up
+
+    def test_leaving_and_coming_back_moves_dark(self):
+        out = Calibration(crop_right=0).apply([[-100, 0, 0, 0], [100, 0, 1, 0], [100, 100, 1, 0], [-100, 100, 1, 0]])
+        self.assertEqual(out, [[-100, 0, 0, 0], [0, 0, 1, 0], [0, 100, 0, 0], [-100, 100, 1, 0]])
+
+    def test_everything_outside_leaves_one_dark_point(self):
+        out = Calibration(crop_bottom=0).apply([[0, -300, 0, 0], [100, -300, 1, 0]])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][2], 0)
+
+
 class Settings(unittest.TestCase):
     def test_a_size_change_keeps_every_other_setting(self):
         before = parse_settings_block(settings_command(dmx_address=7, display_size=100, xy=6, red=102, green=102,
