@@ -14,7 +14,7 @@ from lightelf import show
 from shows import night, settings, signage
 
 DEFAULTS = dict(SIGNAGE=True, MIRROR_X=False, DRAW_BOARD_SIDE="right", DRAW_BOARD_LOCATION="", CHIP_SIDE="none",
-                CHIP_LOCATION="", CHIP_CODE="A01", CHIP_BAND="NYE '26", PARTY_NAME="NYE PARTY",
+                CHIP_LOCATION="", CHIP_BAND="NYE '26", PARTY_NAME="NYE PARTY",
                 LOGO_DIR=Path("/nonexistent/logo/dir"))
 
 
@@ -128,7 +128,7 @@ class LibraryTests(SignageCase):
         cases = [dict(), dict(DRAW_BOARD_SIDE="left", CHIP_SIDE="left", MIRROR_X=True),
                  dict(DRAW_BOARD_SIDE="none", CHIP_SIDE="behind", CHIP_LOCATION="BY THE FRONT DOOR"),
                  dict(DRAW_BOARD_LOCATION="IN THE CORNER BY THE WINDOW BEHIND THE BIG SOFA", CHIP_SIDE="right",
-                      CHIP_LOCATION="ON THE TABLE BY THE FRONT DOOR", CHIP_CODE="Z99",
+                      CHIP_LOCATION="ON THE TABLE BY THE FRONT DOOR",
                       PARTY_NAME="SAM AND ALEX'S NYE ROOFTOP PARTY", CHIP_BAND="NEW YEAR'S EVE 2026")]
         for case in cases:
             with self.subTest(case=case):

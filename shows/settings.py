@@ -37,7 +37,6 @@ DRAW_BOARD_SIDE = "right"         # the "draw yourself" board: "left" | "right" 
 DRAW_BOARD_LOCATION = ""          # optional, said after the arrows: "IN THE CORNER", "BY THE WINDOW"
 CHIP_SIDE = "none"                # where guests collect their take-home chip: "left" | "right" | "behind" | "none"
 CHIP_LOCATION = ""                # optional: "BY THE FRONT DOOR"
-CHIP_CODE = "A01"                 # the sample identifier drawn on the back of the chip
 CHIP_BAND = "NYE '26"             # the lettering round the bottom of the chip (the party name goes round the top)
 SIGNAGE_TEXT = {                  # every line the signage says. {board} / {chips} = the locations above,
     "draw_ask": ("HAVE YOU", "DRAWN", "YOURSELF", "YET?"),         # also {hours}, {old}, {new}

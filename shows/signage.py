@@ -331,8 +331,8 @@ def chip_lettered(color: str = GOLD):
             return art.combine(*parts, budget=158)
 
 
-def chip_back(code: str | None = None, color: str = "white"):
-    """The other side: a band of shark-fin teeth, and in the middle the guest's own code."""
+def chip_back(color: str = GOLD):
+    """The other side: a band of shark-fin teeth round the year it's for."""
     teeth = []
     for i in range(14):
         a = math.radians(90 + 360 * i / 14)
@@ -340,7 +340,7 @@ def chip_back(code: str | None = None, color: str = "white"):
         root = lambda da: [(R_IN + 8) * math.cos(a + da), (R_IN + 8) * math.sin(a + da)]
         teeth.append([root(-half), [(R_OUT - 12) * math.cos(a + half * 1.5), (R_OUT - 12) * math.sin(a + half * 1.5)], root(half)])
     return art.combine(pts([art.circle(R_OUT, segments=24)], CHIP), pts(teeth, CHIP, steps=2),
-                       words(code or settings.CHIP_CODE, color, 150, budget=44, y=0))
+                       words("2027", color, 105, budget=60, y=0))
 
 
 def chip_small(cx: float = 0, cy: float = 0, r: float = 70, turn: float = 0, color: str = CHIP, mark: str = GOLD):
@@ -540,12 +540,12 @@ def _chip_sign() -> int:
 
 
 def _flip(label: str = "Chip") -> list[Step]:
-    """The chip, front to back: its face, a coin flip, a faster flip, the back with a code. (The band-lettering
+    """The chip, front to back: its face, a coin flip, a faster flip, the back with the year. (The band-lettering
     frame, chip_lettered, is left out: on the wall its palms read as crosses and the bottom line ran off the edge.)"""
     return [_s(f"{label}: the face traces in", chip_front(), hold=2.2),
             _s(f"{label}: coin flip", chip_front(), "coin", 3.5),
             _s(f"{label}: flips over, faster", rings(), "coin_fast", 1.6),
-            _s(f"{label}: the back, a code in the middle", chip_back(), hold=2.6)]
+            _s(f"{label}: the back, 2027 in the middle", chip_back(), hold=2.6)]
 
 
 def chip_flip(ctx: Ctx) -> list[Step]:
@@ -596,7 +596,7 @@ def chip_last_call(ctx: Ctx) -> list[Step]:
     return [dark(1.5), *_beats(lines, ("white", "white", GOLD), 1.0, label="Chip: "),
             _s("Chip: spinning fast", chip_front(GOLD), "coin_fast", 3.0), _s("Chip: stops dead", chip_front(), hold=1.4),
             *_roll(_chip_sign()),
-            _s("Chip: the back, a code in the middle", chip_back(), hold=2.2),
+            _s("Chip: the back, 2027 in the middle", chip_back(), hold=2.2),
             *_beats(say("chip_name", ctx), CHIP_TEXT, 1.2, label="Chip: "), *_chip_way(ctx)]
 
 

@@ -216,5 +216,5 @@ The host wants wayfinding "every now and then": to the **draw-yourself board** a
 * **Settings** (`shows/settings.py`, overridden in the gitignored `settings_local.py`): `SIGNAGE` (off switch),
   `DRAW_BOARD_SIDE` and `CHIP_SIDE` (`left` / `right` / `none`, chips also `behind`; `none` drops the arrows and
   keeps the reminder), `DRAW_BOARD_LOCATION` and `CHIP_LOCATION` (said after the arrows when given),
-  `CHIP_CODE`, `CHIP_BAND`, `SIGNAGE_TEXT` (every line; a local dict only
+  `CHIP_BAND`, `SIGNAGE_TEXT` (every line; a local dict only
   needs the lines it changes) and `MIRROR_X` (honoured in one place, `signage.side_sign`).
