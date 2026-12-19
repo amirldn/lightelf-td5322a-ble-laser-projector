@@ -13,8 +13,16 @@ folder in a Terminal window (macOS gives Bluetooth permission to the terminal ap
    .venv/bin/python -u -m tools.night --send --spotify --console --rehearse 900
    ```
 
-   Watch a song with a show land on the beat, skip to a song without one (the set list fills in), quit Spotify
-   (the set list carries on). Press Ctrl-C when done, then `.venv/bin/python -m tools.off` (Ctrl-C leaves the
+   Play Spotify through the party speakers (a Bluetooth amp is a second radio load next to the laser), so the
+   countdown is rehearsed under the night's real conditions. Watch a song with a show land on the beat, skip to a
+   song without one (the set list fills in), quit Spotify (the set list carries on). Then two things that can't
+   be tested offline:
+   - **Unplug the projector for 5 seconds** mid-song. Within a few seconds of it booting, the log says `link up`
+     and the wall shows the song's look again (not the projector's own demo).
+   - **Open the projector's phone app** and let it connect, then close it. The log shows `link problem` while the
+     app holds the projector, and the night takes it back once the app lets go.
+
+   Press Ctrl-C when done, then `.venv/bin/python -m tools.off` (Ctrl-C leaves the
    last look on the wall).
 3. **The sound delay.** Play a song that has a show through the speakers you'll use on the night and run
    `.venv/bin/python -m tools.latency`. Bluetooth speakers and amplifiers add a lot (one measured 0.46 s); pass
@@ -42,7 +50,8 @@ included. It keeps the Mac awake for as long as it runs. The log goes to `logs/n
 console's Log tab.
 
 If you run a second countdown display (another device counting to midnight), check it synced to internet time
-a few minutes before midnight.
+a few minutes before midnight. (The Art Matrix panel's log says `clock: counting down from NTP` after 23:56; if
+it doesn't, it counts on its own clock, which can run a second or two late.)
 
 ## When something goes wrong
 
