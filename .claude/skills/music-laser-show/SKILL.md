@@ -89,6 +89,10 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
   points, long straight lines and slow-to-medium sweeps read best in haze; detailed drawings turn to mush.
   Give at least one whole section (a build, a breakdown or an intro, 8+ bars) to haze-led beams with no picture,
   and in roughly one drop in three (decide per drop with the song's seed, `random.Random(seed).random() < 1/3`, so it's reproducible) put a haze sweep under or between the pictures; the other drops don't need one. Check it in the haze render (`--haze`), not just stills.
+- **Songs not in English: go light on words.** Don't put many lyric words on the wall for a song that isn't
+  sung in English (or for its non-English lines); tell its story with pictures, beams and the motif instead. Words
+  are still welcome when they are simple and widely understood: a count ("uno, dos, tres"), a chant, the title,
+  a name or one well-known word. Pictures still land on the sung lines.
 - **Its own look.** Choose a palette, a font family and a signature effect family that set this song apart from
   the others already in shows/tracks/; say in the docstring what makes it different.
 - **Words must read.** A word on the wall must be legible in the still frames: no doubled or out-of-register copy
