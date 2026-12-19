@@ -143,7 +143,8 @@ class Moves(unittest.TestCase):
     def test_every_look_moves_inside_itself(self):
         for cue in OURS + SUNG:
             if show.is_program(cue):
-                self.assertTrue(motion.moves(cue.scenes), cue.label)
+                builtin = all(sc.group.startswith("animation") for sc in cue.scenes)   # the projector's own animations play by themselves
+                self.assertTrue(builtin or motion.moves(cue.scenes), cue.label)
             elif cue.kind == show.FRAME:
                 c = cue.cnf or [0] * 13
                 self.assertTrue(c[5] or c[11] or any(v >= 128 for v in c[6:11]), cue.label)
@@ -153,14 +154,18 @@ class Moves(unittest.TestCase):
             for cue in cues:
                 b = (cue.at - song.BAR0) / BAR
                 if cue.kind == show.FRAME and any(first <= b < last for first, last in song.LIVELY):
+                    if getattr(cue, "look", None):
+                        continue                                    # a library look keeps its own motion
                     if getattr(cue, "text", None):
                         self.assertGreaterEqual(cue.cnf[11], 150, cue.label)
+                    elif getattr(cue, "keep", False):
+                        self.assertTrue(cue.cnf[11] >= 180 or any(v >= 128 for v in cue.cnf[6:11]), cue.label)
                     else:
                         self.assertTrue(any(v >= 128 for v in cue.cnf[6:11]), cue.label)
 
     def test_no_frame_merely_drifts(self):
         for cue in SUNG:
-            if cue.kind == show.FRAME and not any(v >= 128 for v in cue.cnf[6:11]):
+            if cue.kind == show.FRAME and not getattr(cue, "look", None) and not any(v >= 128 for v in cue.cnf[6:11]):
                 self.assertGreaterEqual(cue.cnf[11], song.WARP_FLOOR, cue.label)
 
     def test_the_drops_change_at_least_every_bar_and_a_bit(self):
@@ -211,6 +216,69 @@ class Drops(unittest.TestCase):
             self.assertTrue(any(s.group == "dots" for s in cue.scenes), cue.label)
 
 
+class Literal(unittest.TestCase):
+    """Where a line names a thing or an action, that thing is drawn (not a stand-in like a question mark)."""
+
+    def test_the_wave_gets_a_surfer_riding_it(self):
+        for cues in (SUNG, OURS):
+            mine = [c for c in cues if c.kind == show.FRAME and bar(58) - 0.01 <= c.at < bar(59)]
+            self.assertEqual([c.names for c in mine], [("surfer",), ("surfer",)])
+
+    def test_the_fill_about_swimming_down_is_a_diver_going_deep(self):
+        for cues in (SUNG, OURS):
+            mine = [c for c in cues if bar(song.SWIM) - 0.01 <= c.at < bar(song.SWIM + 1)]
+            self.assertEqual([c.names for c in mine], [("swimmer",), ("swimmer",)])
+            self.assertGreaterEqual(mine[1].cnf[6], 128)                                 # turning as it sinks
+
+
+class Variety(unittest.TestCase):
+    def looks(self, prefix):
+        return [c.look for c in SUNG if (getattr(c, "look", None) or "").startswith(prefix)]
+
+    def test_the_a_knot_comes_in_many_forms_never_the_same_twice(self):
+        knots = self.looks("logo:")
+        self.assertGreaterEqual(len(knots), 4)
+        self.assertEqual(len(knots), len(set(knots)))
+        peak = bar(song.PEAK) - 0.01
+        for c in SUNG:
+            if getattr(c, "look", None) == "logo:knot_rainbow":
+                self.assertGreater(c.at, peak)
+
+    def test_the_projectors_own_animations_get_big_moments(self):
+        progs = self.looks("prog:")
+        self.assertGreaterEqual(len(set(progs)), 2)
+
+    def test_the_line_looks_are_many(self):
+        self.assertGreaterEqual(len(set(self.looks("seq:") + self.looks("geo:") + self.looks("haze:"))), 12)
+
+    def test_the_breakdown_gives_ten_bars_to_the_haze_with_no_picture(self):
+        for cues in (SUNG, OURS):
+            mine = [c for c in cues if bar(74) - 0.01 <= c.at < bar(84) - 0.01]
+            self.assertEqual(len(mine), 10)
+            for c in mine:
+                self.assertTrue(c.look.startswith("haze:"), c.label)
+                self.assertFalse(getattr(c, "names", ()), c.label)
+                self.assertLessEqual(len(c.points), 60, c.label)                     # few points, long lines
+
+    def test_a_drop_gets_a_haze_sweep_one_time_in_three_by_a_seeded_roll(self):
+        import random
+        self.assertEqual(song.HAZE_DROPS, tuple(n for n in song.DROPS if random.Random(f"deeper-rudimental-remix:{n}").random() < 1 / 3))
+        rolls = [n for slug in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j") for n in song.haze_drops(slug)]
+        self.assertTrue(0 < len(rolls) < 30)                                         # sometimes, not always
+
+    def test_every_drop_can_take_its_haze_sweep(self):
+        kept = song.HAZE_DROPS
+        song.HAZE_DROPS = song.DROPS
+        try:
+            self.assertEqual(song.score(PAGE).missed, [])
+            sweeps = [c for c in song.cues(lyrics=PAGE) if (getattr(c, "look", None) or "").startswith("haze:") and c.at > bar(84)]
+            self.assertEqual(len(sweeps), 2)                                         # the crash and drop 2
+            sweeps = [c for c in song.cues(lyrics=PAGE) if (getattr(c, "look", None) or "").startswith("haze:") and c.at < bar(72)]
+            self.assertEqual(len(sweeps), 1)                                         # drop 1
+        finally:
+            song.HAZE_DROPS = kept
+
+
 class Sung(unittest.TestCase):
     def test_the_first_ten_lines_of_the_page_are_the_ones_sung(self):
         table, notes = song.slots(PAGE)
@@ -256,6 +324,16 @@ class Sung(unittest.TestCase):
         self.assertEqual(first("p2"), (20, 0.6, ("bolt",)))
         self.assertEqual(first("p3"), (22, 2.0, ("snooze",)))
 
+    def test_the_title_word_always_reads(self):
+        """One copy of the word, in a sans font, with the points it needs: never thinned past reading."""
+        self.assertGreaterEqual(song.WORD_POINTS, motion.cost(song.WORD, "Futural"))
+        scored = song.score(PAGE)
+        for cue in [c for c in SUNG if getattr(c, "text", None) == song.WORD][1:5]:
+            self.assertGreaterEqual(scored.room(cue.at), song.WORD_POINTS, cue.label)    # it is never thinned
+            self.assertGreaterEqual(len(cue.points), motion.cost(song.WORD, "Futural"), cue.label)
+            self.assertNotIn("double", cue.label)
+            self.assertNotIn("Roman", cue.label)
+
     def test_the_title_word_never_looks_the_same_twice(self):
         words = [c for c in SUNG if getattr(c, "text", None) == song.WORD]
         self.assertEqual(len(words), 6)
@@ -288,7 +366,7 @@ class Sung(unittest.TestCase):
         frames = [c for c in SUNG if c.kind == show.FRAME]
         pictures = [c for c in frames if getattr(c, "names", ())]
         words = [c for c in frames if getattr(c, "text", None) and not getattr(c, "names", ())]
-        self.assertGreaterEqual(len(pictures), 60)
+        self.assertGreaterEqual(len(pictures), 45)
         self.assertGreater(len(pictures), 4 * len(words))
 
     def test_the_lines_stay_out_of_the_cue_labels(self):

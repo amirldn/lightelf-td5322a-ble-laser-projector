@@ -75,11 +75,20 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
   (Rainbow logo looks only where the song's rainbow is allowed.)
 - **Built-in Program animations, large scale.** Use at least 2 `prog:*` looks per song (the projector's own
   animations: lightning, 3D cube, animals, dancers, a whale...): `library.LIBRARY["prog:animation_a:15"].cues(at, hold=...)`.
-  They play smoothly at full size with no title card. Pick ones that fit the song's story, as a section's big moment.
+  They play smoothly at full size with no title card. Pick ones that fit the song's story, as a section's big moment. Give each one 2-4 bars. The preview renderer shows an animated built-in as a still webcam photo (the real
+  projector animates it), so don't judge or cut it by video_sync: leave its time span out of the motion gate (pass those
+  spans to video_sync --marks as sections named "builtin" and ignore those rows).
 - **A wider range of line effects.** Don't lean on the same few beam lists. Draw on `geo:*` (lissajous, roses,
   spirographs, torus, moire, horizon grid, waves), `seq:*` (galaxy, kaleidoscope, tunnel_run, supernova, iris...),
   `haze:*` and `reel:*`. Use at least 8 different line looks per song, and pick ones no recent song leaned on
   (read the last two finished modules in shows/tracks/ to see what they used, and choose differently).
+- **Haze moments, not only pictures on the wall.** In every song, build passages where the effect IS the beams
+  in the haze: one long sweeping beam, sheets of light, fans that open and close, cones, tunnels, beams crossing
+  the room (`haze:*` such as light_sheet_sweep, liquid_sky, fan_swing, scissor_planes, beam_sweep, laser_harp,
+  searchlights, tunnel, double_helix; `reel:one_beam`, `reel:single_beam`, `reel:scissor`, `reel:lattice`). Few
+  points, long straight lines and slow-to-medium sweeps read best in haze; detailed drawings turn to mush.
+  Give at least one whole section (a build, a breakdown or an intro, 8+ bars) to haze-led beams with no picture,
+  and in roughly one drop in three (decide per drop with the song's seed, `random.Random(seed).random() < 1/3`, so it's reproducible) put a haze sweep under or between the pictures; the other drops don't need one. Check it in the haze render (`--haze`), not just stills.
 - **Its own look.** Choose a palette, a font family and a signature effect family that set this song apart from
   the others already in shows/tracks/; say in the docstring what makes it different.
 - **Words must read.** A word on the wall must be legible in the still frames: no doubled or out-of-register copy

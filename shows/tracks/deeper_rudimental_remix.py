@@ -30,27 +30,43 @@ rest of the vocal is chopped up):
 
 THE STORY the pictures tell: a sleeper (the BED, a lead character) falls asleep, sinks deeper into a dream, is woken by
 a crash and wakes to the sunrise.
-  * Intro: night. The sleeper in bed, Zs rising (SNOOZE), the motif far off.
+  * Intro: night. The sleeper in bed, Zs rising (SNOOZE), the motif far off; the A-Knot rises out of the night.
   * Verse 1, scored literally: a figure bumping up against a low roof; air bubbles rising for drowning, and the word;
     a compass spinning, a question mark and a map pin for not knowing where; an eye opening beside a door wide open
     for waking to find them leaving; a heart that cracks and falls in two; one finger up and the word for the one.
   * The pre-chorus: heaven, a CLOUD with light falling from it and a pair of WINGS with a halo, and the word; a
     stopwatch for how long it took; a bolt and the bed shaking for the crash, and the word; the Zs drifting off,
     and the word.
-  * The build sinks: an ANCHOR dropping, bubbles, the title word going down a staircase, a tunnel flown down.
+  * The build sinks: an ANCHOR dropping, bubbles, the title word going down a staircase, the A-Knot at the end of a
+    tunnel of rings.
   * Drop 1 is the deep: bubbles, the anchor, eyes in the dark; and peekaboo on the chops and fills (someone
-    PEEKs over a ledge, looks the other way, hides). Drop 1 goes on into the dream: question marks, a heart, a
-    stranger with a question mark for a head (strangers met while asleep), the wings again.
-  * The breakdown is the dream: the bed again, the Zs, a cloud and birds drifting, strangers, a couple meeting.
-  * The crash wakes the sleeper: the bed with the sleeper sat up, question marks, the peek, an eye wide open.
-  * Drop 2 is the rainbow: everything comes back up from the deep in every colour, ending in a crowd on a dance
-    floor and the sleeper, arms up, in the sunrise (which answers the night of the intro).
+    PEEKs over a ledge, looks the other way, hides). Drop 1 goes on into the dream: a SURFER riding a curling wave
+    (where the line is about a wave), a heart, a stranger with a question mark for a head (strangers met while
+    asleep), the A-Knot radiating rays; and on the fill about swimming down, a SWIMMER diving under the surface and
+    turning as they sink, bubbles rising to the light.
+  * The breakdown is the deep, then the haze: the projector's own whale swims by, then TEN BARS (74-83) with no
+    picture at all, only long lines in the haze (a sheet of light swelling like water, sheets sweeping,
+    searchlights, fans, scissoring planes, a harp, a helix, a portal, a vortex) until the motif comes back.
+  * The crash wakes the sleeper: the bed with the sleeper sat up, the A-Knot tumbling in a diamond, the peek, an eye
+    wide open.
+  * Drop 2 is the rainbow: everything comes back up from the deep in every colour (the A-Knot too), the
+    projector's own dancer throwing sparks, ending in a crowd on a dance floor and the sleeper, arms up, in the
+    sunrise (which answers the night of the intro).
   * The motif: THE SPIRAL (going deeper). Small and blue far off in the intro; big and violet in the build; inside
     thirty white and cyan beams on drop 1; seen double, violet and red, when drop 1 turns; red and white in a ring
     of rays on the crash; in every colour inside thirty beams at the peak.
-  * The title word (our own word) comes back five times and never the same way (`the_word`): going down a
-    staircase; seen double; under a whirlpool; under the waterline; in every colour in a ring of rays; then the
+  * The title word (our own word) comes back five times and never the same way (`the_word`), always one clean
+    copy in Futural with the points it needs to read: going down a staircase; under the surface; between the
+    surface and the sea floor; violet over a red waterline; white in a ring of rays in every colour; then the
     title under the sunrise at the end.
+
+WHAT SETS IT APART: the colour of water (cyan, blue and white turning to violet) rather than the gold of the warmer
+songs; one sans font (Futural) for every word but the closing title; and its signature family is DEPTH, things
+sinking and rushing away from you (the anchor, tunnels falling into the distance, rings collapsing, an iris
+closing, the spiral motif), with a breakdown given over to beams in the haze. It borrows from the shared library:
+five A-Knot looks (gradient, target, halo, diamond, rainbow), two of the projector's own animations (the whale, the
+dancer), ten seq: lists and ten haze: looks. A drop gets a haze sweep between its pictures one time in three, by a
+seeded roll (`haze_drops`).
 
 COLOUR, a plan per section: violet and blue for the night (intro); cyan, blue and white for the water of verse 1;
 gold and white for heaven (the pre-chorus), violet when it drifts off; blue to violet to white down the build; cyan,
@@ -70,8 +86,10 @@ beat); no line of the page is put on them. `.venv/bin/python -m shows.tracks.dee
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import math
+import random
 import re
 from pathlib import Path
 
@@ -100,7 +118,9 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (112, "drop 2: the climax"), (120, "outro: credits"), (126, "the title")]
 DROPS = (40, 88, 100)                        # bars whose downbeat lands out of a blackout cue
 PEAK = 100                                   # the rainbow waits for this bar
-FILLS = (55, 71, 111, 119)                   # the stuttered vocal fills: a strobe each
+FILLS = (55, 111, 119)                       # the stuttered vocal fills: a strobe each
+SWIM = 71                                    # the fill that sings of swimming down into the deep: a diver instead
+HAZE_ODDS = 1 / 3                            # the chance that a drop gets a haze sweep between its pictures
 BLACKOUT = 0.72
 WORD = TITLE.split()[0].upper()              # the title word
 OWN_WORDS = (WORD,)                          # plus CREDITS
@@ -109,7 +129,8 @@ SHORT_LIVED = 1.5 * BAR                      # a frame replaced sooner than this
 LIVELY = ((40, 72), (88, 96), (100, 120))    # bars where every still picture turns like a coin (see `steady`)
 COIN = 150                                   # that turn: about a turn every three and a half seconds
 WARP_FLOOR = 140                             # the least sway a frame has anywhere else
-WORD_SWAY = 170                              # how hard a word sways in the drops
+WORD_POINTS = 72                             # what the title word needs to read in Futural (it costs 64 unthinned)
+WORD_SWAY = 150                              # how hard a word sways in the drops
 CREDIT_MOTION = {5: 110, 11: 220}            # the credits breathe (they live two bars) and sway
 CREDIT_FANS, CREDIT_REACH = 5, 0.7           # the fans of beams round each credit: lines a side, reach
 CREDIT_BUDGET = 110                          # points for a credit's lettering
@@ -269,6 +290,33 @@ def peek(k: int = 0) -> list:
     return [ledge, (0, _arc(0, -20, 46, 50, 0, 180, 9))] + eye(-18) + eye(18)
 
 
+def surfer(k: int = 0) -> list:
+    """A surfer riding a wave that curls over: 0 up on the face, arms out; 1 carving down low, crouched."""
+    swell = [[-100, -80], [-60, -72], [-24, -52], [6, -22], [30, 12], [46, 46], [52, 74], [46, 94], [30, 100], [16, 92], [14, 78],
+             [24, 70]]
+    sea = [[-100, -96], [-60, -90], [-20, -96], [20, -90], [60, -96], [100, -90]]
+    if k % 2 == 0:
+        board, feet, hip, neck, head, arms = [[-40, -52], [12, -12]], ((-30, -44), (0, -22)), (-20, -4), (-30, 26), (-36, 40), \
+            [[-66, 22], [-30, 24], [4, 40]]
+    else:
+        board, feet, hip, neck, head, arms = [[-84, -82], [-30, -66]], ((-74, -78), (-44, -70)), (-54, -54), (-62, -32), (-64, -18), \
+            [[-90, -30], [-62, -34], [-34, -22]]
+    return [(1, swell), (1, sea), (0, board), (0, [list(feet[0]), list(hip), list(feet[1])]), (0, [list(hip), list(neck)]), (0, arms),
+            (0, _arc(head[0], head[1], 10, 10, 90, 450, 6))]
+
+
+def swimmer(k: int = 0) -> list:
+    """A swimmer diving into deep water: 0 just under the rippling surface, head first, hands together; 1 deep
+    down, a trail of bubbles rising from them towards the light of the surface far above."""
+    if k % 2 == 0:
+        surface = [[-100, 84], [-70, 94], [-40, 84], [-10, 94], [20, 84], [50, 94], [80, 84], [100, 90]]
+        return [(1, surface), (0, [[-40, -60], [-14, -20]]), (0, _arc(-8, -12, 9, 9, 90, 450, 6)), (0, [[0, -4], [26, 40]]),
+                (0, [[30, 72], [26, 40], [48, 64]]), (1, _arc(40, 82, 6, 6, 90, 450, 5))]
+    out = [(0, [[-96, -76], [-66, -52]]), (0, _arc(-58, -44, 9, 9, 90, 450, 6)), (0, [[-50, -36], [-8, -6]]), (0, [[-4, 26], [-8, -6], [24, 2]])]
+    out += [(1, _arc(x, y, r, r, 90, 450, 5)) for x, y, r in ((-36, -14, 5), (-26, 18, 7), (-36, 50, 5), (-22, 80, 8))]
+    return out + [(1, [[-100, 108], [-56, 108]]), (1, [[36, 112], [100, 112]])]
+
+
 PICTURES = {
     "bed": icons.Icon(bed, 3, {11: 50}, "a bed: someone asleep under the blanket, sat bolt upright, then the bed empty"),
     "snooze": icons.Icon(snooze, 3, {10: 140, 11: 40}, "sleep: one Z, two, three, rising and growing; drift it up the wall"),
@@ -277,12 +325,57 @@ PICTURES = {
     "air_bubbles": icons.Icon(air_bubbles, 3, {11: 60}, "bubbles of air rising, a little higher each step: under water"),
     "wings": icons.Icon(wings, 2, {11: 60}, "a pair of wings under a halo, raised then beating down"),
     "peek": icons.Icon(peek, 3, {11: 60}, "peekaboo: eyes peeking over a ledge, looking one way, the other, then ducked down"),
+    "surfer": icons.Icon(surfer, 2, {11: 150}, "a surfer riding a curling wave: up on the crest, then carving down the face"),
+    "swimmer": icons.Icon(swimmer, 2, {6: 140}, "a swimmer diving into deep water, then deep down in a trail of bubbles; turn it slowly"),
 }
 icons.add(PICTURES, {"bed": (1, {"story", "calm", "night"}), "snooze": (1, {"calm", "night"}), "cloud": (1, {"weather", "calm"}),
                      "anchor": (2, {"water", "story"}), "air_bubbles": (2, {"water", "calm"}), "wings": (2, {"love", "story"}),
-                     "peek": (2, {"playful", "story"})})
+                     "peek": (2, {"playful", "story"}), "surfer": (3, {"water", "sport", "story"}),
+                     "swimmer": (2, {"water", "story"})})
 MINE = tuple(PICTURES)
 SIX = ("red", "yellow", "green", "cyan", "blue", "purple")
+
+
+def haze_drops(slug: str = "deeper-rudimental-remix") -> tuple[int, ...]:
+    """The drops that get a haze sweep between their pictures: each one by a reproducible roll of the dice
+    (random.Random seeded with the song and the drop's bar), one chance in three."""
+    return tuple(n for n in DROPS if random.Random(f"{slug}:{n}").random() < HAZE_ODDS)
+
+
+HAZE_DROPS = haze_drops()
+
+# The breakdown's ten bars of haze (74-83): (look, what it does, its colours), the dream drifting, then waking.
+HAZE_SECTION = (
+    ("haze:light_sheet_sweep", "a sheet of light sweeping down through the room", ("purple", "blue")),
+    ("haze:searchlights", "searchlights swinging through the dark", ("blue", "white")),
+    ("haze:fan_swing", "a fan of beams swinging", ("purple", "blue")),
+    ("haze:scissor_planes", "two planes of light scissoring", ("blue", "purple", "white")),
+    ("haze:beam_sweep", "a curtain of beams sweeping across", ("blue", "purple")),
+    ("haze:double_helix", "a double helix of beams sweeping across", ("blue", "purple", "white")),
+    ("haze:harp_sweep", "a harp of beams sweeping fast", ("purple", "blue", "white")),
+    ("haze:portal", "a portal of beams breathing", ("purple", "blue", "white")),
+    ("haze:triangle_corridor", "a corridor of light swinging", ("blue", "purple", "white")),
+    ("haze:beam_vortex", "a vortex of beams, faster, waking", ("white", "purple")),
+)
+
+
+def tint(points: list[list[int]], colors: tuple) -> list[list[int]]:
+    """A library look in this song's colours: its colours, in the order they first appear, become `colors`."""
+    seen: list[int] = []
+    for p in points:
+        if p[2] and p[2] not in seen:
+            seen.append(p[2])
+    swap = {c: art.COLORS[colors[i % len(colors)]] for i, c in enumerate(seen)}
+    return [[p[0], p[1], swap.get(p[2], 0), *p[3:]] for p in points]
+
+
+def rainbow_rays(count: int = 8, inner: float = 250, outer: float = 335) -> list[list[int]]:
+    """Short rays round the middle, a colour each, all six in turn."""
+    out = []
+    for i in range(count):
+        a = 2 * math.pi * (i + 0.5) / count
+        out += motion.segs([((inner * math.cos(a), inner * math.sin(a)), (outer * math.cos(a), outer * math.sin(a)))], SIX[i % 6])
+    return out
 
 
 def P(name: str, k: int = 0, colors: tuple = ("white", "cyan"), size: float = 200, x: float = 0, y: float = 0, **how) -> list[list[int]]:
@@ -352,8 +445,37 @@ class Score(motion.Score):
             points = art.fit_point_budget(points, room)
         return self.picture(what, [(at, points)], motion_, text=text, role=role, names=names)
 
-    def lit(self, n: float, label: str, specs: list[tuple], beats: float = 4, beat: float = 0) -> show.Cue | None:
-        """Beams on bar n + beat if they can be sent in time (motion.Score.fill), noted in `missed` if not."""
+    def look(self, n: float, beat: float, look_id: str, what: str, beats: float = 4.0, colors: tuple | None = None) -> show.Cue | None:
+        """A look from the shared library (shows/library.py) on bar n + beat for `beats`: a Program list (seq:,
+        prog:) only if it can be sent in time, a drawn frame (logo:, geo:) through `pic`, so it is thinned to the
+        room like any picture, and recoloured into `colors` if given (`tint`). The cue carries the look's id as
+        `look` (its own motion is left alone by `steady`)."""
+        from .. import library  # imported here: the library imports every song, this one too
+        step = next(st for st in library.LIBRARY[look_id].steps(grid=G, beats=beats) if st.points or st.scenes)
+        label, at = f"{what} ({look_id})", bar(n, beat)
+        if step.scenes is None:
+            cue = self.pic(n, beat, label, tint(step.points, colors) if colors else step.points, step.motion)
+        else:
+            scenes, last = step.scenes, self.last(at)
+            chained = last is not None and show.is_program(last)
+            while True:      # too long a list to send in time keeps every other keyframe, each held twice as long
+                cue = show.program(at, label, scenes)
+                if last is None or at - show.cue_seconds(cue.commands[:1] if chained else cue.commands) - last.at >= SEND_GAP:
+                    break
+                if len(scenes) <= 4:
+                    self.missed.append(f"{where(at)}: {label} (no time to send the list)")
+                    return None
+                scenes = [dataclasses.replace(sc, seconds=min(25.5, 2 * sc.seconds)) for sc in scenes[::2]]
+            cue = self._add(cue, scenes=scenes)
+        if cue is not None:
+            cue.look = look_id
+        return cue
+
+    def lit(self, n: float, label: str, specs, beats: float = 4, beat: float = 0) -> show.Cue | None:
+        """Beams on bar n + beat if they can be sent in time (motion.Score.fill), noted in `missed` if not. specs:
+        a beam pattern (motion's), or the id of a library look (a seq: or prog: list)."""
+        if isinstance(specs, str):
+            return self.look(n, beat, specs, label, beats)
         cue = self.fill(n, label, specs, beats, beat)
         if cue is None:
             self.missed.append(f"{where(bar(n, beat))}: {label} (no time to send the list)")
@@ -364,15 +486,22 @@ class Score(motion.Score):
         the next picture, `beats` later."""
         return self.lit(n, label, specs, beats, beat=3)
 
-    def between(self, n: float, label: str, specs: list[tuple], label2: str | None = None, specs2: list[tuple] | None = None) -> None:
+    def between(self, n: float, label: str, specs, label2: str | None = None, specs2=None, then: float = 1.5,
+                sweep: tuple | None = None) -> None:
         """The five beats between two pictures two bars apart (on bars n and n + 2): one list from beat 4 of bar n,
-        and the configuration changing again on beat 2.5 of bar n + 1 (the second pattern, or the first one
-        mirrored and turned round), which still leaves the next picture two and a half beats to arrive."""
-        self.lit(n, label, specs, 2.5, beat=3)
+        and the configuration changing again on beat `then` of bar n + 1 (the second pattern, or the first one
+        mirrored and turned round). then=1.5 leaves the next picture two and a half beats to arrive; a word or a
+        logo needs more points, so before one of those the change comes a beat earlier (then=1: three beats).
+        sweep: (haze look id, colours) to put a haze sweep, a drawn frame of a few long lines, in place of the
+        second list (the drops that `haze_drops` picks)."""
+        self.lit(n, label, specs, 1 + then, beat=3)
+        if sweep:
+            self.look(n + 1, then, sweep[0], "A haze sweep between the pictures", 4 - then, colors=sweep[1])
+            return
         if specs2 is None:
             half = len(specs) // 2
             label2, specs2 = f"{label}, mirrored", motion.also(specs[half:] + specs[:half], vflip=150)
-        self.lit(n + 1, label2, specs2, 2.5, beat=1.5)
+        self.lit(n + 1, label2, specs2, 4 - then, beat=then)
 
     def rise(self, n: float, label: str, lit, beats: float = 4, start: float = 0.3, end: float = 0.1, beat: float = 0) -> show.Cue | None:
         """An accelerating strobe, if there is time to send it after the cue before."""
@@ -415,22 +544,26 @@ class Score(motion.Score):
 
 
 def the_word(k: int, room: int) -> tuple[list[list[int]], dict, str, tuple]:
-    """The title word, a different way each time it comes back: (points, motion, how, pictures)."""
+    """The title word, a different way each time it comes back: (points, motion, how, pictures). It always reads:
+    one copy, in Futural, with the points it needs (WORD_POINTS) before any decoration gets the rest."""
     m = motion
+    budget = min(room, WORD_POINTS)
+    spare = room - budget
     if k == 0:
         return (sloped(word(WORD, "royal", min(room, 96), 170, 320), 0.42) + m.sheets((-300,), "blue"), {11: 70},
                 "going down a staircase, violet and blue, over a floor of light", ())
     if k == 1:
-        return seen_double(WORD, min(room, 140), ("cyan", "blue"), 20, 170), {11: 60}, "seen double, cyan and blue, out of register", ()
+        return (word(WORD, "aqua", budget, 190, 320, y=-20) + (m.sheets((150,), "blue") if spare >= 3 else []), {11: 60},
+                "under the surface, cyan and white", ())
     if k == 2:
-        return (P("spiral", 1, ("cyan", "white"), 105, y=185) + word(WORD, "ice", min(room, 140) - 30, 160, 310, y=-110),
-                {11: 90}, "under a whirlpool, ice", ("spiral",))
+        return (word(WORD, "white", budget, 200, 320) + (m.sheets((-200, 200), "cyan") if spare >= 6 else []), {11: 90},
+                "between the surface and the sea floor, white in cyan", ())
     if k == 3:
-        return (P("wave", 1, ("purple", "white"), 330, y=210) + word(WORD, "dusk", min(room, 140) - 36, 170, 310, y=-90),
-                {11: 120}, "under the waterline, violet to red", ("wave",))
+        return (word(WORD, "violet", budget, 200, 320, y=20) + (m.sheets((-150,), "red") if spare >= 3 else []), {11: 120},
+                "violet over a red waterline", ())
     if k == 4:
-        return (m.lettering(WORD, "Roman Duplex", "rainbow", 210, budget=min(room, 140) - 24, width=310) +
-                m.rays_round(12, "yellow", 255, 330), {11: 110}, "a colour a letter in a ring of gold rays (Roman Duplex)", ())
+        rays = rainbow_rays(8) if spare >= 24 else []
+        return (word(WORD, "white", budget, 190, 300) + rays, {11: 110}, "white in a ring of rays in every colour", ())
     return (P("sun", 0, ("yellow", "red"), 95, y=200) + m.sheets((110,), "red") +
             word(WORD, "champagne", min(room, 140) - 30, 170, 310, y=-110, font="Roman Duplex"),
             {11: 220, 5: 110}, "under the sun rising over the horizon (Roman Duplex, champagne)", ("sun",))
@@ -449,12 +582,11 @@ def _intro(s: Score) -> None:
           names=("bed",))
     s.after(1, "Intro: rings of blue falling slowly inwards", m.tunnel(BLUE, VIOLET, 0))
     s.pic(3, 0, "Intro: two Zs rise off the sleeper, drifting up", P("snooze", 1, ("purple", "white"), 220), {10: 140, 11: 40}, names=("snooze",))
-    s.after(3, "Intro: a spiral of light, blue", m.spiral(BLUE, 1))
+    s.after(3, "Intro: a galaxy draws itself and spins up", "seq:galaxy")
     s.pic(5, 0, "Intro: THE MOTIF far off: a small blue spiral, turning, in a ring of violet rays",
           P("spiral", 0, ("blue",), 120) + m.rays_round(8, "purple", 220, 320), {6: 140}, names=("spiral",))
     s.after(5, "Intro: two beams scissoring, blue and violet", m.twin(BLUE, VIOLET, 0))
-    s.pic(7, 0, "Intro: the bed under three Zs", P("bed", 0, n2, 170, y=-80) + P("snooze", 2, ("purple", "white"), 90, x=120, y=170), {11: 60},
-          names=("bed", "snooze"))
+    s.look(7, 0, "logo:knot_gradient", "Intro: the A-Knot rises out of the night, a slow wave through it")
     s.after(7, "Intro: a fan of beams sweeping, blue and violet", m.fan_scan(BLUE, VIOLET, 0), 2.25)
 
 
@@ -518,13 +650,13 @@ def _build(s: Score) -> None:
     s.after(26, "Build: a scissor of blue and violet beams", m.scissor(BLUE, VIOLET, 1))
     points, motion_, how, names = the_word(0, s.room(bar(28)))
     s.pic(28, 0, f"Build: '{WORD}' {how} (Futural)", points, motion_, names=names, text=WORD)
-    s.after(28, "Build: rings rushing past, violet and blue", busy(m.tunnel(VIOLET, BLUE, 0), "twist")[:12])
+    s.after(28, "Build: rings collapsing into the distance", "seq:tunnel_fall")
     s.pic(30, 0, "Build: the anchor, swung over, further down", P("anchor", 1, ("purple", "blue"), 200), {10: 160, 11: 60}, names=("anchor",))
     s.after(30, "Build: gates rushing past, violet and blue", busy(m.gate_rush(VIOLET, BLUE, 0))[:12])
     s.pic(32, 0, "Build: THE MOTIF again, bigger: a violet spiral, spinning", P("spiral", 2, ("purple", "white"), 270), {6: 200},
           names=("spiral",))
-    s.after(32, "Build: the lattice chase, violet and white", busy(m.lattice(VIOLET, WHITE, 0))[:12])
-    s.pic(34, 0, "Build: flying down a tunnel", P("tunnel", 0, ("white", "purple"), 250), {11: 40}, names=("tunnel",))
+    s.after(32, "Build: a spiral breathing in and out", "seq:spiral_breath")
+    s.look(34, 0, "logo:knot_target", "Build: the A-Knot at the end of a tunnel of rings")
     s.pic(35, 0, "Build: further down the tunnel", P("tunnel", 2, ("purple", "white"), 280), {11: 60}, names=("tunnel",))
     s.rise(36, "Riser: a star strobing, faster and faster, violet and white", lambda i: spec(m.STAR12, color=(VIOLET, WHITE)[i % 2],
            rotate=(64 - 6 * i) % 65, zoom=220), 8, 0.3, 0.14)
@@ -542,7 +674,8 @@ def _drop1(s: Score) -> None:
           m.radial(30, ("white", "cyan", "white", "blue")) + P("spiral", 3, ("cyan",), 110), {6: 215}, names=("spiral",))
     s.between(40, "Drop 1: the lattice chase, cyan and white", busy(m.lattice(CYAN, WHITE, 1))[:12], "Drop 1: the star strobes, white and cyan", m.star_strobe(WHITE, CYAN, 0)[:8])
     s.pic(42, 0, "Drop 1: bubbles rushing up, white and cyan", P("air_bubbles", 1, ("white", "cyan"), 280), {11: 110}, names=("air_bubbles",))
-    s.between(42, "Drop 1: gates rushing past, cyan and blue", busy(m.gate_rush(CYAN, BLUE, 1), "twist")[:12])
+    s.between(42, "Drop 1: gates rushing past, cyan and blue", busy(m.gate_rush(CYAN, BLUE, 1), "twist")[:12], then=1.0,
+              sweep=("haze:harp_sweep", ("cyan", "white", "blue")) if 40 in HAZE_DROPS else None)
     points, motion_, how, names = the_word(1, s.room(bar(44)))
     s.pic(44, 0, f"Drop 1, the chop: '{WORD}' {how}", points, motion_, names=names, text=WORD)
     s.between(44, "Drop 1: curtains of beams scanning, blue and white", busy(m.curtain(BLUE, WHITE, 0), "flip")[:12])
@@ -550,9 +683,10 @@ def _drop1(s: Score) -> None:
           names=("anchor",))
     s.between(46, "Drop 1: rings rushing out, cyan and white", busy(m.tunnel(CYAN, WHITE, 1))[:12], "Drop 1: a rotor blade on the sixteenths, cyan", m.sweep(CYAN, WHITE, 1)[:8])
     s.pic(48, 0, "Drop 1, the chop: eyes in the dark, looking about", P("eyes", 0, deep, 270), {11: 110}, names=("eyes",))
-    s.between(48, "Drop 1: four stars chasing, white and cyan", busy(m.star_chase(WHITE, CYAN, 0))[:12])
+    s.between(48, "Drop 1: a twisting polygon tunnel", "seq:octagon_gate", "Drop 1: four stars chasing, white and cyan",
+              busy(m.star_chase(WHITE, CYAN, 0))[:12])
     s.pic(50, 0, "Drop 1, peekaboo: someone peeks over a ledge", P("peek", 0, deep, 260), {11: 60}, names=("peek",))
-    s.between(50, "Drop 1: the scissor, blue and cyan", busy(m.scissor(BLUE, CYAN, 0), "twist")[:12])
+    s.between(50, "Drop 1: the scissor, blue and cyan", busy(m.scissor(BLUE, CYAN, 0), "twist")[:12], then=1.0)
     points, motion_, how, names = the_word(2, s.room(bar(52)))
     s.pic(52, 0, f"Drop 1, the chop: '{WORD}' {how}", points, motion_, names=names, text=WORD)
     s.between(52, "Drop 1: the woven lattice, cyan and white", m.weave(CYAN, WHITE, 0)[:8], "Drop 1: a fan thrown side to side, blue and white", m.fan_scan(BLUE, WHITE, 1)[:8])
@@ -564,16 +698,20 @@ def _drop1(s: Score) -> None:
           icons.double_vision(P("spiral", 1, ("purple",), 230), 22, ("purple", "red"), rise=30) + m.rays_round(8, "white", 280, 335), {6: 200},
           names=("spiral",))
     s.between(56, "Drop 1: pinwheels, violet and red", busy(m.pinwheel(VIOLET, RED, 0))[:12])
-    s.pic(58, 0, "Drop 1: where are you? Three question marks", P("question", 0, ("purple", "white"), 160, x=-200) +
-          P("question", 1, ("white", "red"), 210) + P("question", 3, ("red", "purple"), 160, x=200), {11: 110}, names=("question",) * 3)
-    s.between(58, "Drop 1: a cross clicking round, red and violet", busy(m.cross_click(RED, VIOLET, 0))[:12])
+    surf = s.pic(58, 0, "Drop 1: a surfer up on the face of a curling wave, arms out", P("surfer", 0, ("white", "purple"), 300),
+                 {11: 220}, names=("surfer",))
+    carve = s.pic(58, 2, "Drop 1: the surfer carves down the wave", P("surfer", 1, ("white", "red"), 300), {11: 220}, names=("surfer",))
+    for cue in (surf, carve):
+        if cue:
+            cue.keep = True                      # it rides the wave's own sway, it doesn't turn like a coin
+    s.lit(59, "Drop 1: rails of beams sliding like swells, violet and white", busy(m.rails(VIOLET, WHITE, 1), "flip")[:12], 3, beat=1)
     points, motion_, how, names = the_word(3, s.room(bar(60)))
     s.pic(60, 0, f"Drop 1, the chop: '{WORD}' {how}", points, motion_, names=names, text=WORD)
     s.between(60, "Drop 1: steps and zigzags running, violet and white", m.ladder(VIOLET, WHITE, 0)[:8], "Drop 1: the iris opening, white and red", m.iris(WHITE, RED, 0)[:8])
     s.pic(62, 0, "Drop 1, peekaboo: ducked down, only the fingers on the ledge", P("peek", 2, ("red", "white"), 260), {11: 150},
           names=("peek",))
-    s.between(62, "Drop 1: orbits, violet and red", busy(m.orbit(VIOLET, RED, 0), "twist")[:12])
-    s.pic(64, 0, "Drop 1: the wings under the halo, beating, violet", P("wings", 1, ("purple", "white"), 270), {11: 110}, names=("wings",))
+    s.between(62, "Drop 1: orbits, violet and red", busy(m.orbit(VIOLET, RED, 0), "twist")[:12], then=1.0)
+    s.look(64, 0, "logo:knot_halo", "Drop 1: the A-Knot radiating rays")
     s.between(64, "Drop 1: rails sliding, red and white", busy(m.rails(RED, WHITE, 0), "flip")[:12])
     s.pic(66, 0, "Drop 1: a heart beating, red", P("heart", 1, ("red", "white"), 260), {11: 60}, names=("heart",))
     s.between(66, "Drop 1: a fan thrown side to side, violet and red", m.fan_scan(VIOLET, RED, 0)[:8], "Drop 1: the star strobes, red and white", m.star_strobe(RED, WHITE, 0)[:8])
@@ -581,7 +719,12 @@ def _drop1(s: Score) -> None:
           {11: 60}, names=("stranger",))
     s.between(68, "Drop 1: gates rushing past, violet and white", busy(m.gate_rush(VIOLET, WHITE, 1), "twist")[:12])
     s.pic(70, 0, "Drop 1: three strangers now", P("stranger", 2, ("red", "white"), 290), {11: 110}, names=("stranger",))
-    s.lit(71, "Drop 1, the fill: the scissor strobing, red and white", m.strobe(busy(m.scissor(RED, WHITE, 1)))[:12], 4)
+    dive = s.pic(SWIM, 0, "Drop 1, the fill: a swimmer dives head first under the surface", P("swimmer", 0, ("white", "cyan"), 300),
+                 {11: 180}, names=("swimmer",))
+    if dive:
+        dive.keep = True
+    s.pic(SWIM, 2.5, "Drop 1, the fill: deep down, turning slowly, a trail of bubbles rising to the light", P("swimmer", 1, ("white", "cyan"), 310),
+          {6: 140, 11: 60}, names=("swimmer",))
 
 
 def _breakdown(s: Score) -> None:
@@ -590,19 +733,11 @@ def _breakdown(s: Score) -> None:
     climb; an eye closing, into the dark."""
     m = motion
     d = ("purple", "blue")
-    s.pic(72, 0, "Breakdown: the sleeper in bed again", P("bed", 0, d, 230), {11: 50}, names=("bed",))
-    s.after(72, "Breakdown: a spiral of violet light, slowly turning", m.spiral(VIOLET, 0))
-    s.pic(74, 0, "Breakdown: three Zs rising", P("snooze", 2, ("purple", "white"), 240), {10: 150, 11: 40}, names=("snooze",))
-    s.after(74, "Breakdown: petals opening and closing, blue and violet", m.bloom(BLUE, VIOLET, 0))
-    s.pic(76, 0, "Breakdown: a cloud drifting across", P("cloud", 0, ("white", "purple"), 230), {9: 140, 11: 40}, names=("cloud",))
-    s.after(76, "Breakdown: a spiral of light, violet", m.spiral(VIOLET, 0))
-    s.pic(78, 0, "Breakdown: birds drifting across", P("birds", 0, ("white", "blue"), 250), {9: 150, 11: 60}, names=("birds",))
-    s.after(78, "Breakdown: the woven lattice, blue and violet", m.weave(BLUE, VIOLET, 1)[:8])
-    s.pic(80, 0, "Breakdown: a stranger met while asleep: someone", P("stranger", 0, d, 230), {11: 60}, names=("stranger",))
-    s.after(80, "Breakdown: orbits, blue and white", m.orbit(BLUE, WHITE, 1)[:8])
-    s.pic(82, 0, "Breakdown: two people meet, hand in hand, turning like a coin", P("couple", 0, ("purple", "white"), 250), {8: 160},
-          names=("couple",))
-    s.after(82, "Breakdown: rings rushing past, violet and white", m.tunnel(VIOLET, WHITE, 1)[:8])
+    s.look(72, 1.5, "prog:animation_a:32", "Breakdown: down in the deep, a whale swims by (the projector's own)", 4)
+    s.look(73, 1.5, "haze:rolling_swell", "Breakdown, into the haze: a swell rolling across", 2.5, colors=("blue", "purple"))
+    # 74-83: the haze. No picture for ten bars: long lines in the air, one look a bar, slow to medium.
+    for n, (look_id, what, hue) in enumerate(HAZE_SECTION, start=74):
+        s.look(n, 0, look_id, f"Breakdown, in the haze: {what}", 4, colors=hue)
     s.pic(84, 0, "Breakdown: THE MOTIF growing: a spiral, violet and white, spinning faster", P("spiral", 3, ("white", "purple"), 270), {6: 215},
           names=("spiral",))
     s.after(84, "Breakdown: gates rushing past, violet and white", busy(m.gate_rush(VIOLET, WHITE, 0))[:12])
@@ -617,11 +752,13 @@ def _crash(s: Score) -> None:
     s.hit(88, "THE CRASH: THE MOTIF, red and white, in a ring of rays",
           P("spiral", 2, ("red",), 200) + m.rays_round(14, "white", 250, 335) + m.radial(8, ("red",), 335, 0, 11), {6: 220},
           names=("spiral",))
-    s.between(88, "The crash: the star strobes, red and white", busy(m.star_strobe(RED, WHITE, 1))[:12])
+    s.between(88, "The crash: the star strobes, red and white", busy(m.star_strobe(RED, WHITE, 1))[:12],
+              sweep=("haze:beam_sweep", ("red", "white")) if 88 in HAZE_DROPS else None)
     s.pic(90, 0, "The crash: the sleeper, sat bolt upright in bed", P("bed", 1, rw, 240) + P("shock", 1, ("red",), 60, x=-190, y=170),
           {11: 150}, names=("bed", "shock"))
-    s.between(90, "The crash: the lattice chase, red and white", busy(m.lattice(RED, WHITE, 1))[:12])
-    s.pic(92, 0, "The crash: where are you? a question mark, turning", P("question", 2, rw, 260), {8: 190}, names=("question",))
+    s.between(90, "The crash: white starbursts popping", "seq:crackle", "The crash: the lattice chase, red and white",
+              busy(m.lattice(RED, WHITE, 1))[:12], then=1.0)
+    s.look(92, 0, "logo:knot_diamond", "The crash: the A-Knot in a diamond, tumbling")
     s.between(92, "The crash: a cross clicking round, red and white", busy(m.cross_click(RED, WHITE, 1))[:12])
     s.pic(94, 0, "The crash, peekaboo: the peeker again", P("peek", 0, rw, 270), {11: 110}, names=("peek",))
     s.rise(95, "Riser: red and white, faster and faster", lambda i: spec(m.STAR12, color=(RED, WHITE)[i % 2], rotate=(64 - 7 * i) % 65, zoom=230),
@@ -640,23 +777,28 @@ def _drop2(s: Score) -> None:
     m, r = motion, motion.rainbow
     s.hit(100, "DROP 2, THE RAINBOW AT LAST: THE MOTIF in every colour inside thirty beams",
           m.radial(30, SIX) + R("spiral", 3, 110), {6: 230}, names=("spiral",))
-    s.between(100, "Rainbow: the lattice in every colour", busy(r(m.lattice, 0))[:12], "Rainbow: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8])
+    s.between(100, "Rainbow: the lattice in every colour", busy(r(m.lattice, 0))[:12], "Rainbow: a supernova, then rings blooming",
+              "seq:supernova", then=0.5)
     points, motion_, how, names = the_word(4, s.room(bar(102)))
     s.pic(102, 0, f"Rainbow: '{WORD}' {how}", points, motion_, names=names, text=WORD)
     s.between(102, "Rainbow: curtains of beams in every colour", busy(r(m.curtain, 0), "flip")[:12])
     s.pic(104, 0, "Rainbow: bubbles racing up, every one a colour", R("air_bubbles", 2, 290), {11: 110}, names=("air_bubbles",))
-    s.between(104, "Rainbow: rings rushing out in every colour", busy(r(m.tunnel, 1), "twist")[:12], "Rainbow: colour cuts", m.burst(RAINBOW, 1)[:8])
+    s.between(104, "Rainbow: rings rushing out in every colour", busy(r(m.tunnel, 1), "twist")[:12], "Rainbow: colour cuts", m.burst(RAINBOW, 1)[:8],
+              sweep=("haze:three_planes", SIX[:4]) if 100 in HAZE_DROPS else None)
     s.pic(106, 0, "Rainbow: the anchor swings up from the deep", R("anchor", 1, 250), {10: 120, 11: 60}, names=("anchor",))
-    s.between(106, "Rainbow: gates rushing past in every colour", busy(r(m.gate_rush, 0), "twist")[:12])
-    s.pic(108, 0, "Rainbow: wings beating, every feather a colour", R("wings", 1, 280), {11: 110}, names=("wings",))
+    s.between(106, "Rainbow: rings blooming outwards in every colour", "seq:ripple", "Rainbow: gates rushing past in every colour",
+              busy(r(m.gate_rush, 0), "twist")[:12], then=1.0)
+    s.look(108, 0, "logo:knot_rainbow", "Rainbow: the A-Knot in every colour, turning")
     s.between(108, "Rainbow: the woven lattice in every colour", r(m.weave, 1)[:8], "Rainbow: the scissor in every colour", r(m.scissor, 0)[:8])
-    s.pic(110, 0, "Rainbow: a heart, beating", R("heart", 1, 270), {11: 60}, names=("heart",))
+    s.look(110, 0, "prog:animation_b:8", "Rainbow: a dancer throwing sparks (the projector's own)", 2)
+    s.lit(110, "Rainbow: colour cuts", m.burst(RAINBOW, 2)[:8], 2, beat=2)
     s.lit(111, "Rainbow, the fill: starbursts strobing", m.strobe(m.burst(RAINBOW, 2))[:12], 4)
     # 112-119: the climax
     s.pic(112, 0, "Climax: friends, waving, every one a colour", R("people", 1, 290), {11: 110}, names=("people",))
     s.between(112, "Climax: pinwheels in every colour", busy(r(m.pinwheel, 1))[:12], "Climax: four stars chasing in every colour", r(m.star_chase, 0)[:8])
     s.pic(114, 0, "Climax: peekaboo is over: found, eyes wide", R("eyes", 2, 290), {11: 150}, names=("eyes",))
-    s.between(114, "Climax: the cross clicking round in every colour", busy(r(m.cross_click, 1))[:12], "Climax: colour cuts", m.burst(RAINBOW, 3)[:8])
+    s.between(114, "Climax: the cross clicking round in every colour", busy(r(m.cross_click, 1))[:12], "Climax: hyperspace",
+              "seq:warp")
     s.pic(116, 0, "Climax: dancers on a floor", R("dancefloor", 1, 300), {11: 60}, names=("dancefloor",))
     s.between(116, "Climax: rings rushing out in every colour, flat out", busy(r(m.tunnel, 0))[:12], "Climax: the star strobes in every colour", r(m.star_strobe, 1)[:8])
     s.pic(118, 0, "Climax, the end of the story: the sleeper, awake, arms up in the sunrise",
@@ -703,7 +845,7 @@ def steady(built: list[show.Cue]) -> None:
             cue.cnf[SIZE] = 0
     turn = 0
     for cue in built:
-        if cue.kind != show.FRAME:
+        if cue.kind != show.FRAME or getattr(cue, "look", None) or getattr(cue, "keep", False):
             continue
         c = list(cue.cnf or [0] * 13)
         lively = any(first <= (cue.at - BAR0) / BAR < last for first, last in LIVELY)
