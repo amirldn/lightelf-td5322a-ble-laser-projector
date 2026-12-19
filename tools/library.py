@@ -85,7 +85,7 @@ def cmd_show(args) -> None:
 
 def cmd_ids(args) -> None:
     from shows import library
-    now, known = library.ids(), IDS_FILE.read_text().split() if IDS_FILE.is_file() else []
+    now, known = library.ids(shared_only=True), IDS_FILE.read_text().split() if IDS_FILE.is_file() else []
     gone, new = [i for i in known if i not in now], [i for i in now if i not in known]
     if args.write:
         if gone and not args.allow_removals:

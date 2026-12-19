@@ -34,9 +34,9 @@ class Registry(unittest.TestCase):
             self.assertIn(kind, library.KINDS)
             self.assertRegex(name, r"^[a-z0-9_:]+$", id_)
             self.assertTrue(entry.note and 1 <= entry.energy <= 5, id_)
-        known = IDS.read_text().split()
+        known, shared = IDS.read_text().split(), library.ids(shared_only=True)
         self.assertEqual([i for i in known if i not in ids], [], "ids shows may use have gone: bring them back")
-        self.assertEqual([i for i in ids if i not in known], [],
+        self.assertEqual([i for i in shared if i not in known], [],
                          "new looks: run `python -m tools.library ids --write` to add them to the snapshot")
 
     def test_every_entry_builds_cues_the_projector_can_take(self):

@@ -685,8 +685,13 @@ def pick(seed=None, *, avoid=(), near: float | None = None, **query) -> Entry:
     return rng.choices(fresh, weights)[0]
 
 
-def ids() -> list[str]:
-    return list(LIBRARY)
+def ids(shared_only: bool = False) -> list[str]:
+    """Every look's id. shared_only: leave out the pictures a song show drew (shows/tracks/*): those come and go
+    with their song's file, so the snapshot of ids that shows rely on (tests/library_ids.txt) holds only the rest."""
+    if not shared_only:
+        return list(LIBRARY)
+    from_song = {f"icon:{n}" for n, i in icons.ICONS.items() if getattr(i.draw, "__module__", "").startswith("shows.tracks.")}
+    return [i for i in LIBRARY if i not in from_song]
 
 
 def counts() -> dict[str, int]:
