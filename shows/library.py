@@ -320,8 +320,20 @@ def _icon(name: str) -> Callable[[Ask], list[Step]]:
     return build
 
 
+def _load_song_pictures() -> None:
+    """Import every finished song show (shows/tracks/*.py, not the _draft_ ones), so the pictures each one drew and
+    registered with icons.add() join the library: every song adds to what the next show and the night can use."""
+    import importlib
+    for module in sorted((Path(__file__).parent / "tracks").glob("[a-z]*.py")):
+        try:
+            importlib.import_module(f"shows.tracks.{module.stem}")
+        except Exception as broken:        # a song that doesn't import must not take the whole library down
+            print(f"library: skipped the pictures of shows/tracks/{module.name} ({broken})")
+
+
+_load_song_pictures()
 for _name, _info in icons.ICONS.items():
-    _energy, _tags = ICON_FACTS.get(_name, (3, set()))
+    _energy, _tags = ICON_FACTS.get(_name) or icons.FACTS.get(_name, (3, set()))
     _add(f"icon:{_name}", _info.note, _energy, _tags | {"picture", "beat-locked", "colour-able"} |
          ({"sting"} if "party" in _tags else set()), f"shows.icons.{_info.draw.__name__}", _icon(_name))
 

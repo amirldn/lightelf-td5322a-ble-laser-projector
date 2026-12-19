@@ -51,6 +51,11 @@ icon:heart_to_sun
 icon:way_out
 icon:tunnel
 icon:dancefloor
+icon:envelope
+icon:paper_plane
+icon:teardrop
+icon:suitcase
+icon:candle
 beam:beam
 beam:twin
 beam:sweep
