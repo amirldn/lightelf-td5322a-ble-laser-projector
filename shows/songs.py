@@ -17,6 +17,10 @@ import re
 from pathlib import Path
 
 BESPOKE = {"delilah": "shows.delilah", "run": "shows.run"}
+# Every hand-built song show in shows/tracks/: shows/tracks/long_goodbye.py is the show for the song "long-goodbye"
+# (its slug in the playlist), so builders never edit this file.
+for _module in sorted(Path(__file__).with_name("tracks").glob("[a-z]*.py")):
+    BESPOKE.setdefault(_module.stem.replace("_", "-"), f"shows.tracks.{_module.stem}")
 LITE = {}                                     # slug -> its few settings (shows/lite.py): public examples + your songs
 for _path in (Path(__file__).with_name("lite_songs.json"), Path(__file__).resolve().parent.parent / "music" / "lite_songs.json"):
     if _path.is_file():

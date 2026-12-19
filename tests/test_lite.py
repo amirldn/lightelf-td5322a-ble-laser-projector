@@ -270,7 +270,7 @@ class SongTests(unittest.TestCase):
             logged = []
             lib = songs.Library(log=logged.append)
             self.assertEqual(set(lib.shows), set(songs.BESPOKE))
-            self.assertEqual(len(logged), len(lite.registry()))
+            self.assertEqual(len(logged), len(set(lite.registry()) - set(songs.BESPOKE)))   # a hand-built show wins
 
 
 @unittest.skipUnless(importlib.util.find_spec("librosa") and importlib.util.find_spec("soundfile"), "needs librosa (the analysis)")
