@@ -66,17 +66,18 @@ def next_local_midnight() -> float:
     return dt.datetime.combine(tomorrow, dt.time(0, 0, 0)).timestamp()
 
 
-def check_clock() -> None:
-    """Report the Mac's offset from time.apple.com (no root needed; nothing is changed)."""
+def check_clock(say=print) -> None:
+    """Report the Mac's offset from time.apple.com (no root needed; nothing is changed). say: where to report it
+    (the night passes its log, so the result reaches the log file and the phone)."""
     try:
         out = subprocess.run(["sntp", "-t", "3", "time.apple.com"], capture_output=True, text=True, timeout=10).stdout
         offset = float(re.search(r"([+-]\d+\.\d+) \+/-", out).group(1))
     except Exception:
-        print("WARNING: could not check the clock against time.apple.com; trusting the Mac's clock. "
-              "Make sure 'Set time automatically' is on in System Settings > General > Date & Time.")
+        say("WARNING: could not check the clock against time.apple.com; trusting the Mac's clock. "
+            "Make sure 'Set time automatically' is on in System Settings > General > Date & Time.")
         return
     flag = "OK" if abs(offset) < 0.1 else "WARNING: Mac clock is off; midnight will be off by this much"
-    print(f"Clock offset vs time.apple.com: {offset:+.3f} s  ({flag})")
+    say(f"clock    offset vs time.apple.com: {offset:+.3f} s  ({flag})")
 
 
 # --- playback -------------------------------------------------------------------

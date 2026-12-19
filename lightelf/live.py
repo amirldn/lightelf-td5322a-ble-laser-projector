@@ -49,6 +49,7 @@ PLAN_REST = 300.0            # ...for this long, then tries again ('n' or 'r' wa
 HEARTBEAT_RETRY = 10.0       # one unanswered heartbeat: ask again this soon (two in a row: reconnect)
 CLOSING = 180.0              # the night's last minutes (thank you, end card, dark) beat a song too
 STEP_ERROR_PAUSE = 1.0       # an unexpected error in the loop: log it, wait this long, carry on
+GOVEE_CLEAR = 300.0          # no hand-switched Govee run this close to a lock window (the countdown)
 OPEN_TIMEOUT = 35.0          # longest one connection attempt may take (connect + unlock + settings)
 LINK_RETRY_MAX = 10.0        # backoff cap between reconnect attempts
 LINK_LOUD_EVERY = 5          # shout every N identical link failures
@@ -795,6 +796,9 @@ class LiveRunner:
                 self.soft_due = now
             self.log(f"  following Spotify {'ON' if self.music_on else 'OFF: the set list plays over songs'}")
         elif key == "govee" and self.govee is not None:
+            if arg.strip().lower() != "status" and self._next_lock_start(now) - now < GOVEE_CLEAR:
+                self.log("  refused: the countdown is too close (the lights would share its Bluetooth)")
+                return
             self.govee.command(arg)
         elif key == "lat" and self.music is not None:
             try:

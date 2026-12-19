@@ -392,15 +392,19 @@ class Console:
             raise ValueError("Already applying changes.")
         if self.claude.running:
             raise ValueError("Claude is still working. Wait for it to finish first.")
-        st = self._on_loop(self.runner.status)
+        self._refuse_now(self._on_loop(self.runner.status))
+        self.apply_state = {"stage": "checking"}
+        threading.Thread(target=self._apply, daemon=True).start()
+
+    @staticmethod
+    def _refuse_now(st: dict) -> None:
+        """Raise ValueError if the night is in no state to restart now."""
         if st.get("panicked") or st.get("held"):
             raise ValueError("Not while the laser is panicked, paused or held: press Resume first.")
         if (st.get("govee") or {}).get("busy"):
             raise ValueError("Not while the Govee lights are switching: wait for them to finish.")
         if st["lock"] or (st.get("next_lock") is not None and st["next_lock"] - st["t"] < APPLY_CLEAR):
             raise ValueError("Not now: the countdown is too close. Changes can be applied after it.")
-        self.apply_state = {"stage": "checking"}
-        threading.Thread(target=self._apply, daemon=True).start()
 
     def _apply(self) -> None:
         cmd = [sys.executable, "-m", "tools.console", "check", "--plan", self.plan]
@@ -418,6 +422,12 @@ class Console:
             detail = (done.stdout + done.stderr).strip().splitlines()[-12:]
             self.apply_state = {"stage": "failed", "detail": "\n".join(detail)}
             self.log("console  Apply changes REFUSED: the shows don't build. The night carries on unchanged.")
+            return
+        try:     # the check took a while: is it still a good moment?
+            self._refuse_now(self._on_loop(self.runner.status))
+        except ValueError as why:
+            self.apply_state = {"stage": "failed", "detail": f"The checks passed, but: {why}"}
+            self.log(f"console  Apply changes held back: {why}")
             return
         self.apply_state = {"stage": "restarting"}
         self.log("console  checks passed: restarting the night with the changes")
@@ -539,17 +549,37 @@ def _call(method: str, path: str, body: dict | None = None):
 
 
 def check(plan_module: str, songs: list[str]) -> int:
-    """Build what the night needs, in this (separate) process: the plan, its hard cues, an hour of set list in every
-    phase, and every song show that is playing tonight. 0 = all good."""
+    """Build what the restarted night will build, in this (separate) process: every file compiles, every module the
+    night imports loads, the plan, its hard cues and lock windows, an hour of set list in every phase, and every
+    song show (songs: the ones playing tonight, which must still build). 0 = all good."""
+    import compileall
     import importlib
-
-    from lightelf import live, show
+    import io
+    from contextlib import redirect_stdout
 
     problems = []
+    with redirect_stdout(io.StringIO()) as noise:
+        compiled = all(compileall.compile_dir(str(ROOT / folder), quiet=1) for folder in ("lightelf", "tools", "shows"))
+    if not compiled:
+        print(noise.getvalue().strip()[-2000:])
+        problems.append("some files don't compile (above)")
+    for name in ("tools.night", "tools.countdown", "lightelf.live", "lightelf.music", "lightelf.spotify",
+                 "lightelf.govee", "lightelf.client", "shows.songs"):
+        try:
+            importlib.import_module(name)
+        except Exception as error:
+            problems.append(f"{name} does not load: {error!r}")
+    if problems:
+        for p in problems:
+            print("PROBLEM: " + p)
+        return 1
+    from lightelf import live, show
+
     module = importlib.import_module(plan_module)
     plan_class = getattr(module, "NightPlan", None) or getattr(module, "StubPlan")
     plan = plan_class()
     show.build(plan.hard_cues(), assume_builtin_before=True)
+    plan.lock_windows()
     for phase in getattr(module, "PHASES", []):
         t = phase.start
         while t < min(phase.end, phase.start + 3600):
@@ -558,14 +588,13 @@ def check(plan_module: str, songs: list[str]) -> int:
                 show.encode(cue)
             t += (cue.hold if cue and cue.hold else 20)
     print(f"plan {plan_module}: builds, and plays an hour of every phase")
-    if songs:
-        from shows import songs as song_shows
+    from shows import songs as song_shows
 
-        built = song_shows.Library(names=songs, log=lambda m: problems.append(m) if "does not build" in m else None)
-        missing = sorted(set(songs) - set(built.shows))
-        if missing:
-            problems.append(f"these song shows no longer build: {', '.join(missing)}")
-        print(f"songs: {len(built.shows)} of {len(songs)} build")
+    built = song_shows.Library(log=lambda m: problems.append(m) if "does not build" in m else None)
+    missing = sorted(set(songs) - set(built.shows))
+    if missing:
+        problems.append(f"these song shows no longer build: {', '.join(missing)}")
+    print(f"songs: {len(built.shows)} build")
     for p in problems:
         print("PROBLEM: " + p)
     return 1 if problems else 0

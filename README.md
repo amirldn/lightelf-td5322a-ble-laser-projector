@@ -293,9 +293,10 @@ countdown.
 
 **Room lights (Govee).** List the room's Govee lights in `shows/settings_local.py` (`GOVEE_LIGHTS`: Bluetooth
 name → label; `GOVEE_MUSIC_BOX` and `GOVEE_MUSIC_BOX_LIGHTS` if a Music Sync Box drives some of them) and the
-night switches them off 2 minutes before the countdown's lock window and back on 30 s after it, outside the window
-so the countdown has the Mac's Bluetooth to itself. `govee off` / `govee on` (or the console's buttons) do it by
-hand. Off records each light's state first, so on wakes only what was lit, in the scene it was showing; the box
+night switches them off 4 minutes before the countdown's lock window and back on 30 s after it, outside the window
+so the countdown has the Mac's Bluetooth to itself: a run that stalls on a light is stopped after 150 s, well before
+the countdown, and an "on" that misses lights tries once more a minute later. `govee off` / `govee on` (or the
+console's buttons) do it by hand, but not in the 5 minutes before the countdown. Off records each light's state first, so on wakes only what was lit, in the scene it was showing; the box
 goes off first (its lights go off with it) and comes back last. A simulation only says what it would do, unless
 `--govee on`; `--send --govee off` leaves the lights alone. By hand, from a Terminal tab:
 

@@ -237,26 +237,60 @@ async def perform(args, module, plan_class) -> None:
         log_file.write(message + "\n")
 
     log(f"{mode}: midnight = {dt.datetime.fromtimestamp(midnight_epoch):%Y-%m-%d %H:%M:%S}; log {log_path}")
+    CRASH["log"] = log
+    CRASH["snapshot"] = lambda: {"midnight_epoch": midnight_epoch, "t": time.time() - midnight_epoch,
+                                 "settings": (resume or {}).get("settings", {})}
     keep_awake()
-    check_power()
     if mode == "THE NIGHT":
-        check_clock()
+        check_clock(log)
 
     async def pre_lock_check():
         if mode == "THE NIGHT":
-            await asyncio.to_thread(check_clock)
+            await asyncio.to_thread(check_clock, log)
 
     clock = show.ShowClock(midnight_epoch)
     runner = live.LiveRunner(plan_class(), clock, live.BleLink(args.address), log=log,
                              draw_mode_switch=args.draw_mode_switch, pre_lock_check=pre_lock_check,
                              music=music_layer(args, clock, log))
+    runner.panicked = bool((resume or {}).get("panicked"))   # a relaunch after a crash keeps the laser off
     start_operator_thread(asyncio.get_running_loop(), runner)
     start_govee(args, runner, real=args.govee != "off")
-    start_console(args, runner, log, resume)
+    console = start_console(args, runner, log, resume)
+    CRASH["snapshot"] = lambda: {"midnight_epoch": midnight_epoch, "t": clock.now(), "panicked": runner.panicked,
+                                 "settings": dict(console.settings) if console else (resume or {}).get("settings", {})}
+    power = asyncio.get_running_loop().create_task(watch_power(log))
     try:
         await runner.run()
     finally:
+        power.cancel()
         await runner.link.close()
+
+
+CRASH: dict = {"started": time.monotonic()}   # perform() keeps here what a relaunch after a crash needs
+CRASHES_ENV = "LASER_NIGHT_CRASHES"
+CRASH_QUIET = 600.0     # running this long before a crash: count it as the first in a row again
+
+
+def relaunch_after_crash(error: BaseException) -> None:
+    """The night must not stay dead: log what happened, wait a moment (longer after each crash in a row, at most
+    30 s) and start again in this same process (so macOS's Bluetooth permission and caffeinate hold), where it
+    was: the same midnight, the operator's settings, panic still on if it was. It picks up at the right cue."""
+    import traceback
+
+    log = CRASH.get("log", print)
+    for line in traceback.format_exception(error):
+        for part in line.rstrip().splitlines():
+            log(part)
+    restarts = 1 if time.monotonic() - CRASH["started"] > CRASH_QUIET else int(os.environ.get(CRASHES_ENV, "0")) + 1
+    delay = min(2 ** restarts, 30)
+    state = CRASH["snapshot"]() if "snapshot" in CRASH else None
+    log(f"!!!!! THE NIGHT CRASHED ({error!r}). Starting it again in {delay} s where it was (crash {restarts} in a row).")
+    time.sleep(delay)
+    os.environ[CRASHES_ENV] = str(restarts)
+    if state:
+        os.environ[RESUME_ENV] = json.dumps(state)
+    sys.stdout.flush()
+    os.execv(sys.executable, [sys.executable, "-u", "-m", "tools.night", *sys.argv[1:]])
 
 
 def start_govee(args, runner: live.LiveRunner, real: bool) -> None:
@@ -293,7 +327,7 @@ def start_console(args, runner: live.LiveRunner, log, resume: dict | None) -> No
     """--console: the phone console on a thread (tools/console.py). It can restart this night in place to apply code
     changes: the same process (so macOS's Bluetooth permission holds), the same midnight, the same settings."""
     if args.console is None:
-        return
+        return None
     from tools import console
 
     loop = asyncio.get_running_loop()
@@ -309,8 +343,10 @@ def start_console(args, runner: live.LiveRunner, log, resume: dict | None) -> No
         sys.stdout.flush()
         os.execv(sys.executable, [sys.executable, "-u", "-m", "tools.night", *sys.argv[1:]])
 
-    console.Console(runner, loop, port=args.console, log=log, restart=restart, plan=args.plan,
-                    settings=settings).start()
+    phone = console.Console(runner, loop, port=args.console, log=log, restart=restart, plan=args.plan,
+                            settings=settings)
+    phone.start()
+    return phone
 
 
 def music_layer(args, clock, log):
@@ -344,13 +380,26 @@ def keep_awake() -> None:
         print(f"WARNING: could not start caffeinate ({error}); turn off sleep in System Settings.")
 
 
-def check_power() -> None:
+def on_battery() -> bool | None:
     try:
         out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=5).stdout
     except Exception:
-        return
-    if "AC Power" not in out:
-        print("WARNING: the Mac is on battery. Plug it in: system-sleep prevention only works on AC power.")
+        return None
+    return "AC Power" not in out
+
+
+async def watch_power(log, every: float = 300.0) -> None:
+    """Say when the Mac is on battery (at the start, then whenever that changes): on battery caffeinate can't stop
+    system sleep, and a sleeping Mac stops the night."""
+    was = False
+    while True:
+        now = await asyncio.to_thread(on_battery)
+        if now and not was:
+            log("!!!!! POWER: the Mac is on battery. Plug it in: on battery it can still go to sleep.")
+        elif was and now is False:
+            log("power    back on mains power")
+        was = bool(now)
+        await asyncio.sleep(every)
 
 
 def main() -> None:
@@ -389,6 +438,10 @@ def main() -> None:
             dry_run(args, module, plan_class)
     except show.ShowError as error:
         raise SystemExit(str(error))
+    except Exception as error:
+        if not args.send:
+            raise
+        relaunch_after_crash(error)
     except KeyboardInterrupt:
         print("\nStopped. The current look stays on the projector.")
 
