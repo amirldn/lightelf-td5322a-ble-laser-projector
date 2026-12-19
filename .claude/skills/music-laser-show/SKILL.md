@@ -66,6 +66,28 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
 10. **On the real laser**, only when the user asks: `tools.music --send --address ...` from the Bluetooth-enabled
    Terminal tab. If they use Bluetooth speakers, measure the speaker lag once and pass `--audio-delay`.
 
+### Variety across songs (the user's standing ask)
+- **Your A-Knot, often and in many forms.** Use at least 4 different logo looks per song, spread across drops,
+  builds and the outro, never the same one twice: `logo:knot`, `knot_gradient`, `knot_echo`, `knot_badge`,
+  `knot_viewfinder`, `knot_pair`, `knot_halo`, `knot_hexagon`, `knot_diamond`, `knot_target`, `knot_rainbow`,
+  `knot_roundel`, the `wall_*` frames, plus `brand.knot_partial(f)` for a mark drawing itself in. Mix it INTO the
+  song's imagery too: the knot inside the motif's ring of rays, beside a word, as the drop's first hit.
+  (Rainbow logo looks only where the song's rainbow is allowed.)
+- **Built-in Program animations, large scale.** Use at least 2 `prog:*` looks per song (the projector's own
+  animations: lightning, 3D cube, animals, dancers, a whale...): `library.LIBRARY["prog:animation_a:15"].cues(at, hold=...)`.
+  They play smoothly at full size with no title card. Pick ones that fit the song's story, as a section's big moment.
+- **A wider range of line effects.** Don't lean on the same few beam lists. Draw on `geo:*` (lissajous, roses,
+  spirographs, torus, moire, horizon grid, waves), `seq:*` (galaxy, kaleidoscope, tunnel_run, supernova, iris...),
+  `haze:*` and `reel:*`. Use at least 8 different line looks per song, and pick ones no recent song leaned on
+  (read the last two finished modules in shows/tracks/ to see what they used, and choose differently).
+- **Its own look.** Choose a palette, a font family and a signature effect family that set this song apart from
+  the others already in shows/tracks/; say in the docstring what makes it different.
+- **Words must read.** A word on the wall must be legible in the still frames: no doubled or out-of-register copy
+  that breaks letters, no word squeezed under a picture, no one-colour-per-letter treatment in a serif font. If it
+  doesn't read in the contact sheet, change it.
+- **Literal imagery from the lyrics.** When a line names a concrete thing or action (a wave, swimming, a car,
+  rain), draw that thing or action, not a generic symbol like a question mark.
+
 ## The kit: `shows/motion.py`
 
 Build a new song on this kit rather than from scratch. `shows/delilah.py` scores a whole song with it.
