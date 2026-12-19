@@ -37,7 +37,13 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
    dead). It's far cheaper to fix a storyboard than a scored show. See `references/run-pictures.md` for how
    the first picture-led show was made. Aim high on design: a world with a recurring character, continuous-line figures,
    morphs, fake 3D camera moves and animation principles (`references/illustration-craft.md`).
-6. **Write the show module** (`shows/<song>.py`, modelled on `shows/run.py` for a picture-led show or
+   **Read `references/famous-craft.md` before you storyboard**: it is how the best show so far was planned (the
+   storyboard in the docstring, one energy arc with a motif that escalates, a rotator for a word that keeps coming
+   back, a colour plan with the rainbow kept for one peak, ad-libs scored literally, and a `missed` list a test
+   keeps empty).
+6. **Write the show module** (`shows/tracks/<song_slug>.py`, found automatically by its file name: draft it as
+   `shows/tracks/_draft_<song>.py` so a half-built file can't break other work, and register any new pictures with
+   `icons.add(...)` so the library can reuse them; modelled on `shows/run.py` for a picture-led show or
    `shows/delilah.py` for a text-led one): constants for the grid,
    `bar(n, beat)`, the section list, then `cues()` returning the cue list. Keep text that belongs to the user
    (party name, logo) in `shows/settings_local.py`, never in the module.
@@ -268,8 +274,10 @@ pre-drop hook half a bar early. Measure the singing instead:
 
 A whole playlist cannot be scored by hand, so there are two tiers, named the way the user names them:
 
-- **Lite** is the standard: MPH's Run (`shows/run.py`, hand-scored) is the benchmark it is held to, and
-  `shows/lite.py` builds it by rule. "Lite" is not "less": every lite song still gets the full analysis of its MP3
+- **Lite** is the standard, and it means a show **scored by hand to the level of MPH's Run** (`shows/run.py`) and
+  Famous (`shows/tracks/famous.py`): words synced to the singing, pictures on the lines, constant animation.
+  `shows/lite.py` builds a show by rule; that automatic version is only the **starting point** (the analysis and
+  a first pass) a song is raised from, never the finished lite show. "Lite" is not "less": every lite song gets the full analysis of its MP3
   (tempo, bars, sections, drops, risers, vocal onsets) and its lyrics, a picture and the word on most sung lines,
   patterns that change every bar or half bar in the drops, a riser and a blackout into every drop, the rainbow
   kept for the biggest one, credits at the end.
