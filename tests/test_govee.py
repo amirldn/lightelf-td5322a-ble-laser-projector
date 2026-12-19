@@ -80,6 +80,16 @@ class OffOn(unittest.TestCase):
         self.run_(govee.switch_on(LIGHTS, "BOX", self.lines.append))
         self.assertEqual(FakeLight.world, {"BOX": 1, "A": 1, "B": 1, "C": 0})
 
+    def test_an_old_unanswered_off_is_forgotten(self):
+        """An "off" hours ago with no "on" after it (the lights since switched off by hand) mustn't make the
+        countdown's "on" wake lights that were off when it ran."""
+        self.run_(govee.switch_off(LIGHTS, "BOX", self.lines.append))
+        state = govee._load_state()
+        govee._save_state({**state, "at": state["at"] - govee.MERGE_WITHIN_SECONDS - 1})
+        self.run_(govee.switch_off(LIGHTS, "BOX", self.lines.append))   # everything reads off now
+        self.run_(govee.switch_on(LIGHTS, "BOX", self.lines.append))
+        self.assertEqual(set(FakeLight.world.values()), {0})
+
     def test_off_after_an_on_takes_a_fresh_record(self):
         self.run_(govee.switch_off(LIGHTS, "BOX", self.lines.append))
         self.run_(govee.switch_on(LIGHTS, "BOX", self.lines.append))

@@ -37,6 +37,7 @@ CONNECT_TIMEOUT = 15.0
 REPLY_TIMEOUT = 1.5
 BOX_ATTEMPTS = 3
 BOX_RELEASE_SECONDS = 4.0    # after the box goes off, before its lights are reachable
+MERGE_WITHIN_SECONDS = 6 * 3600   # an unanswered "off" older than this is forgotten, not merged
 SCAN_SECONDS = 12.0
 OFF_BEFORE_LOCK = 120.0      # the night switches Govee off this long before the countdown's lock window...
 ON_AFTER_LOCK = 30.0         # ...and back on this long after it ends
@@ -232,9 +233,10 @@ async def switch_off(lights: dict[str, str], box: str | None, log: Callable[[str
         devices.update(await locate([n for n in rest if n not in devices]))
     results.update(await _each(rest, devices, off, log, lights))
     previous = _load_state()
-    if previous and not previous.get("resumed"):
-        # Switched off twice without an "on" between: a light the first run switched off now reads as off. Keep
-        # the first run's record for it, or "on" would leave it dark.
+    if previous and not previous.get("resumed") and time.time() - previous.get("at", 0) < MERGE_WITHIN_SECONDS:
+        # Switched off twice the same night without an "on" between: a light the first run switched off now reads
+        # as off. Keep the first run's record for it, or "on" would leave it dark. An older record is forgotten:
+        # by now those lights were off by choice (a test's "off" left unanswered must not wake them on NYE).
         for name, was in previous["lights"].items():
             if (snapshot.get(name) or {}).get("power") != 1:
                 snapshot[name] = was
