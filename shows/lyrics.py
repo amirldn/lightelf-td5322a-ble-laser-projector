@@ -15,6 +15,7 @@ its vocal phrases as `Slot`s (where in the song, which section of the lyrics); `
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 # section headers that mean the same part of a song
@@ -48,6 +49,18 @@ class Slot:
     role: str = ""            # the show's own name for the phrase, if it needs to find it again ("verse 3")
 
 
+# Letters that look Latin but aren't: lyrics sites slip Cyrillic and Greek look-alikes into copied text (a Cyrillic
+# "е" in place of "e"), which the laser's fonts can't draw and which break matching words to pictures.
+LOOKALIKES = str.maketrans("аеорсухіјѕԁԛԝАВЕКМНОРСТХІЈЅοαΑΒΕΖΗΙΚΜΝΟΡΤΥΧ",
+                           "aeopcyxijsdqwABEKMHOPCTXIJSoaABEZHIKMNOPTYX")
+
+
+def plain(text: str) -> str:
+    """Text as the laser can spell it: look-alike letters made Latin and accents dropped (é -> e, ñ -> n)."""
+    text = unicodedata.normalize("NFKD", text.translate(LOOKALIKES))
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
 def parse_lyrics(text: str, tags: dict | None = None) -> tuple[list[tuple[str | None, list[Line]]], dict[float, str]]:
     """A pasted lyrics page -> ([(section tag or None, its lines)], {bar: pinned line}). Section headers
     ([Refrain: Singer]) become tags (through `tags`, default TAGS, so "Chorus" and "Drop" are one thing; pass {}
@@ -58,7 +71,7 @@ def parse_lyrics(text: str, tags: dict | None = None) -> tuple[list[tuple[str | 
     sections: list[tuple[str | None, list[Line]]] = [(None, [])]
     pinned: dict[float, str] = {}
     first = True
-    for raw in (text or "").splitlines():
+    for raw in plain(text or "").splitlines():
         line = re.sub(r"\d*Embed$", "", raw.strip()).strip()
         if not line or line.startswith("#") or FURNITURE.match(line):
             continue

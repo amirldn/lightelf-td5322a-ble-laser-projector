@@ -56,6 +56,11 @@ icon:paper_plane
 icon:teardrop
 icon:suitcase
 icon:candle
+icon:battery
+icon:hourglass
+icon:wall_clock
+icon:polaroid
+icon:sunset
 beam:beam
 beam:twin
 beam:sweep

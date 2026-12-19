@@ -64,7 +64,7 @@ TITLE = "Famous"
 ARTIST = "Kanye West"
 CREDITS = ("KANYE WEST", "FT. RIHANNA")
 AUDIO = "music/famous.mp3"
-LYRICS_FILE = Path(__file__).resolve().parent.parent / "music" / "famous-lyrics.txt"
+LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "famous-lyrics.txt"
 DURATION = 196.04
 
 BPM = 87.0
