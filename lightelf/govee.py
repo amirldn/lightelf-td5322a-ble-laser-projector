@@ -330,6 +330,15 @@ def _summary(action: str, results: dict, lights: dict[str, str], log) -> None:
 
 # --- the night's side -----------------------------------------------------------------------------------------
 
+def _stop(proc) -> None:
+    """Kill a child run if it is still going (it may have just ended on its own)."""
+    if proc is not None and proc.returncode is None:
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
+
+
 class GoveeSwitch:
     """The night's handle on the room lights: `govee off|on|status` from the terminal or the phone console runs
     tools.govee as a child process and streams its lines into the night's log; schedule() switches them off
@@ -388,10 +397,13 @@ class GoveeSwitch:
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
             code = await asyncio.wait_for(follow(), self.run_timeout)
         except TimeoutError:
-            proc.kill()
+            _stop(proc)
             await proc.wait()       # reap it: nothing of it outlives the run
             code, self.detail = -1, f"stopped: still going after {self.run_timeout:.0f}s (a light stopped answering)"
             self._log(f"govee    {self.detail}")
+        except asyncio.CancelledError:      # the night is stopping (or crashed): the child mustn't carry on alone
+            _stop(proc)
+            raise
         except Exception as error:
             code, self.detail = -1, f"{type(error).__name__}: {error}"
             self._log(f"govee    failed to start: {self.detail}")

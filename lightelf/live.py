@@ -41,6 +41,7 @@ JUMP_WARN = 0.5
 HEARTBEAT_EVERY = 60.0       # after this long without traffic
 HEARTBEAT_CLEAR = 3.0        # never this close to a hard cue
 HEARTBEAT_TIMEOUT = 4.0
+SEND_SLACK = 5.0             # past a command's own send time, a write is stuck: the link is treated as lost
 PRELOCK_CHECK = 60.0         # clock check + resync this long before a lock window
 PRELOCK_HEARTBEAT = 30.0     # link check this long before a lock window
 GO_BIG_SECONDS = 300.0
@@ -262,6 +263,8 @@ class BleLink:
             if not self.sized:
                 self.sized = True
                 await _quietly(apply_size(client))   # a nicety: never a reason to fail the connection
+            if not client.ble.is_connected:   # dropped while opening: _lost ignored it (not the current client yet)
+                raise ConnectionError("Bluetooth link lost while connecting")
         except BaseException:
             await _quietly(client.__aexit__(None, None, None))
             raise
@@ -279,7 +282,9 @@ class BleLink:
     async def send(self, hex_command: str) -> None:
         if self.client is None:
             raise ConnectionError("not connected")
-        await self.client.send(hex_command)
+        # A write that never completes (a stuck link) fails like any other, so the runner reconnects.
+        async with asyncio.timeout(show.command_seconds(hex_command) + COMMAND_GAP_SECONDS + SEND_SLACK):
+            await self.client.send(hex_command)
 
     async def heartbeat(self) -> None:
         if self.client is None:
@@ -312,6 +317,7 @@ class LiveRunner:
             end = self.hard[-1].at + max(self.hard[-1].hold, 60.0)
         self.end = end
         self.commands: asyncio.Queue = asyncio.Queue()
+        self.deferred: list[str] = []                 # settings to put back once outside a lock window
         self._log = log
         self.log_lines: deque[str] = deque(maxlen=300)   # for the console
         self._replies: list[str] | None = None           # collecting the reply lines of an operator command
@@ -342,6 +348,11 @@ class LiveRunner:
         self._prelock: list[tuple[float, str]] = []
 
     # -- public ------------------------------------------------------------------
+
+    def restore_settings(self, lines) -> None:
+        """The operator's settings after a restart: applied at once, or after the lock window if it starts in one
+        (where commands are refused)."""
+        self.deferred.extend(lines)
 
     def submit(self, line) -> None:
         """Queue an operator line (thread-safe via loop.call_soon_threadsafe(runner.submit, line)). It may also be
@@ -375,6 +386,10 @@ class LiveRunner:
 
     async def _step(self, now: float) -> None:
         """One pass of the night: the most urgent thing that is due, or a wait until something is."""
+        if self.deferred and self._lock_at(now) is None:
+            for line in self.deferred:
+                self.commands.put_nowait(line)
+            self.deferred.clear()
         nh = self._next_hard()
         if not self.link_up:
             await self._connect()
@@ -544,6 +559,7 @@ class LiveRunner:
             if await self._send(show.standalone(cue)):
                 self.landed.add(id(cue))
                 self._record(cue, "catch-up", self.clock.now() - cue.at)
+                self.soft_due = max(self.soft_due, cue.at + (cue.hold or DEFAULT_HARD_HOLD))  # its hold, as on time
 
     async def _play_soft(self) -> None:
         self._resync()

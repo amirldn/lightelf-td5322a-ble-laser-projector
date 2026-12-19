@@ -264,3 +264,21 @@ class ChildProcess(unittest.TestCase):
             await switch._task
         asyncio.run(go())
         self.assertEqual(self.runs(), ["on"])
+
+    def test_a_run_cut_short_by_the_night_stopping_takes_its_child_with_it(self):
+        """The night crashing (or being stopped) mid-run: the child is killed, so a relaunch never has two runs
+        talking to the lights at once."""
+        import os
+        pid_file = self.dir / "pid"
+
+        async def go():
+            switch = govee.GoveeSwitch(lambda m: None, count=3, python=self.child(f"echo $$ > {pid_file}; exec sleep 30"))
+            switch.command("off")
+            while not pid_file.exists() or not pid_file.read_text().strip():
+                await asyncio.sleep(0.02)
+            switch._task.cancel()
+            await asyncio.sleep(0.3)
+        asyncio.run(go())
+        pid = int(pid_file.read_text())
+        alive = os.popen(f"ps -o stat= -p {pid}").read().strip()
+        self.assertIn(alive, ("", "Z"), f"child {pid} still running ({alive})")

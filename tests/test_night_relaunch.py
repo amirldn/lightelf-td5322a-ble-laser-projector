@@ -54,3 +54,40 @@ class Relaunch(unittest.TestCase):
         night.CRASH["started"] = time.monotonic() - night.CRASH_QUIET - 1
         _, slept, _ = self.crash()
         self.assertEqual(slept, [2])
+
+
+class ApplyRestart(unittest.TestCase):
+    def test_apply_keeps_panic_and_the_settings(self):
+        """Apply changes restarts in place: a laser panicked meanwhile stays off, and the settings come back."""
+        import asyncio
+        from types import SimpleNamespace
+        from tools import console
+
+        made, execs = {}, []
+
+        class Phone:
+            def __init__(self, runner, loop, **kw):
+                made.update(kw)
+            def start(self):
+                return True
+
+        class Link:
+            async def close(self):
+                pass
+
+        runner = SimpleNamespace(clock=SimpleNamespace(midnight_epoch=123.0, now=lambda: -50.0), link=Link(),
+                                 panicked=False, restored=[])
+        runner.restore_settings = runner.restored.extend
+
+        async def go():
+            night.start_console(SimpleNamespace(console=0, plan=None), runner, lambda m: None,
+                                {"settings": {"e": "e 4"}})
+            runner.panicked = True                       # "!" pressed while the check ran
+            await made["restart"]({"e": "e 4"})
+        with mock.patch.object(console, "Console", Phone), \
+                mock.patch.object(night.os, "execv", lambda exe, argv: execs.append(argv)):
+            asyncio.run(go())
+        self.assertEqual(runner.restored, ["e 4"])
+        self.assertEqual(len(execs), 1)
+        state = json.loads(os.environ.pop(night.RESUME_ENV))
+        self.assertEqual((state["midnight_epoch"], state["panicked"], state["settings"]), (123.0, True, {"e": "e 4"}))

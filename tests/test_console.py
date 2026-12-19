@@ -11,6 +11,7 @@ import concurrent.futures
 import json
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -306,6 +307,23 @@ class ServerTests(unittest.TestCase):
             st = self.runner.status()
         json.loads(json.dumps(st, allow_nan=False))
         self.assertIsNone(st["next_lock"])
+
+    def test_a_failed_restart_lets_apply_run_again(self):
+        """A restart that fails (instead of replacing the process) says so; Apply isn't stuck at "restarting"."""
+        async def broken(settings):
+            raise RuntimeError("could not close the link")
+        self.console.restart = broken
+        done = mock.Mock(returncode=0, stdout="", stderr="")
+        far = {"lock": None, "next_lock": 10_000.0, "t": 0.0}
+        with mock.patch.object(console.subprocess, "run", return_value=done), \
+                mock.patch.object(self.runner, "status", return_value=far):
+            self.console._apply()
+            for _ in range(50):
+                if self.console.apply_state["stage"] != "restarting":
+                    break
+                time.sleep(0.02)
+        self.assertEqual(self.console.apply_state["stage"], "failed")
+        self.assertIn("could not close the link", self.console.apply_state["detail"])
 
 class HelperTests(unittest.TestCase):
     def test_beam_colour_finds_thin_lines(self):

@@ -241,7 +241,7 @@ async def perform(args, module, plan_class) -> None:
     CRASH["snapshot"] = lambda: {"midnight_epoch": midnight_epoch, "t": time.time() - midnight_epoch,
                                  "settings": (resume or {}).get("settings", {})}
     keep_awake()
-    if mode == "THE NIGHT":
+    if mode == "THE NIGHT" and not resume:   # a relaunch (maybe mid-countdown) doesn't wait on a time server
         check_clock(log)
 
     async def pre_lock_check():
@@ -332,11 +332,11 @@ def start_console(args, runner: live.LiveRunner, log, resume: dict | None) -> No
 
     loop = asyncio.get_running_loop()
     settings = (resume or {}).get("settings", {})
-    for line in settings.values():          # put the operator's settings back after a restart
-        runner.submit(line)
+    runner.restore_settings(settings.values())   # the operator's settings, put back after a restart
 
     async def restart(current: dict) -> None:
-        state = {"midnight_epoch": runner.clock.midnight_epoch, "t": runner.clock.now(), "settings": current}
+        state = {"midnight_epoch": runner.clock.midnight_epoch, "t": runner.clock.now(), "panicked": runner.panicked,
+                 "settings": current}
         log("console  restarting in place to apply changes (the laser keeps its current look for a few seconds)")
         await runner.link.close()
         os.environ[RESUME_ENV] = json.dumps(state)

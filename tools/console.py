@@ -431,7 +431,14 @@ class Console:
             return
         self.apply_state = {"stage": "restarting"}
         self.log("console  checks passed: restarting the night with the changes")
-        asyncio.run_coroutine_threadsafe(self.restart(dict(self.settings)), self.loop)
+        done = asyncio.run_coroutine_threadsafe(self.restart(dict(self.settings)), self.loop)
+        done.add_done_callback(self._restart_failed)
+
+    def _restart_failed(self, done) -> None:
+        """Only reached if the restart didn't happen (a restart replaces this process): say so, and let Apply run again."""
+        error = done.exception() if not done.cancelled() else None
+        self.apply_state = {"stage": "failed", "detail": f"The restart failed, so the night carries on unchanged: {error!r}"}
+        self.log(f"console  restart failed: {error!r}")
 
     # -- HTTP ----------------------------------------------------------------------------------------
 

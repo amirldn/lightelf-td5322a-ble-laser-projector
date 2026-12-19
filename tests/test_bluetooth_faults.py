@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+from dataclasses import replace
 
 from lightelf import live, music, show
 from lightelf.live import LiveRunner, SimLink, VirtualClock
@@ -147,6 +148,58 @@ class DeafLink(unittest.TestCase):
         self.assertEqual(calls, [1])
 
 
+    def test_a_restored_look_keeps_its_hold(self):
+        """A drop during a hard look's hold: the reconnect puts it back, and the fill leaves it up for the rest of
+        its hold (not replaced a moment after being restored)."""
+        plan = StubPlan(hard=lambda: [replace(digit(5, 100.0), hold=150.0),
+                                      blackout(900, "end")], locks=[])
+        plan.phase_at = lambda t: type("P", (), {"name": "p", "hold": (10, 10), "energy": (1, 3)})()
+        runner, link, logs = night(90.0, 300, plan=plan, drops=[110.0], connect_seconds=1.0)   # found by the heartbeat
+        back = texts(logs, "link up")[1][0]
+        restored = [s for s in runner.timeline if s.t >= back][0]
+        self.assertEqual(restored.source, "catch-up")
+        self.assertFalse([s for s in runner.timeline if back <= s.t < 250 and s.source == "soft"])
+        self.assertTrue([s for s in runner.timeline if s.t >= 250 and s.source == "soft"])
+
+    def test_a_drop_while_connecting_fails_that_attempt(self):
+        """macOS drops the link during unlock/power-on: that attempt fails (and is retried) instead of counting as
+        connected with a dead link nobody notices until the next heartbeat."""
+        class Ble:
+            is_connected = False
+
+        class Client:
+            profile_name, ble = "ff00", Ble()
+
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *exc): pass
+            async def unlock(self): return type("R", (), {"device_type": 0})()
+            async def send(self, hex_command): pass
+
+        async def known(address): return object()
+        from unittest import mock
+        from lightelf import client as client_module
+        link = live.BleLink("x")
+        link.sized = True
+        with mock.patch.object(client_module, "LaserClient", Client), mock.patch.object(client_module, "known_device", known):
+            with self.assertRaisesRegex(ConnectionError, "lost while connecting"):
+                asyncio.run(link.open())
+            self.assertIsNone(link.client)
+            Ble.is_connected = True
+            asyncio.run(link.open())
+            self.assertIsNotNone(link.client)
+
+    def test_a_stuck_write_counts_as_a_lost_link(self):
+        class Stuck:
+            async def send(self, hex_command):
+                await asyncio.sleep(3600)
+        from unittest import mock
+        link = live.BleLink("x")
+        link.client = Stuck()
+        with mock.patch.object(live, "SEND_SLACK", 0.05):
+            with self.assertRaises(TimeoutError):
+                asyncio.run(link.send(POWER_ON))
+
 class RebootMidSong(unittest.TestCase):
     def test_the_projector_rebooting_mid_song_gets_the_song_look_back(self):
         """A power cut mid-song: the reconnect puts the song's current look back as a complete look, then the song
@@ -181,6 +234,24 @@ class PanicOnABadLink(unittest.TestCase):
         self.assertGreater(after.count(POWER_OFF), 1)                        # every reconnect sent it OFF again
         self.assertFalse([s for s in runner.timeline if s.t > 30])
 
+
+
+class RestartMidCountdown(unittest.TestCase):
+    def test_settings_put_back_inside_a_lock_wait_for_its_end(self):
+        """A relaunch during the countdown: the operator's settings (refused inside a lock window) apply as soon as
+        it is over, rather than being lost for the rest of the night."""
+        clock = VirtualClock(-10.0)
+        link = SimLink(clock, connect_seconds=0.0)
+        logs: list[tuple[float, str]] = []
+        plan = StubPlan(hard=countdown_like, locks=[LOCK])
+        plan.phase_at = lambda t: None
+        runner = LiveRunner(plan, clock, link, log=lambda m: logs.append((clock.now(), m)), end=40)
+        runner.restore_settings(["lat 0.46"])
+        asyncio.run(runner.run())
+        said = texts(logs, "OPERATOR 'lat 0.46'")
+        self.assertEqual(len(said), 1)
+        self.assertGreaterEqual(said[0][0], LOCK[1])
+        self.assertFalse(texts(logs, "refused: lock window"))
 
 if __name__ == "__main__":
     unittest.main()
