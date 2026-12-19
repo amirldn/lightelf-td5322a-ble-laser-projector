@@ -116,6 +116,7 @@
          font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
   .act:active { transform: scale(.98); background: var(--air-3); }
   .act[aria-pressed="true"] { border-color: var(--beam); color: var(--beam); }
+  .act:disabled { opacity: .4; }
   .act.big { background: linear-gradient(135deg, color-mix(in srgb, var(--e4) 35%, var(--air-2)), var(--air-2)); }
   .switch { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; min-height: 44px; }
   .switch input { appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--air-3);
@@ -254,6 +255,16 @@
         <button class="act" id="dark">Go dark</button>
       </div>
       <div class="timed" id="timed"></div>
+    </div>
+
+    <div id="goveebox" hidden>
+      <h2>Room lights</h2>
+      <div class="track" id="goveestate">Govee lights<small></small></div>
+      <div class="actions">
+        <button class="act" id="goveeoff">Lights off</button>
+        <button class="act" id="goveeon">Lights back on</button>
+      </div>
+      <div class="timed" id="goveeplan"></div>
     </div>
 
     <button class="panic" id="panic"><span id="panictext">Hold to switch the laser off</span></button>
@@ -396,7 +407,8 @@ function render(s) {
     if (m.track) {
       $("track").innerHTML = "";
       $("track").append(m.track.title, Object.assign(document.createElement("small"), {
-        textContent: m.track.artist + (show ? (m.active ? " — its show is on the wall" : " — its show is waiting") : " — no show for this one, the set list plays")}));
+        textContent: m.track.artist + (show ? (m.active ? " — its show is on the wall" : " — its show is waiting")
+          : !m.playing ? " — paused, the set list plays" : " — no show for this one (see the log), the set list plays")}));
     } else {
       $("track").innerHTML = "Spotify isn't playing<small>The set list is on the wall</small>";
     }
@@ -437,6 +449,21 @@ function render(s) {
   $("timed").textContent = s.next_hard && !s.lock ? `Next timed cue: ${tidy(s.next_hard.label)} at ${wallClock(s.wall + s.next_hard.at - s.t, false)} (in ${hms(s.next_hard.at - s.t)})` : "";
   $("panic").className = "panic" + (s.panicked ? " resume" : "");
   $("panictext").textContent = s.panicked ? "Switch the laser back on" : "Hold to switch the laser off";
+
+  // room lights
+  const g = s.govee;
+  $("goveebox").hidden = !g;
+  if (g) {
+    const words = {idle: "Ready", "switching off": "Switching them off…", off: "Off", "switching on": "Switching them back on…",
+                   on: "Back on", reading: "Reading them…", failed: "Didn't finish"};
+    $("goveestate").innerHTML = "";
+    $("goveestate").append(`${g.count} Govee lights: ${words[g.state] || g.state}`,
+      Object.assign(document.createElement("small"), {textContent: g.dry ? "Simulation: no light is touched" : (g.detail || "The lights listed in your settings")}));
+    $("goveeoff").disabled = $("goveeon").disabled = g.busy || !!s.lock;
+    const at = (t) => wallClock(s.wall + t - s.t, false);
+    $("goveeplan").textContent = g.off_at == null ? "" : s.t < g.off_at ? `They go off by themselves at ${at(g.off_at)} and come back at ${at(g.on_at)}.`
+      : s.t < g.on_at ? `They come back by themselves at ${at(g.on_at)}.` : "";
+  }
 
   // claude + apply
   claudeCount = s.claude.count;
@@ -493,6 +520,8 @@ document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () =>
 $("dark").onclick = () => send(S && S.held && S.now && S.now.kind === "blackout" ? "r" : "p");
 $("energy").onclick = (e) => { const v = e.target.dataset.v; if (v) send(`e ${v}`, v === "auto" ? "Energy follows the night again" : `Energy ${v}`); };
 $("focus").onclick = (e) => { const v = e.target.dataset.v; if (v) send(`f ${v}`, v === "auto" ? "Everything plays" : `Only ${e.target.textContent.toLowerCase()} looks`); };
+$("goveeoff").onclick = () => send("govee off", "Switching the room lights off");
+$("goveeon").onclick = () => send("govee on", "Switching the room lights back on");
 $("signs").onchange = (e) => send(`sig ${e.target.checked ? "on" : "off"}`, e.target.checked ? "Signs on" : "Signs off");
 $("follow").onchange = (e) => send(`music ${e.target.checked ? "on" : "off"}`);
 document.querySelectorAll("[data-lat]").forEach(b => b.onclick = () => {

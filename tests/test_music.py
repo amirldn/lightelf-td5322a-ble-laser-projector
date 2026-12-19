@@ -138,6 +138,19 @@ class SongFollowingTests(unittest.TestCase):
         self.assertEqual(song_sends(runner), [])
         self.assertTrue([m for _, m in logs if "another edit" in m])
 
+    def test_mix_ending_a_song_early_still_plays_its_show_in_time(self):
+        """Spotify Mix reports the length to its mix-out point (shorter) but keeps the track's own positions."""
+        start = -3 * H + 60
+        full = LIB.modules["run"].DURATION
+        runner, logs = simulate([play(start + 5, duration=full - 25.0)], start, start + 60)
+        sent = [s for s in song_sends(runner) if s.cue.at > 2.0]
+        self.assertTrue(sent)
+        self.assertLess(max(abs(s.late) for s in sent), 0.02)
+        self.assertTrue([m for _, m in logs if "early (Mix)" in m])
+        runner, logs = simulate([play(start + 5, duration=full - 60.0)], start, start + 60)   # a real short edit
+        self.assertEqual(song_sends(runner), [])
+        self.assertTrue([m for _, m in logs if "another edit" in m])
+
     def test_audio_latency_moves_every_cue_later(self):
         start = -3 * H + 60
         runner, _ = simulate([play(start + 20)], start, start + 80, latency=0.2)

@@ -115,9 +115,8 @@ def crossfade_warning() -> str | None:
     if not on:
         return None
     seconds = f" ({length:.1f} s)" if length else ""
-    return (f"Spotify crossfade or Mix looks on{seconds}. Shows still follow: each plays to the end of its song and "
-            "the next joins a few seconds in, synced to Spotify (watch for 'Mix handover' lines). For every song to "
-            "start from its first beat instead, turn crossfade and Mix off in Spotify.")
+    return (f"Spotify crossfade or Mix looks on{seconds}. Shows still follow: Mix ends a song early (its show plays "
+            "until then) and the next joins a few seconds in, synced to Spotify (watch for 'Mix handover' lines).")
 
 
 class FakePlayer:

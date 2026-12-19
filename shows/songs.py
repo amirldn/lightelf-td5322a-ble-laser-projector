@@ -33,7 +33,11 @@ SPOTIFY = {
     "16iHE1uKRvAKd1Mt13udlV": "run",          # MPH, EV, Chris Lorenzo - Run
 }
 
-LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)
+LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
+# ...except a shorter one, up to this much: Spotify Mix reports a track's length as its mix-out point, 14-33 s early
+# in the NYE playlist. Its positions are still the track's own time (checked by microphone against the MP3,
+# 2026-12-19), so the show stays in time and simply stops where the next song takes over.
+MIX_TRIM_MAX = 45.0
 
 
 def load(name: str):
@@ -86,7 +90,11 @@ class Library:
         if name is None:
             return None
         expected = self.modules[name].DURATION
-        if state.duration and abs(state.duration - expected) > LENGTH_TOLERANCE:
+        early = expected - state.duration if state.duration else 0.0
+        if LENGTH_TOLERANCE < early <= MIX_TRIM_MAX:
+            self.log(f"music    {state.title}: Spotify ends it {early:.0f} s early (Mix), so the show plays until "
+                     f"the next song takes over")
+        elif abs(early) > LENGTH_TOLERANCE:
             self.log(f"music    {state.title}: Spotify's version is {state.duration:.1f} s but the show was made for "
                      f"{expected:.1f} s (another edit?), so it is not played")
             return None

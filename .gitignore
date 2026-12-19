@@ -20,6 +20,7 @@ logs/
 
 # Vendor material: the official app and anything extracted from it (see docs/FINDINGS.md)
 *.apk
+*.apkm
 lightelf/data/program_graphics.json
 
 # Generated renders (rebuilt by the tools; may contain your logo, party name or webcam stills).

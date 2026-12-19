@@ -248,13 +248,15 @@ songs; only the countdown outranks a song.
 ```
 
 It reads the Spotify desktop app directly (macOS asks once whether the terminal may control Spotify), so no
-Spotify account setup is needed. Spotify's **Mix** (DJ-style transitions) and crossfade work: each show plays to
-the end of its song and the next joins a few seconds in, synced to Spotify's position, and the log notes each
-"Mix handover". Turn them off if you want every song's show to start from its first beat. Measure how late the sound reaches the room with `.venv/bin/python -m tools.latency` while a song with a show
+Spotify account setup is needed. Spotify's **Mix** (DJ-style transitions) and crossfade work. Mix ends each song early (Spotify then reports it
+14-33 s shorter), so its show plays until the next song takes over; that one joins a few seconds in, synced to
+Spotify's position, and the log notes each "Mix handover". Spotify's position stays the song's own time under Mix
+(checked with a microphone against the MP3), so the shows stay in time; Mix may also speed a song up a little to
+match tempos, and the show follows. Measure how late the sound reaches the room with `.venv/bin/python -m tools.latency` while a song with a show
 plays (it listens with the Mac's mic; needs `pip install sounddevice`) and pass the result as `--audio-latency`:
 a Bluetooth amplifier measured 0.46 s.
-The show must be made for the same version of the track: one whose length differs by more than 1.5 s is not
-played.
+The show must be made for the same version of the track: one that is longer by more than 1.5 s, or shorter by
+more than Mix ever trims (45 s), is not played.
 
 **Run it from your phone.** Add `--console` and the night serves a control page for Safari on your phone:
 
@@ -281,10 +283,26 @@ macOS may ask whether Python may accept incoming connections: allow it. The page
   (`claude auth login`). Treat the console's key like a password: whoever holds it can have Claude edit this repo
   and run the result on your Mac (it can only edit `shows/` and `tests/`; anything else is refused). The page is plain
   HTTP, so only use it on a Wi-Fi network you trust.
+- **Room lights**: switch the room's Govee lights off and back on (below).
 - **Log**: the last looks and the night's log.
 
 Every button sends the same keys as the terminal, so nothing from the phone can cut into a timed cue or the
 countdown.
+
+**Room lights (Govee).** List the room's Govee lights in `shows/settings_local.py` (`GOVEE_LIGHTS`: Bluetooth
+name → label; `GOVEE_MUSIC_BOX` and `GOVEE_MUSIC_BOX_LIGHTS` if a Music Sync Box drives some of them) and the
+night switches them off 2 minutes before the countdown's lock window and back on 30 s after it, outside the window
+so the countdown has the Mac's Bluetooth to itself. `govee off` / `govee on` (or the console's buttons) do it by
+hand. Off records each light's state first, so on wakes only what was lit, in the scene it was showing; the box
+goes off first (its lights go off with it) and comes back last. A simulation only says what it would do, unless
+`--govee on`; `--send --govee off` leaves the lights alone. By hand, from a Terminal tab:
+
+```bash
+.venv/bin/python -u -m tools.govee status      # read every light, change nothing
+.venv/bin/python -u -m tools.govee off         # ...and on
+```
+
+**Switch the laser off** when no night is running: `.venv/bin/python -u -m tools.off --address <id>`.
 
 **Signage.** Every now and then the night plays wayfinding: to a "draw yourself" board and to a take-home chip for
 each guest (`shows/signage.py`). Say where they are, in the same file, or switch it off:

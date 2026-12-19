@@ -209,6 +209,7 @@ async def simulate(args, module, plan_class) -> None:
                              draw_mode_switch=args.draw_mode_switch, music=music_layer(args, clock, print))
     print(f"SIMULATION at {args.speed:g}x from {args.at or 'the start'}: fake laser, nothing is sent.")
     start_operator_thread(asyncio.get_running_loop(), runner)
+    start_govee(args, runner, real=args.govee == "on")
     start_console(args, runner, print, resume)
     await runner.run()
 
@@ -249,11 +250,34 @@ async def perform(args, module, plan_class) -> None:
                              draw_mode_switch=args.draw_mode_switch, pre_lock_check=pre_lock_check,
                              music=music_layer(args, clock, log))
     start_operator_thread(asyncio.get_running_loop(), runner)
+    start_govee(args, runner, real=args.govee != "off")
     start_console(args, runner, log, resume)
     try:
         await runner.run()
     finally:
         await runner.link.close()
+
+
+def start_govee(args, runner: live.LiveRunner, real: bool) -> None:
+    """The room's Govee lights (GOVEE_LIGHTS in shows/settings_local.py): `govee off|on` from the terminal or the
+    phone, and off just before the countdown's lock window, on again just after it. A simulation only says what it
+    would do, unless --govee on."""
+    from lightelf import govee
+    from shows import settings
+
+    lights = getattr(settings, "GOVEE_LIGHTS", None)
+    if not lights or (args.send and args.govee == "off"):
+        return
+    runner.govee = govee.GoveeSwitch(runner.log, count=len(lights), dry=not real)
+    countdown = next((w for w in runner.locks if w[0] <= 0 <= w[1]), None)
+    if countdown is not None:
+        runner.govee.around(countdown)
+        task = asyncio.get_running_loop().create_task(runner.govee.schedule(runner.clock))
+        runner.govee.schedule_task = task          # keep a reference: the loop holds tasks only weakly
+    mode = "real lights" if real else "simulated, no light is touched"
+    when = (f", off at {show.when(runner.govee.off_at)} and on at {show.when(runner.govee.on_at)}"
+            if countdown is not None else "")
+    runner.log(f"govee    {len(lights)} Govee lights ({mode}){when}")
 
 
 RESUME_ENV = "LASER_NIGHT_RESUME"
@@ -345,6 +369,9 @@ def main() -> None:
     p.add_argument("--play", metavar="SONG", help="simulate only: a fake Spotify plays this song show")
     p.add_argument("--audio-latency", type=float, default=0.0, metavar="SECONDS",
                    help="how much later the sound reaches the room than Spotify's position (default 0)")
+    p.add_argument("--govee", choices=["on", "off"],
+                   help="the room's Govee lights: on (default with --send) switches them for real; off (default "
+                        "with --simulate) leaves them alone")
     p.add_argument("--console", type=int, nargs="?", const=8027, metavar="PORT",
                    help="serve the phone console (tools/console.py) on this port (default 8027)")
     args = p.parse_args()

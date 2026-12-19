@@ -50,7 +50,8 @@ MUSIC_POLL_CLEAR = 0.6       # no player read this close to a hard cue
 
 PLAN_KEYS = {"e": "set_energy", "f": "set_focus", "s": "play_scene", "sig": "set_signage"}
 HELP = ("keys: n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off) · "
-        "e 1-5|auto energy · f haze|shapes|logo|auto focus · s SCENE play · sig on|off · music on|off · lat SECONDS")
+        "e 1-5|auto energy · f haze|shapes|logo|auto focus · s SCENE play · sig on|off · music on|off · lat SECONDS · "
+    "govee off|on|status")
 
 
 @dataclass
@@ -252,8 +253,9 @@ class BleLink:
 
 class LiveRunner:
     def __init__(self, plan, clock, link, *, log=print, end: float | None = None,
-                 draw_mode_switch: bool = False, pre_lock_check=None, music=None) -> None:
+                 draw_mode_switch: bool = False, pre_lock_check=None, music=None, govee=None) -> None:
         self.plan = plan
+        self.govee = govee                            # lightelf.govee.GoveeSwitch or None: the room's Govee lights
         self.music = music                            # lightelf.music.MusicLayer or None
         self._music_active = False
         self.music_on = True                          # operator: follow Spotify (off: the set list plays over songs)
@@ -705,6 +707,8 @@ class LiveRunner:
                 self._music_active = False
                 self.soft_due = now
             self.log(f"  following Spotify {'ON' if self.music_on else 'OFF: the set list plays over songs'}")
+        elif key == "govee" and self.govee is not None:
+            self.govee.command(arg)
         elif key == "lat" and self.music is not None:
             try:
                 self.music.set_latency(float(arg))
@@ -763,6 +767,7 @@ class LiveRunner:
             "recent": [{"at": s.t, "label": s.cue.label, "source": s.source} for s in self.timeline[-8:]][::-1],
             "controls": controls() if controls else None,
             "music": self._music_status(now),
+            "govee": self.govee.status() if self.govee is not None else None,
         }
         return out
 
