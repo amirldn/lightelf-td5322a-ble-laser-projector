@@ -21,6 +21,7 @@ Kinds (the id's prefix):
     reel    the beam-show vocabulary on a 120 BPM pulse, and its drawn beam frames (shows/reel.py)
     seq     keyframed Program sequences the projector loops by itself (shows/choreo.py)
     logo    the mark, the wordmark and the party name (shows/brand.py; your own artwork via shows/settings.py)
+            (the cherry family, shows/cherry.py, sits under geo / haze / reel / beam / scene as `cherry_*`)
     safari  eyes, birds, tracks, sun, grass, rain, fireflies (shows/safari.py)
     nye     the countdown's graphics: clock, fireworks, the year (shows/nye_countdown.py)
     scene   authored multi-step pieces with their own arc (shows/scenes.py: everything the night plays)
@@ -59,7 +60,7 @@ from typing import Callable
 
 from lightelf import art, show
 from lightelf.program import Scene
-from shows import beams, brand, choreo, geometry, icons, motion, nye_countdown, reel, safari, scenes
+from shows import beams, brand, cherry, choreo, geometry, icons, motion, nye_countdown, reel, safari, scenes
 from shows.brand import Step
 
 DEFAULT_GRID = motion.Grid(120)          # the reel's pulse: a beat is half a second, every step a whole tenth
@@ -305,6 +306,8 @@ ICON_FACTS = {  # name -> (energy, tags). `party`: fits a party with no song beh
     "birds": (2, {"calm", "festive"}), "shock": (5, {"playful", "peak"}), "door": (2, {"story", "place"}),
     "heart_to_sun": (4, {"love", "music", "morph"}), "way_out": (3, {"story", "morph"}),
     "tunnel": (4, {"geometry", "3d", "party"}), "dancefloor": (5, {"people", "music", "party", "peak", "3d"}),
+    # the cherry family's pictograms (shows/cherry.py has the rest): calm, in their own colours
+    "cherry": (2, {"cherry", "calm", "festive", "party"}), "cherry_heart": (2, {"cherry", "calm", "festive", "love", "party"}),
 }
 
 
@@ -313,7 +316,7 @@ def _icon(name: str) -> Callable[[Ask], list[Step]]:
         info, every = icons.ICONS[name], ask.opts.get("every", 2)          # a step every half bar
         n = info.steps if not ask.beats else max(1, min(info.steps, int(ask.beats // every)))
         look = {key: ask.opts[key] for key in ("size", "x", "y", "turn", "mirror", "each", "steps") if key in ask.opts}
-        colors = ((ask.colors,) if isinstance(ask.colors, str) else ask.colors) or ("white", "cyan")
+        colors = icons.OWN_COLORS.get(name) or ((ask.colors,) if isinstance(ask.colors, str) else ask.colors) or ("white", "cyan")
         last = (ask.beats - every * (n - 1)) if ask.beats else every
         return [Step(f"{name} {i + 1}/{n}", icons.icon(name, (ask.k + i) % info.steps, colors, **look), info.motion,
                      (last if i == n - 1 else every) * ask.grid.beat) for i in range(n)]
@@ -334,7 +337,8 @@ def _load_song_pictures() -> None:
 _load_song_pictures()
 for _name, _info in icons.ICONS.items():
     _energy, _tags = ICON_FACTS.get(_name) or icons.FACTS.get(_name, (3, set()))
-    _add(f"icon:{_name}", _info.note, _energy, _tags | {"picture", "beat-locked", "colour-able"} |
+    _add(f"icon:{_name}", _info.note, _energy, _tags | {"picture", "beat-locked"} |
+         (set() if _name in icons.OWN_COLORS else {"colour-able"}) |
          ({"sting"} if "party" in _tags else set()), f"shows.icons.{_info.draw.__name__}", _icon(_name))
 
 
@@ -596,6 +600,33 @@ for _name, (_make, _motion, _energy, _tags, _note) in SAFARI_LOOKS.items():
          _frame(_note, lambda ask, f=_make: f(), safari.MOTIONS[_motion], 12.0))
 _add("safari:tracks", "paw prints appearing one at a time", 2, {"safari", "animal", "dark", "colour-able"}, "shows.safari.tracks", _tracks)
 _add("safari:sun", "the sun climbing over the horizon, then shimmering", 2, {"safari", "calm", "dawn"}, "shows.safari.sun", _sun)
+
+
+# -- cherries ----------------------------------------------------------------------------------------------------------
+# Red fruit on green stalks, and the mark they hang from (shows/cherry.py). They keep their own colours. The
+# one-frame looks go under the kinds the all-night set fills from (geo, haze) and the short authored arcs under
+# the kinds it plays whole as stings (reel, beam), so the night picks them up like any other look.
+
+def _arc_of(make: Callable[[], list[Step]]) -> Callable[[Ask], list[Step]]:
+    """An authored run of Steps, stretched to the beats asked for (its steps keep their proportions)."""
+    def build(ask: Ask) -> list[Step]:
+        steps = make()
+        scale = ask.seconds(total := sum(s.hold for s in steps)) / total
+        return [Step(s.label, s.points, s.motion, s.hold * scale, s.scenes) for s in steps]
+    return build
+
+
+for _name, (_make, _kind, _energy, _motion, _tags, _note) in cherry.LOOKS.items():
+    _add(f"{_kind}:cherry_{_name}", _note, _energy, set(_tags) | cherry.TAGS | ({"geometry"} if _kind == "geo" else set()),
+         f"shows.cherry.LOOKS[{_name!r}]",
+         lambda ask, n=_name: [cherry.look(n, ask.seconds(12.0))])
+for _name, (_make, _kind, _energy, _tags, _note) in cherry.ARCS.items():
+    _add(f"{_kind}:cherry_{_name}", _note, _energy, set(_tags) | cherry.TAGS | {"sting"}, f"shows.cherry.{_name}", _arc_of(_make))
+for _name, (_make, _energy, _tags) in cherry.SET_PIECES.items():
+    if _name in scenes.SCENES:
+        continue                             # a night scene too: wrapped with the other scenes below
+    _add(f"scene:{_name}", _make.__doc__.strip().split("\n")[0].rstrip("."), _energy, set(_tags) | cherry.TAGS,
+         f"shows.cherry.{_make.__name__}", _arc_of(_make))
 
 
 # -- the countdown's graphics ------------------------------------------------------------------------------------------

@@ -571,6 +571,41 @@ def dancefloor(k: int = 0) -> list[Part]:
     return grid + front + left + right
 
 
+def _cherry(cx: float, cy: float, r: float, top, bend: float = 0.0, n: int = 10) -> list[Part]:
+    """One cherry on a stalk that comes down from `top`: the fruit (main), its stalk (accent), a glint (role 2)."""
+    mx, my = (top[0] + cx) / 2 + bend, (top[1] + cy + 0.82 * r) / 2
+    fruit = [[cx + r * (0.82 if i % n == 0 else 1) * math.cos(math.radians(90 + 360 * i / n)),
+              cy + r * (0.82 if i % n == 0 else 1) * math.sin(math.radians(90 + 360 * i / n))] for i in range(n + 1)]
+    return [(1, [list(top), [mx, my], [cx, cy + 0.82 * r]]), (0, fruit), (2, _arc(cx, cy, r * 0.58, r * 0.58, 118, 170, 2))]
+
+
+def cherry(k: int = 0) -> list[Part]:
+    """A cherry pair on its stalks, with a leaf: 0 swung left, 1 hanging, 2 swung right, 3 hanging, the leaf over."""
+    k %= 4
+    joint = (0, 94)
+    hung = _cherry(-42, -50, 36, joint, -16) + _cherry(40, -62, 36, joint, 14)
+    blade = [list(joint), [34, 116], [72, 104], [40, 86], list(joint)]
+    hung.append((1, [[-x, y] for x, y in blade] if k == 3 else blade))
+    swing = (-15, 0, 15, 0)[k]
+    return [(role, [[joint[0] + (x - joint[0]) * math.cos(math.radians(swing)) - (y - joint[1]) * math.sin(math.radians(swing)),
+                     joint[1] + (x - joint[0]) * math.sin(math.radians(swing)) + (y - joint[1]) * math.cos(math.radians(swing))]
+                    for x, y in stroke]) for role, stroke in hung]
+
+
+def cherry_heart(k: int = 0) -> list[Part]:
+    """0 a cherry on its stalk; 1 it has dropped and squashed on the floor; 2 it comes back as a heart on a stalk."""
+    k %= 3
+    blade = lambda x, y: (1, [[x, y], [x + 30, y + 20], [x + 66, y + 6], [x + 34, y - 10], [x, y]])
+    if k == 0:
+        return _cherry(0, -34, 56, (22, 96), 14, 12) + [blade(22, 96)]
+    if k == 1:
+        flat = [[72 * math.cos(math.radians(90 + 36 * i)), -70 + 30 * math.sin(math.radians(90 + 36 * i))] for i in range(11)]
+        marks = [(2, [[sx * 84, -96], [sx * 114, -80]]) for sx in (-1, 1)] + [(2, [[sx * 92, -62], [sx * 120, -58]]) for sx in (-1, 1)]
+        return [(0, flat), (1, [[0, -40], [10, -4], [34, 12]])] + marks
+    whole = _move(_heart_outline(), scale=0.86, dy=-22)
+    return [(0, whole), (1, [[0, 12], [2, 58], [24, 98]]), blade(24, 98), (2, _arc(-38, 4, 24, 24, 118, 170, 2))]
+
+
 # --- the kit --------------------------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -638,8 +673,14 @@ ICONS: dict[str, Icon] = {
     "way_out": Icon(way_out, 5, {5: 110, 11: 30}, "a box morphs into a doorway and the doorway into the sun"),
     "tunnel": Icon(tunnel, 4, {5: 30}, "the camera flies down a square tunnel a quarter frame a step; grows out of a point"),
     "dancefloor": Icon(dancefloor, 3, {11: 40, 5: 215}, "three dancers on a floor in perspective, changing pose each step"),
+    # fruit (these keep their own colours: OWN_COLORS)
+    "cherry": Icon(cherry, 4, {11: 36, 5: 110}, "a cherry pair swinging on its stalks: left, down, right, down; it sways and breathes"),
+    "cherry_heart": Icon(cherry_heart, 3, {5: 110}, "a cherry on its stalk drops, squashes on the floor and comes back as a heart; it beats"),
 }
 PALETTE = ("red", "yellow", "green", "cyan", "blue", "purple")
+# Pictures whose colours are the point: (main, accent, third role). The library draws them in these whatever
+# palette a show asks for (a cherry is red on a green stalk); `icon()` itself still takes any colours.
+OWN_COLORS: dict[str, tuple] = {"cherry": ("red", "green", "white"), "cherry_heart": ("red", "green", "white")}
 
 
 arc, arrange = _arc, _all          # for a show composing its own picture from an icon's parts (see render)

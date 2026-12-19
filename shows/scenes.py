@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable
 
-from shows import beams, brand, geometry, safari, signage
+from shows import beams, brand, cherry, geometry, safari, signage
 from shows.brand import Step, dark, seq
 
 
@@ -69,6 +69,11 @@ def _build() -> dict[str, SceneDef]:
     for name, (factory, energy, tags) in safari.SET_PIECES.items():
         only = ("sunrise",) if "dawn" in tags else ("sundowner",) if "dusk" in tags else ()
         add(name, (lambda palette, f=factory: f()), energy, "safari", tags, only=only)
+    # the cherry pair tying itself into the A-Knot, once or twice in the evening's warm-up (the night shares plays
+    # evenly among the scenes that fit, so any wider and it would come round every half hour). The orchard and the
+    # bomb stay library-only (scene:cherry_orchard, scene:cherry_bomb); their looks reach the night as fill and stings.
+    factory, energy, tags = cherry.SET_PIECES["cherry_knot"]
+    add("cherry_knot", (lambda palette: factory()), energy, "knot", tags | {"cherry", "festive"}, only=("into_the_wild",))
     for name, (_, energy, family) in signage.SCENES.items():
         add(name, (lambda palette, n=name: signage.build(n, palette)), energy, "sign", {"signage", family})
     add("fireworks_show", fireworks_show, 5, "fire", {"festive"}, after_midnight=True)

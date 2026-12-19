@@ -125,6 +125,36 @@ arguments, not entries.
    shows refer to looks by id, so the tests fail if one disappears or is renamed.
 4. `.venv/bin/python -m tools.library gallery`, then `tools.library sheets` and look at the sheets.
 
+## The cherry family (`shows/cherry.py`)
+
+Red fruit on green stalks, and the A-Knot they hang from. Nothing in it is a still picture, and every look keeps
+its own colours whatever palette a show asks for. Find them with `library.find(tags={"cherry"})`. They sit under
+the kinds the all-night set already draws from, so the night plays them with no change to `shows/night.py`:
+
+| Id | Energy | What it is |
+|---|---|---|
+| `geo:cherry_twirl` | 1 | a pair hung by its stalks, twirling slowly (coin turn) |
+| `geo:cherry_blossom` | 1 | a branch in flower with the first fruit, petals falling, a breeze through it |
+| `geo:cherry_bough` | 2 | a bough of cherries at three lengths, wind in the orchard |
+| `haze:cherry_stalks` | 2 | for haze: two green stalks as sheets of light, a red cone hanging on each |
+| `geo:cherry_tied` | 2 | the pair hanging from the A-Knot, the knot their stalks are tied in |
+| `geo:cherry_orbit` | 3 | three cherries orbiting the A-Knot |
+| `geo:cherry_wheel` | 4 | six cherries on a pinwheel of stalks, turning |
+| `geo:cherry_reels` | 4 | slot-machine reels rolling upwards and round |
+| `haze:cherry_burst` | 5 | the cherry bomb going off: red and green beams out of a point, again and again |
+| `reel:cherry_grow` | 2 | sting, 16 s: a bud flowers, sets green fruit, ripens |
+| `reel:cherry_drop` | 3 | sting, 16 s: a cherry drops, bounces up cracked, comes back as a heart |
+| `reel:cherry_tie` | 3 | sting, 16 s: loose stalks tie themselves, stroke by stroke, into the A-Knot |
+| `beam:cherry_jackpot` | 4 | sting, 8 s: the reels roll, stop on cherry cherry cherry, and pay out |
+| `reel:cherry_bomb` | 5 | sting, 16 s: the stalk is a fuse; it fizzes down, a dark beat, the burst |
+| `icon:cherry`, `icon:cherry_heart` | 2 | pictograms for song shows (and stings): a pair swinging; a cherry that drops and comes back a heart |
+| `scene:cherry_orchard`, `scene:cherry_knot`, `scene:cherry_bomb` | 2, 3, 5 | longer pieces built from the above (`cherry.SET_PIECES`) |
+
+The one-frame looks (`cherry.LOOKS`) are what the night holds for a minute; the arcs (`cherry.ARCS`) are tagged
+`sting` and played whole. All carry `festive`, so the night keeps them out of the 23:00 run-in to the countdown
+and the lite song shows (which recolour what they pick) leave them alone. The scenes are in the library but not
+in `shows/scenes.py`'s table, so the night does not schedule them as scenes yet.
+
 ## The gallery, and keeping it public-safe
 
 `tools.library gallery` renders a still PNG and a short animated WebP of every look into `docs/library/`, and
