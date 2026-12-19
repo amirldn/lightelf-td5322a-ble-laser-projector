@@ -389,6 +389,7 @@ class GoveeSwitch:
             code = await asyncio.wait_for(follow(), self.run_timeout)
         except TimeoutError:
             proc.kill()
+            await proc.wait()       # reap it: nothing of it outlives the run
             code, self.detail = -1, f"stopped: still going after {self.run_timeout:.0f}s (a light stopped answering)"
             self._log(f"govee    {self.detail}")
         except Exception as error:

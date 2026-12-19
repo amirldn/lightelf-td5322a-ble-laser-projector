@@ -274,6 +274,39 @@ class ServerTests(unittest.TestCase):
                 self.console.apply()
 
 
+    def test_apply_is_refused_while_the_laser_is_off_held_or_the_lights_switching(self):
+        """A restart would undo panic or a pause, and kill a Govee run halfway."""
+        self.console.restart = lambda settings: None
+        far = {"lock": None, "next_lock": 10_000.0, "t": 0.0}
+        for extra, why in (({"panicked": True}, "panicked"), ({"held": True}, "held"),
+                           ({"govee": {"busy": True}}, "Govee")):
+            with self.subTest(why=why), mock.patch.object(self.runner, "status", return_value={**far, **extra}):
+                with self.assertRaisesRegex(ValueError, why):
+                    self.console.apply()
+
+    def test_apply_after_the_countdown_is_allowed(self):
+        """After the last lock window there is no next one (None, never Infinity, which breaks the phone's JSON)."""
+        console.Console._refuse_now({"lock": None, "next_lock": None, "t": 0.0})
+
+    def test_apply_looks_again_after_its_check(self):
+        """The check takes a while: if the night got close to the countdown meanwhile, it does not restart."""
+        restarted = []
+        self.console.restart = lambda settings: restarted.append(settings)
+        done = mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch.object(console.subprocess, "run", return_value=done), \
+                mock.patch.object(self.runner, "status", return_value={"lock": None, "next_lock": 100.0, "t": 0.0}):
+            self.console._apply()
+        self.assertEqual(restarted, [])
+        self.assertEqual(self.console.apply_state["stage"], "failed")
+        self.assertIn("countdown", self.console.apply_state["detail"])
+
+    def test_status_is_valid_json_after_the_countdown(self):
+        import json
+        with mock.patch.object(self.runner, "_next_lock_start", return_value=float("inf")):
+            st = self.runner.status()
+        json.loads(json.dumps(st, allow_nan=False))
+        self.assertIsNone(st["next_lock"])
+
 class HelperTests(unittest.TestCase):
     def test_beam_colour_finds_thin_lines(self):
         from PIL import Image, ImageDraw

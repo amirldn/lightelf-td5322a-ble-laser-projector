@@ -123,6 +123,36 @@ class OffOn(unittest.TestCase):
         self.assertIn("not reached: Lamp B", self.lines[-1])
 
 
+    def test_a_link_drop_right_after_switching_off_still_records_the_light_was_on(self):
+        """The off went through, the confirmation didn't: the retry reads the light off. It was on before, so "on"
+        must wake it (and the box's own lights with the box)."""
+        dropped = set()
+
+        class Drops(FakeLight):
+            async def set_power(self, on):
+                ok = await super().set_power(on)
+                if self.name == "BOX" and not on:
+                    self.world["A"] = 0
+                if not on and self.name in ("BOX", "B") and self.name not in dropped:
+                    dropped.add(self.name)
+                    raise ConnectionError("link lost")
+                return ok
+        with mock.patch.object(govee, "Light", Drops):
+            self.run_(govee.switch_off(LIGHTS, "BOX", self.lines.append, box_lights=("A",)))
+            self.run_(govee.switch_on(LIGHTS, "BOX", self.lines.append))
+        self.assertEqual(FakeLight.world, {"BOX": 1, "A": 1, "B": 1, "C": 0})
+
+    def test_a_light_that_hangs_is_given_up_on(self):
+        class Hangs(FakeLight):
+            async def __aenter__(self):
+                if self.name == "B":
+                    await asyncio.sleep(3600)
+                return self
+        with mock.patch.object(govee, "Light", Hangs), mock.patch.object(govee, "LIGHT_TIMEOUT", 0.05):
+            self.run_(govee.switch_off(LIGHTS, "BOX", self.lines.append))
+        self.assertIn("not reached: Lamp B", self.lines[-1])
+        self.assertEqual(FakeLight.world["A"], 0)
+
 class NightSwitch(unittest.TestCase):
     def test_runner_command_and_status(self):
         lines = []
@@ -166,3 +196,71 @@ class NightSwitch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChildProcess(unittest.TestCase):
+    """The night's switch runs tools.govee as a child process; here a stand-in script plays the child."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.count = self.dir / "runs"
+        patch = mock.patch.object(govee, "STATE_FILE", self.dir / "state.json")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def child(self, body: str) -> str:
+        script = self.dir / "child.sh"
+        script.write_text(f"#!/bin/sh\necho \"$4\" >> {self.count}\n{body}\n")
+        script.chmod(0o755)
+        return str(script)
+
+    def runs(self):
+        return self.count.read_text().split() if self.count.exists() else []
+
+    def test_a_run_that_hangs_is_stopped(self):
+        lines = []
+
+        async def go():
+            switch = govee.GoveeSwitch(lines.append, count=3, python=self.child("exec sleep 30"))
+            switch.run_timeout = 0.3
+            switch.command("off")
+            await switch._task
+            return switch
+        switch = asyncio.run(go())
+        self.assertEqual(switch.state, "failed")
+        self.assertIn("stopped", switch.detail)
+        self.assertFalse(switch.busy)
+
+    def test_the_countdowns_on_is_tried_once_more_when_lights_were_missed(self):
+        lines = []
+        clock = live.VirtualClock(0.0, speed=None)
+
+        async def go():
+            switch = govee.GoveeSwitch(lines.append, count=3,
+                                       python=self.child('echo "done: on 2 of 3; not reached: Lamp B"'))
+            switch.off_at, switch.on_at = -100.0, 1.0
+            task = asyncio.create_task(switch.schedule(clock))
+            await asyncio.sleep(0.1)
+            clock.t = 2.0
+            await task
+            await asyncio.wait_for(switch._task, 10)     # the second run (it is started, not awaited)
+        with mock.patch.object(govee, "ON_RETRY_AFTER", 0.1):
+            asyncio.run(go())
+        self.assertEqual(self.runs(), ["on", "on"])
+        self.assertTrue([m for m in lines if "trying once more" in m])
+
+    def test_a_restart_after_on_time_switches_the_lights_on(self):
+        """Restarted (a crash, Apply changes) after the countdown's "on" time with the lights still off: on now."""
+        govee._save_state({"at": __import__("time").time() - 600, "resumed": False, "lights": {"A": {"power": 1}}})
+        lines = []
+        clock = live.VirtualClock(500.0, speed=None)
+
+        async def go():
+            switch = govee.GoveeSwitch(lines.append, count=1, python=self.child('echo "done: on 1 of 1"'))
+            switch.off_at, switch.on_at = -900.0, 380.0
+            await switch.schedule(clock)
+            await switch._task
+        asyncio.run(go())
+        self.assertEqual(self.runs(), ["on"])
