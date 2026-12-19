@@ -31,13 +31,13 @@ SONGS = {**BESPOKE, **{slug: "shows.lite" for slug in LITE if slug not in BESPOK
 SPOTIFY = {
     **{entry["spotify"]: slug for slug, entry in LITE.items() if entry.get("spotify")},
     "16iHE1uKRvAKd1Mt13udlV": "run",          # MPH, EV, Chris Lorenzo - Run
+    "5w9upngVRHNjdZcRC7Xxr2": "delilah",      # Fred again.., Delilah Montagu - Delilah (pull me out of this)
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
-# ...except a shorter one, up to this much: Spotify Mix reports a track's length as its mix-out point, 14-33 s early
-# in the NYE playlist. Its positions are still the track's own time (checked by microphone against the MP3,
+# ...except a shorter track matched by its id: Spotify Mix reports a track's length as its mix-out point (14-33 s early
+# in the NYE playlist), but its positions are still the track's own time (checked by microphone against the MP3,
 # 2026-12-19), so the show stays in time and simply stops where the next song takes over.
-MIX_TRIM_MAX = 45.0
 
 
 def load(name: str):
@@ -80,18 +80,22 @@ class Library:
         name = SPOTIFY.get(state.track_id)
         if name is None:
             title, artists = _norm(state.title), _norm(state.artist)
+            # an artist that normalises to nothing (e.g. "$") would match every artist: those need their id
             name = next((n for n, m in self.modules.items()
-                         if _norm(m.TITLE) == title and _norm(m.ARTIST.split(",")[0]) in artists), None)
+                         if _norm(m.TITLE) == title and (artist := _norm(m.ARTIST.split(",")[0])) and artist in artists),
+                        None)
         return name if name in self.shows else None
 
     def find(self, state):
-        """The SongShow for what Spotify is playing, or None (no show, or a different version of the track)."""
+        """The SongShow for what Spotify is playing, or None (no show, or a different version of the track). Only a
+        track matched by its Spotify id may be shorter than its show (Mix ending it early): matched by title alone,
+        a shorter track is likely a radio edit or a sped-up version, which the show would play out of time."""
         name = self.name_for(state)
         if name is None:
             return None
         expected = self.modules[name].DURATION
         early = expected - state.duration if state.duration else 0.0
-        if LENGTH_TOLERANCE < early <= MIX_TRIM_MAX:
+        if early > LENGTH_TOLERANCE and SPOTIFY.get(state.track_id) == name:
             self.log(f"music    {state.title}: Spotify ends it {early:.0f} s early (Mix), so the show plays until "
                      f"the next song takes over")
         elif abs(early) > LENGTH_TOLERANCE:

@@ -33,6 +33,9 @@ from . import show
 from .show import Cue
 
 POLL_EVERY = 0.5        # seconds between reads of the player
+READ_WAIT = 0.1         # a read still running in the background: look again this soon
+IDLE_POLL = 2.0         # Spotify not running (a DJ's set): read this often
+ERROR_GRACE = 3.0       # a song survives unreadable reads (Spotify busy, mid track change) this long
 SEEK_JUMP = 0.3         # anchor moved more than this: a seek / skip / resume, not jitter
 SMOOTH = 0.2            # how far a small difference pulls the anchor
 PAUSE_GRACE = 8.0       # paused this long: hand the wall back to the night's fill
@@ -52,7 +55,8 @@ class SongShow:
 
 
 class MusicLayer:
-    """player: has read() -> spotify.PlayerState (SpotifyApp blocks, so it is read in a thread).
+    """player: has read() -> spotify.PlayerState; a player with `blocking = True` (SpotifyApp) is read in a thread, in
+    the background, so the night's loop never waits for it.
     find_show(state) -> SongShow | None. latency: seconds the sound reaches the room after Spotify's position
     (Bluetooth speakers ~0.2; wired ~0)."""
 
@@ -61,7 +65,9 @@ class MusicLayer:
         self.find_show = find_show
         self.latency = latency
         self.log = log
-        self.blocking = player.__class__.__name__ == "SpotifyApp"
+        self.blocking = getattr(player, "blocking", False)
+        self._reading: asyncio.Future | None = None   # a read running in the background
+        self.error_since: float | None = None         # unreadable reads since then, mid-song
         self.next_poll = -math.inf
         self.track_id = ""
         self.song: SongShow | None = None
@@ -90,17 +96,41 @@ class MusicLayer:
         return math.inf if self.playing or self.paused_at == -math.inf else self._now - self.paused_at
 
     async def poll(self, now: float) -> str | None:
-        """Read the player; returns what changed ("start", "seek", "pause", "resume", "end", "unknown") or None."""
+        """Look at the player; returns what changed ("start", "seek", "pause", "resume", "end", "unknown") or None.
+        A blocking player is read in the background and its answer acted on at a later poll: a hung Spotify can never
+        hold up a cue (the countdown's included), and each read carries the time it was taken, so acting on it a
+        moment later costs no sync."""
         self._now = now
-        self.next_poll = now + POLL_EVERY
-        state = await asyncio.to_thread(self.player.read) if self.blocking else self.player.read()
+        if not self.blocking:
+            return self._update(self.player.read(), now)
+        if self._reading is None:
+            self._reading = asyncio.ensure_future(asyncio.to_thread(self.player.read))
+        if not self._reading.done():
+            self.next_poll = now + READ_WAIT
+            return None
+        reading, self._reading = self._reading, None
+        return self._update(reading.result(), now)
+
+    def _update(self, state, now: float) -> str | None:
+        self.next_poll = now + (IDLE_POLL if state.status == "not running" else POLL_EVERY)
+        if state.status.startswith("error") and self.track_id:
+            # one bad read mid-song (a timeout, a track change) is no news: the song keeps time from its anchor
+            if self.error_since is None:
+                self.error_since = now
+            if now - self.error_since < ERROR_GRACE:
+                return None
+        self.error_since = None
         if not state.has_track or state.status in ("stopped", "not running") or state.status.startswith("error"):
             return self._end(state.status) if self.track_id else None
         if state.track_id != self.track_id:
             self.track_id = state.track_id
             self.log(self.handover(self.last, state))
             self.last, self.reads, self.speed_noted, self.pending_jump = state, [], False, None
-            song = self.find_show(state)
+            try:
+                song = self.find_show(state)
+            except Exception as error:               # never leave the previous song's show over this one
+                self.log(f"music    {state.title}: could not look up its show ({error})")
+                song = None
             if song is None:
                 was = self.song
                 self.song = None

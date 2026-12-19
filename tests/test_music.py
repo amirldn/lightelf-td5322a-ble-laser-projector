@@ -147,7 +147,11 @@ class SongFollowingTests(unittest.TestCase):
         self.assertTrue(sent)
         self.assertLess(max(abs(s.late) for s in sent), 0.02)
         self.assertTrue([m for _, m in logs if "early (Mix)" in m])
-        runner, logs = simulate([play(start + 5, duration=full - 60.0)], start, start + 60)   # a real short edit
+        runner, logs = simulate([play(start + 5, duration=full - 60.0)], start, start + 60)   # a long Mix trim: same id
+        self.assertTrue(song_sends(runner))
+        # the same title under another id, shorter: a radio edit or a sped-up version, so the show would be out of time
+        runner, logs = simulate([play(start + 5, track="RADIOEDIT", title="Run - Radio Edit", duration=full - 30.0)],
+                                start, start + 60)
         self.assertEqual(song_sends(runner), [])
         self.assertTrue([m for _, m in logs if "another edit" in m])
 
@@ -224,3 +228,79 @@ class SongFollowingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlayerTrouble(unittest.TestCase):
+    """What a slow, confused or failing Spotify does to the music layer."""
+
+    def state(self, t, status="playing", track="X1"):
+        from lightelf.spotify import PlayerState
+        if status.startswith("error"):
+            return PlayerState(False, sampled=t, status=status)
+        return PlayerState(status == "playing", track, "Song", "Artist", 200.0, t, t, status)
+
+    def test_a_slow_read_never_holds_up_the_loop(self):
+        import asyncio, time
+        from lightelf.music import MusicLayer
+
+        class Slow:
+            blocking = True
+
+            def read(_):
+                time.sleep(0.4)
+                return self.state(1.0)
+
+        async def go():
+            layer = MusicLayer(Slow(), lambda s: None, log=lambda m: None)
+            began = time.monotonic()
+            first = await layer.poll(0.0)
+            waited = time.monotonic() - began
+            await asyncio.sleep(0.5)
+            return first, waited, await layer.poll(0.6)
+        first, waited, later = asyncio.run(go())
+        self.assertIsNone(first)
+        self.assertLess(waited, 0.05)
+        self.assertEqual(later, "unknown")              # the read arrived: a track with no show
+
+    def test_a_bad_read_mid_song_is_ignored_but_a_lasting_one_ends_the_song(self):
+        import asyncio
+        from lightelf.music import MusicLayer, SongShow
+
+        class Player:
+            reads = []
+
+            def read(_):
+                return Player.reads.pop(0)
+        logs = []
+        layer = MusicLayer(Player(), lambda s: SongShow("x", "Song", []), log=logs.append)
+        Player.reads = [self.state(0.0), self.state(0.5, "error: timed out"), self.state(1.0),
+                        self.state(1.5, "error: busy"), self.state(3.0, "error: busy"), self.state(4.6, "error: busy")]
+        events = [asyncio.run(layer.poll(t)) for t in (0.0, 0.5, 1.0, 1.5, 3.0, 4.6)]
+        self.assertEqual(events, ["start", None, None, None, None, "end"])
+
+    def test_a_show_lookup_that_throws_means_no_show(self):
+        import asyncio
+        from lightelf.music import MusicLayer, SongShow
+        shows = iter([SongShow("a", "A", []), RuntimeError("broken module")])
+
+        def find(state):
+            got = next(shows)
+            if isinstance(got, Exception):
+                raise got
+            return got
+
+        class Player:
+            reads = [self.state(0.0, track="A"), self.state(1.0, track="B")]
+
+            def read(_):
+                return Player.reads.pop(0)
+        layer = MusicLayer(Player(), find, log=lambda m: None)
+        self.assertEqual(asyncio.run(layer.poll(0.0)), "start")
+        asyncio.run(layer.poll(1.0))
+        self.assertIsNone(layer.song)                   # not A's show over B
+
+    def test_an_unreadable_answer_is_an_error_not_a_crash(self):
+        from lightelf.spotify import SEP, parse
+        state = parse(SEP.join(["playing", "spotify:ad:x", "", "", "missing value", "0"]), 1.0)
+        self.assertTrue(state.status.startswith("error"))
+        self.assertFalse(state.has_track)

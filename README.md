@@ -255,8 +255,10 @@ Spotify's position, and the log notes each "Mix handover". Spotify's position st
 match tempos, and the show follows. Measure how late the sound reaches the room with `.venv/bin/python -m tools.latency` while a song with a show
 plays (it listens with the Mac's mic; needs `pip install sounddevice`) and pass the result as `--audio-latency`:
 a Bluetooth amplifier measured 0.46 s.
-The show must be made for the same version of the track: one that is longer by more than 1.5 s, or shorter by
-more than Mix ever trims (45 s), is not played.
+The show must be made for the same version of the track: a track found by its Spotify id may be shorter (Mix
+ending it early), but one found only by its title must be within 1.5 s of the show's length, so a radio edit or a
+sped-up version is not played out of time. Spotify is read in the background, so a slow or hung Spotify never
+delays a cue, and a song survives a few seconds of unreadable answers.
 
 **Run it from your phone.** Add `--console` and the night serves a control page for Safari on your phone:
 
