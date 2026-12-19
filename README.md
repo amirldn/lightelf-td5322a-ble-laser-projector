@@ -214,6 +214,9 @@ logo framed by beams, a fake ending and the real finale.
 .venv/bin/python -u -m tools.night --send --address <address>           # the real thing
 ```
 
+**On the night itself**, follow [docs/night-runbook.md](docs/night-runbook.md): the afternoon checks, the start
+command and what to do when something goes wrong.
+
 While the night runs, press: `n` next look · `h` hold · `b` go big · `m TEXT` show a message ·
 `p` pause (dark) · `r` resume · `!` panic (laser off). Steer the set list too: `e 1`–`e 5` pins the energy
 (`e auto` gives it back to the night), `f haze` plays only beams in the haze (also `f shapes`, `f logo`, `f auto`),
