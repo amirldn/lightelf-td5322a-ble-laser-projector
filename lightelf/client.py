@@ -73,10 +73,12 @@ async def known_device(address: str):
 
 class LaserClient:
     def __init__(self, address: str, timeout: float = 20.0, write_delay: float = DEFAULT_WRITE_DELAY,
-                 device=None) -> None:
-        """device: a BLEDevice to connect to directly (see known_device); otherwise bleak scans for address."""
+                 device=None, on_disconnect=None) -> None:
+        """device: a BLEDevice to connect to directly (see known_device); otherwise bleak scans for address.
+        on_disconnect(): called when macOS reports the link lost (writes without response never fail by themselves)."""
         self.address = address
-        self.ble = BleakClient(device or address, timeout=timeout)
+        self.ble = BleakClient(device or address, timeout=timeout,
+                               disconnected_callback=(lambda _ble: on_disconnect()) if on_disconnect else None)
         self.write_delay = write_delay
         self._last_send_end = 0.0
         self.profile: dict[str, str] | None = None

@@ -39,8 +39,11 @@ BOX_ATTEMPTS = 3
 BOX_RELEASE_SECONDS = 4.0    # after the box goes off, before its lights are reachable
 MERGE_WITHIN_SECONDS = 6 * 3600   # an unanswered "off" older than this is forgotten, not merged
 SCAN_SECONDS = 12.0
-OFF_BEFORE_LOCK = 120.0      # the night switches Govee off this long before the countdown's lock window...
+OFF_BEFORE_LOCK = 240.0      # the night switches Govee off this long before the countdown's lock window...
 ON_AFTER_LOCK = 30.0         # ...and back on this long after it ends
+LIGHT_TIMEOUT = 25.0         # one attempt at one light, connect to done (bleak's discovery has no limit of its own)
+RUN_TIMEOUT = 150.0          # a whole off / on run; then it is stopped, so it is always over before the countdown
+ON_RETRY_AFTER = 60.0        # the countdown's "on" missed lights: try once more this much later
 
 
 def packet(*data: int) -> bytes:
@@ -184,11 +187,14 @@ async def _each(names: list[str], devices: dict, work, log: Callable[[str], None
             log(f"{label}: not found (out of range, or held by the music box)")
             return
         async with gate:
+            async def attempt_once():
+                async with Light(devices[name], name) as light:
+                    return await work(light, label)
+
             for attempt in range(1, attempts + 1):
                 try:
-                    async with Light(devices[name], name) as light:
-                        results[name] = await work(light, label)
-                        return
+                    results[name] = await asyncio.wait_for(attempt_once(), LIGHT_TIMEOUT)
+                    return
                 except Exception as error:
                     results[name] = f"failed: {type(error).__name__}"
                     if attempt == attempts:
@@ -208,9 +214,13 @@ async def switch_off(lights: dict[str, str], box: str | None, log: Callable[[str
     async def off(light: Light, label: str):
         nonlocal box_was_on
         before = await light.read()
-        snapshot[light.name] = asdict(before)
+        # the first reading is the truth: a retry after a dropped link reads the light this run already switched off
+        snapshot.setdefault(light.name, asdict(before))
         if light.name == box:
-            box_was_on = before.power == 1
+            box_was_on = snapshot[box].get("power") == 1
+        if snapshot[light.name].get("power") == 1 and before.power == 0 and light.name not in box_lights:
+            log(f"{label}: off")
+            return "off"
         if before.power == 0 and light.name in box_lights and box_was_on:
             snapshot[light.name]["power"] = 1
             log(f"{label}: off (went off with the music box)")
@@ -249,6 +259,8 @@ async def switch_on(lights: dict[str, str], box: str | None, log: Callable[[str]
     """Switch back on what was lit before the last switch_off (everything if there's no record): the lights first,
     the music box last. Returns name -> result."""
     state = _load_state()
+    if state and time.time() - state.get("at", 0) >= MERGE_WITHIN_SECONDS:
+        state = None             # a record that old is not tonight's: everything goes on
     snapshot = state["lights"] if state else None
     names = [n for n in lights if snapshot is None or (snapshot.get(n) or {}).get("power") == 1]
     skipped = [lights[n] for n in lights if n not in names]
@@ -299,6 +311,11 @@ def _load_state() -> dict | None:
         return None
 
 
+def _unanswered_off() -> bool:
+    state = _load_state()
+    return bool(state) and not state.get("resumed") and time.time() - state.get("at", 0) < MERGE_WITHIN_SECONDS
+
+
 def _save_state(state: dict) -> None:
     STATE_FILE.parent.mkdir(exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, indent=1))
@@ -328,6 +345,7 @@ class GoveeSwitch:
         self.detail = ""            # the latest line from tools.govee
         self.off_at: float | None = None
         self.on_at: float | None = None
+        self.run_timeout = RUN_TIMEOUT
         self._task: asyncio.Task | None = None
 
     @property
@@ -354,16 +372,25 @@ class GoveeSwitch:
             self._log(f"govee    {self.detail}")
             self.state = {"off": "off", "on": "on", "status": "idle"}[action]
             return
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                self.python, "-u", "-m", "tools.govee", action, cwd=str(ROOT),
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+        proc = None
+
+        async def follow():
             async for raw in proc.stdout:
                 line = raw.decode(errors="replace").rstrip()
                 if line:
                     self.detail = line
                     self._log(f"govee    {line}")
-            code = await proc.wait()
+            return await proc.wait()
+
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                self.python, "-u", "-m", "tools.govee", action, cwd=str(ROOT),
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+            code = await asyncio.wait_for(follow(), self.run_timeout)
+        except TimeoutError:
+            proc.kill()
+            code, self.detail = -1, f"stopped: still going after {self.run_timeout:.0f}s (a light stopped answering)"
+            self._log(f"govee    {self.detail}")
         except Exception as error:
             code, self.detail = -1, f"{type(error).__name__}: {error}"
             self._log(f"govee    failed to start: {self.detail}")
@@ -379,6 +406,10 @@ class GoveeSwitch:
     async def schedule(self, clock) -> None:
         """Run the plan from around(). Polls the show clock with real sleeps (a simulated clock's own sleep() would
         move its time on)."""
+        if not self.dry and self.on_at <= clock.now() < self.on_at + 3600 and _unanswered_off():
+            # started again (a crash, Apply changes) after the countdown's "on" time while the lights were off
+            self._log("govee    countdown: the lights were still off after a restart, switching them on")
+            self.command("on")
         for at, action in ((self.off_at, "off"), (self.on_at, "on")):
             if clock.now() >= at:
                 continue
@@ -388,6 +419,14 @@ class GoveeSwitch:
             while self.busy:          # a manual run still going: let it finish
                 await asyncio.sleep(0.5)
             self.command(action)
+            if action == "on" and self._task is not None:
+                await self._task
+                if self.state == "failed" or "not reached" in self.detail:
+                    self._log(f"govee    some lights didn't come on: trying once more in {ON_RETRY_AFTER:.0f}s")
+                    await asyncio.sleep(ON_RETRY_AFTER)
+                    while self.busy:
+                        await asyncio.sleep(0.5)
+                    self.command("on")
 
     def status(self) -> dict:
         return {"state": self.state, "detail": self.detail, "busy": self.busy, "count": self.count,

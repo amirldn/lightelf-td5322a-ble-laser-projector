@@ -393,7 +393,11 @@ class Console:
         if self.claude.running:
             raise ValueError("Claude is still working. Wait for it to finish first.")
         st = self._on_loop(self.runner.status)
-        if st["lock"] or st["next_lock"] - st["t"] < APPLY_CLEAR:
+        if st.get("panicked") or st.get("held"):
+            raise ValueError("Not while the laser is panicked, paused or held: press Resume first.")
+        if (st.get("govee") or {}).get("busy"):
+            raise ValueError("Not while the Govee lights are switching: wait for them to finish.")
+        if st["lock"] or (st.get("next_lock") is not None and st["next_lock"] - st["t"] < APPLY_CLEAR):
             raise ValueError("Not now: the countdown is too close. Changes can be applied after it.")
         self.apply_state = {"stage": "checking"}
         threading.Thread(target=self._apply, daemon=True).start()

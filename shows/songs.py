@@ -68,6 +68,8 @@ class Library:
                 self.modules[name] = load(name)
             except FileNotFoundError as missing:           # a lite song whose audio was never analysed on this machine
                 log(f"music    {missing}")
+            except Exception as broken:                     # a show file that doesn't even load must not stop the night
+                log(f"music    {name}: its show does not build, so it plays without one ({broken!r})")
         self.shows = {}
         for name, m in list(self.modules.items()):
             try:

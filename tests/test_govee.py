@@ -143,7 +143,7 @@ class NightSwitch(unittest.TestCase):
 
     def test_countdown_schedule(self):
         lines = []
-        clock = live.VirtualClock(-800.0, speed=None)
+        clock = live.VirtualClock(-615.0 - govee.OFF_BEFORE_LOCK - 60, speed=None)
 
         async def go():
             switch = govee.GoveeSwitch(lines.append, count=3, dry=True)

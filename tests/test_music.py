@@ -110,14 +110,14 @@ class SongFollowingTests(unittest.TestCase):
         start = -100.0 - 3 * H
         marker = lambda: [frame(-3 * H, "3 HOURS TO GO", art.to_points(art.text("3 HRS", height=150), 7, steps=2),
                                 hold=30)]
-        runner, logs = simulate([play(start + 10)], start, start + 150, hard=marker)
+        runner, logs = simulate([play(start + 10)], start, start + 150 + 180, hard=marker)   # (not the closing)
         self.assertEqual([s for s in runner.timeline if s.source == "hard"], [])
         self.assertTrue([m for _, m in logs if "a song is playing" in m])
         sent = [s for s in song_sends(runner) if s.cue.at > 2.0]
-        self.assertEqual(len(sent), len([c for c in LIB.shows["run"].cues if 2.0 < c.at < 140.0]))
+        self.assertEqual(len(sent), len([c for c in LIB.shows["run"].cues if 2.0 < c.at < 140.0 + 180]))
         self.assertLess(max(abs(s.late) for s in sent), 0.02)
         # with no song playing, the same moment plays as usual
-        runner, _ = simulate([], start, start + 150, hard=marker)
+        runner, _ = simulate([], start, start + 150 + 180, hard=marker)
         self.assertEqual(len([s for s in runner.timeline if s.source == "hard"]), 1)
 
     def test_nothing_from_the_song_inside_the_countdown_lock(self):

@@ -169,10 +169,13 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertTrue(texts(logs, "LINK DOWN 5x"))
         self.assertAlmostEqual(next(s for s in runner.timeline if s.cue.label == "zero").late, 0.0, delta=0.01)
 
-    def test_plan_errors_switch_off_soft_but_hard_still_runs(self):
+    def test_plan_errors_rest_the_fill_but_hard_still_runs(self):
         plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)], soft_error=RuntimeError("bug"))
-        runner, link, logs = simulate(plan, -400.0, end=10)
+        runner, link, logs = simulate(plan, -800.0, end=10)
         self.assertTrue(texts(logs, "PLAN FAILED 5x"))
+        failed_at = texts(logs, "PLAN FAILED 5x")[0][0]
+        retried = [t for t, m in texts(logs, "plan error (1x)") if t > failed_at]   # it tried again after resting
+        self.assertTrue(retried and retried[0] >= failed_at + live.PLAN_REST - 1)
         self.assertAlmostEqual(next(s for s in runner.timeline if s.cue.label == "zero").late, 0.0, delta=0.01)
 
     def test_operator_keys_outside_lock(self):
@@ -194,6 +197,53 @@ class LiveRunnerTests(unittest.TestCase):
         plan.phase_at = lambda t: None
         runner, link, logs = simulate(plan, -25.0, end=5, connect_seconds=0.5)
         self.assertEqual([(s.source, s.cue.label) for s in runner.timeline], [("catch-up", "A"), ("hard", "B")])
+
+    def test_panic_survives_a_reconnect(self):
+        """A link drop after panic must not switch the laser back on: the reconnect sends power OFF."""
+        plan = StubPlan(hard=lambda: [blackout(600, "end")], locks=[])
+        plan.phase_at = lambda t: type("P", (), {"name": "p", "hold": (30, 30), "energy": (1, 3)})()
+        runner, link, logs = simulate(plan, 0.0, end=300, script=[(20, "!"), (60, "m HELLO")], drops=[45.0])
+        self.assertEqual(link.opens, 2)
+        after = [h for t, _, h in link.sent if t > 20]
+        self.assertNotIn(power_command(True, cmd_new_type=False), after)
+        self.assertIn(POWER_OFF, [h for t, _, h in link.sent if t > 45])   # the reconnect's power command was OFF
+        self.assertTrue(texts(logs, "kept OFF: panic is on"))
+        self.assertTrue(texts(logs, "REFUSED, panic is on"))       # no message frames while panicked
+        self.assertFalse([s for s in runner.timeline if s.t > 20])
+
+    def test_panic_with_the_link_down_says_so(self):
+        plan = StubPlan(hard=lambda: [blackout(600, "end")], locks=[])
+        plan.phase_at = lambda t: None
+        runner, link, logs = simulate(plan, 0.0, end=100, script=[(20, "!")], drops=[10.0], connect_seconds=1.0)
+        self.assertTrue(texts(logs, "PANIC NOT DELIVERED"))
+        self.assertTrue(texts(logs, "kept OFF"))
+        self.assertEqual([h for t, _, h in link.sent if t > 20][:1], [POWER_OFF])
+        self.assertNotIn(power_command(True, cmd_new_type=False), [h for t, _, h in link.sent if t > 20])
+
+    def test_a_bug_in_a_command_or_a_look_never_ends_the_night(self):
+        plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)])
+        plan.phase_at = lambda t: type("P", (), {"name": "p", "hold": (20, 20), "energy": (1, 3)})()
+        def broken(*a, **k):
+            raise TypeError("a bug")
+        plan.set_energy = broken
+        runner, link, logs = simulate(plan, -120.0, end=10, script=[(-100, "e 4")])
+        self.assertTrue(texts(logs, "failed: TypeError"))
+        self.assertAlmostEqual(next(s for s in runner.timeline if s.cue.label == "zero").late, 0.0, delta=0.01)
+
+    def test_after_a_reconnect_the_look_is_put_back(self):
+        """The projector may have rebooted into its own mode: the current hard look is re-sent even though it landed."""
+        cues = lambda: [frame(10, "A", digit(1, 0).points, hold=200), blackout(600, "end")]
+        plan = StubPlan(hard=cues, locks=[])
+        plan.phase_at = lambda t: None
+        runner, link, logs = simulate(plan, 0.0, end=300, drops=[60.0], connect_seconds=2.0)
+        self.assertEqual([(s.source, s.cue.label) for s in runner.timeline], [("hard", "A"), ("catch-up", "A")])
+
+    def test_the_night_ends_with_the_laser_off(self):
+        plan = StubPlan(hard=lambda: [blackout(100, "end")], locks=[])
+        plan.phase_at = lambda t: None
+        runner, link, logs = simulate(plan, 0.0, end=160)
+        self.assertEqual(link.sent[-1][2], POWER_OFF)
+        self.assertTrue(texts(logs, "laser powered off"))
 
     def test_whole_night_with_real_countdown(self):
         """18:00 -> 05:00 on the stub plan: deterministic, every hard cue on time, nothing soft in locks."""
