@@ -215,7 +215,9 @@ logo framed by beams, a fake ending and the real finale.
 ```
 
 While the night runs, press: `n` next look · `h` hold · `b` go big · `m TEXT` show a message ·
-`p` pause (dark) · `r` resume · `!` panic (laser off).
+`p` pause (dark) · `r` resume · `!` panic (laser off). Steer the set list too: `e 1`–`e 5` pins the energy
+(`e auto` gives it back to the night), `f haze` plays only beams in the haze (also `f shapes`, `f logo`, `f auto`),
+`s blade_storm` plays a scene now, `sig off` stops the signage.
 
 **Make it yours:** copy your party name and logo location into `shows/settings_local.py`, which is gitignored:
 
@@ -253,6 +255,36 @@ plays (it listens with the Mac's mic; needs `pip install sounddevice`) and pass 
 a Bluetooth amplifier measured 0.46 s.
 The show must be made for the same version of the track: one whose length differs by more than 1.5 s is not
 played.
+
+**Run it from your phone.** Add `--console` and the night serves a control page for Safari on your phone:
+
+```bash
+.venv/bin/python -u -m tools.night --send --address <id> --spotify --audio-latency 0.46 --console
+.venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 21:00 --console   # try it first
+```
+
+The night prints an address with a key on it (`http://your-mac.local:8027/?k=...`). Open it once on the phone,
+on the same Wi-Fi; the key is then kept, and Share → Add to Home Screen gives it an icon. Nobody on the Wi-Fi
+gets in without the key (it lives in `logs/console-token`: delete that file for a new one). The first time,
+macOS may ask whether Python may accept incoming connections: allow it. The page shows:
+
+- **Live**: a picture of what's on the wall and what it is, the song playing, where the show is in it ("bar 33,
+  drop 1"), whether its cues are landing in time, a sound-delay nudge (±0.02 s) and a switch to stop following
+  Spotify. Below: the set list's energy (auto or 1–5), which looks play (everything, haze, shapes, logo),
+  signage on or off, next look, hold, go big, go dark, and the next timed cue. Switching the laser off takes a
+  one-second press.
+- **Scenes**: put a message on the wall, or play any scene now. Scenes saved for after midnight ask first.
+- **Claude**: ask Claude Code for changes ("keep it calm for the next half hour", "the laser feels late on this
+  song"). It can steer the wall at once and edit the shows; edits reach the wall when you tap **Apply changes**,
+  which checks every show still builds and only then restarts the night in place, keeping its midnight and your
+  settings. It refuses within 5 minutes of the countdown. Claude Code must be signed in on the Mac
+  (`claude auth login`). Treat the console's key like a password: whoever holds it can have Claude edit this repo
+  and run the result on your Mac (it can only edit `shows/` and `tests/`; anything else is refused). The page is plain
+  HTTP, so only use it on a Wi-Fi network you trust.
+- **Log**: the last looks and the night's log.
+
+Every button sends the same keys as the terminal, so nothing from the phone can cut into a timed cue or the
+countdown.
 
 **Signage.** Every now and then the night plays wayfinding: to a "draw yourself" board and to a take-home chip for
 each guest (`shows/signage.py`). Say where they are, in the same file, or switch it off:

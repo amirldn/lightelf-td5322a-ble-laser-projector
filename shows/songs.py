@@ -67,7 +67,7 @@ class Library:
         self.shows = {}
         for name, m in list(self.modules.items()):
             try:
-                self.shows[name] = SongShow(name, m.TITLE, m.cues())
+                self.shows[name] = SongShow(name, m.TITLE, m.cues(), getattr(m, "where", None))
             except Exception as broken:                     # one bad song must never stop the night: it just has no show
                 log(f"music    {name}: its show does not build, so it plays without one ({broken})")
                 del self.modules[name]

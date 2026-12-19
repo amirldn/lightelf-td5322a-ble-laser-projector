@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Laser">
+<meta name="theme-color" content="#0b0d22">
+<title>Laser</title>
+<style>
+  :root {
+    --air: #0b0d22;        /* the room: haze in the dark */
+    --air-2: #15183b;      /* raised controls */
+    --air-3: #1f2350;
+    --line: #2a2e5e;
+    --ink: #eceeff;
+    --dim: #9095c8;
+    --faint: #5d6196;
+    --beam: #5ff3ff;       /* set live to the colour on the wall */
+    --on-beam: #000;       /* text on it: black or white, whichever reads */
+    --panic: #ff2d4a;
+    --ok: #59f0a6;
+    --warn: #ffc94d;
+    --e1: #4fd6ff; --e2: #5f8bff; --e3: #b067ff; --e4: #ff4fd8; --e5: #ff3b3b;
+    --r-s: 10px; --r-m: 16px;
+    --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { background: var(--air); }
+  body {
+    margin: 0; color: var(--ink); font: 400 16px/1.4 var(--font); font-variant-numeric: tabular-nums;
+    background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--beam) 14%, transparent), transparent 70%) var(--air);
+    background-attachment: fixed; transition: background-color .6s;
+    padding: env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));
+    min-height: 100vh; -webkit-text-size-adjust: 100%;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--beam); outline-offset: 2px; }
+
+  /* top bar */
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: baseline; gap: 10px;
+         padding: 12px 18px 10px; background: color-mix(in srgb, var(--air) 88%, transparent);
+         backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .link { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .link.down .dot { background: var(--panic); box-shadow: 0 0 10px var(--panic); animation: blink 1s steps(2) infinite; }
+  .clock { margin-left: auto; font-weight: 600; }
+  .tomid { color: var(--dim); font-size: 14px; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  main { padding: 0 18px; max-width: 560px; margin: 0 auto; }
+  section.tab { display: none; }
+  section.tab.on { display: block; }
+  h2 { font-size: 15px; font-weight: 600; color: var(--dim); margin: 28px 0 10px; letter-spacing: .01em; }
+
+  /* the wall: the one bold thing */
+  .wall { margin: 18px auto 0; position: relative; width: min(100%, 420px); aspect-ratio: 1; border-radius: 6px;
+          background: #000; overflow: hidden;
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--beam) 35%, #000),
+                      0 0 60px -6px color-mix(in srgb, var(--beam) 55%, transparent),
+                      0 30px 80px -30px color-mix(in srgb, var(--beam) 60%, transparent);
+          transition: box-shadow .8s; }
+  .wall img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .25s; }
+  .wall .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 15px; }
+  .look { margin: 16px 0 2px; font-size: 22px; line-height: 1.2; font-weight: 650; text-wrap: balance; }
+  .from { color: var(--dim); font-size: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .pips { display: inline-flex; gap: 3px; }
+  .pips i { width: 14px; height: 5px; border-radius: 3px; background: var(--air-3); }
+  .pips i.on:nth-child(1) { background: var(--e1); } .pips i.on:nth-child(2) { background: var(--e2); }
+  .pips i.on:nth-child(3) { background: var(--e3); } .pips i.on:nth-child(4) { background: var(--e4); }
+  .pips i.on:nth-child(5) { background: var(--e5); }
+
+  .banner { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--r-s); font-weight: 600; display: none; }
+  .banner.lock { display: block; background: color-mix(in srgb, var(--warn) 16%, var(--air)); color: var(--warn);
+                 border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+  .banner.off { display: block; background: color-mix(in srgb, var(--panic) 16%, var(--air)); color: #ffb3bd;
+                border: 1px solid color-mix(in srgb, var(--panic) 45%, transparent); }
+
+  /* music */
+  .track { font-size: 18px; font-weight: 600; }
+  .track small { display: block; font-size: 15px; font-weight: 400; color: var(--dim); }
+  .progress { height: 4px; background: var(--air-3); border-radius: 2px; margin: 12px 0 6px; overflow: hidden; }
+  .progress b { display: block; height: 100%; width: 0; background: var(--beam); transition: width 1s linear; }
+  .row { display: flex; justify-content: space-between; gap: 12px; color: var(--dim); font-size: 14px; }
+  .next { margin-top: 8px; color: var(--dim); font-size: 15px; }
+  .sync { margin-top: 14px; display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .sync .light { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--faint); }
+  .sync.good .light { background: var(--ok); } .sync.meh .light { background: var(--warn); }
+  .sync.bad .light { background: var(--panic); }
+  .stepper { display: flex; align-items: center; gap: 0; margin-top: 12px; border: 1px solid var(--line);
+             border-radius: var(--r-s); overflow: hidden; width: fit-content; }
+  .stepper button { width: 54px; height: 48px; background: var(--air-2); border: 0; font-size: 22px; }
+  .stepper button:active { background: var(--air-3); }
+  .stepper output { min-width: 92px; text-align: center; font-weight: 600; }
+  .hint { color: var(--faint); font-size: 13px; margin: 6px 0 0; }
+
+  /* controls */
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line);
+         border-radius: var(--r-s); overflow: hidden; }
+  .seg button { height: 48px; border: 0; background: var(--air-2); border-right: 1px solid var(--line); font-size: 15px; }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--air); font-weight: 650; }
+  .seg.energy button[data-v="1"][aria-pressed="true"] { background: var(--e1); }
+  .seg.energy button[data-v="2"][aria-pressed="true"] { background: var(--e2); }
+  .seg.energy button[data-v="3"][aria-pressed="true"] { background: var(--e3); color: #fff; }
+  .seg.energy button[data-v="4"][aria-pressed="true"] { background: var(--e4); color: #fff; }
+  .seg.energy button[data-v="5"][aria-pressed="true"] { background: var(--e5); color: #fff; }
+  .label { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 8px; font-size: 15px; }
+  .label span { color: var(--faint); font-size: 13px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .act { height: 58px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--air-2);
+         font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .act:active { transform: scale(.98); background: var(--air-3); }
+  .act[aria-pressed="true"] { border-color: var(--beam); color: var(--beam); }
+  .act.big { background: linear-gradient(135deg, color-mix(in srgb, var(--e4) 35%, var(--air-2)), var(--air-2)); }
+  .switch { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; min-height: 44px; }
+  .switch input { appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--air-3);
+                  position: relative; transition: background .2s; margin: 0; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px;
+                         border-radius: 50%; background: var(--ink); transition: transform .2s; }
+  .switch input:checked { background: var(--ok); }
+  .switch input:checked::after { transform: translateX(20px); }
+  .timed { margin-top: 16px; color: var(--dim); font-size: 14px; }
+
+  .panic { margin: 34px 0 10px; width: 100%; height: 60px; border-radius: var(--r-s); border: 1px solid var(--panic);
+           background: transparent; color: var(--panic); font-weight: 700; font-size: 16px; position: relative; overflow: hidden; }
+  .panic::before { content: ""; position: absolute; inset: 0; background: var(--panic); transform-origin: left;
+                   transform: scaleX(0); opacity: .35; }
+  .panic.holding::before { transform: scaleX(1); transition: transform 1s linear; }
+  .panic span { position: relative; }
+  .panic.resume { border-color: var(--ok); color: var(--ok); }
+
+  /* scenes */
+  .msg { display: flex; gap: 8px; }
+  .msg input { flex: 1; min-width: 0; height: 52px; padding: 0 14px; border-radius: var(--r-s); border: 1px solid var(--line);
+               background: var(--air-2); font-size: 17px; text-transform: uppercase; }
+  .msg button, .send { height: 52px; padding: 0 18px; border-radius: var(--r-s); border: 0; background: var(--beam);
+                       color: var(--on-beam); font-weight: 700; }
+  .send:disabled { opacity: .4; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; font-size: 14px; color: var(--dim); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .scene { text-align: left; padding: 12px 12px 10px; min-height: 64px; border-radius: var(--r-s); border: 1px solid var(--line);
+           background: var(--air-2); font-size: 15px; line-height: 1.25; display: flex; flex-direction: column; gap: 8px; justify-content: space-between; }
+  .scene:active { background: var(--air-3); }
+  .scene small { color: var(--faint); font-size: 12px; }
+  .scene .pips i { width: 10px; height: 4px; }
+
+  /* claude */
+  .chat { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .m { padding: 10px 13px; border-radius: 14px; max-width: 92%; white-space: pre-wrap; word-wrap: break-word; font-size: 15px; }
+  .m.you { align-self: flex-end; background: var(--air-3); }
+  .m.claude { align-self: flex-start; background: var(--air-2); border: 1px solid var(--line); }
+  .m.tool { align-self: flex-start; color: var(--faint); font-size: 13px; padding: 0 4px; }
+  .m.done { align-self: flex-start; color: var(--ok); font-size: 13px; padding: 0 4px; }
+  .m.error { align-self: flex-start; color: #ffb3bd; font-size: 14px; padding: 0 4px; }
+  .working { color: var(--dim); font-size: 14px; display: none; }
+  .working.on { display: block; }
+  .working::after { content: "…"; animation: blink 1s steps(2) infinite; }
+  textarea { width: 100%; min-height: 96px; padding: 12px 14px; border-radius: var(--r-s); border: 1px solid var(--line);
+             background: var(--air-2); font-size: 16px; resize: vertical; margin-top: 14px; }
+  .chatbar { display: flex; gap: 8px; margin-top: 8px; }
+  .chatbar .send { flex: 1; }
+  .ghost { height: 52px; padding: 0 16px; border-radius: var(--r-s); border: 1px solid var(--line); background: transparent; color: var(--dim); }
+  .apply { margin-top: 26px; padding: 16px; border-radius: var(--r-m); border: 1px dashed var(--line); }
+  .apply p { margin: 0 0 12px; color: var(--dim); font-size: 14px; }
+  .apply .state { margin-top: 10px; font-size: 14px; white-space: pre-wrap; }
+  .apply .state.failed { color: #ffb3bd; }
+
+  /* log */
+  .cues { list-style: none; padding: 0; margin: 0; }
+  .cues li { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .cues time { color: var(--faint); flex: none; width: 66px; }
+  .cues em { font-style: normal; color: var(--faint); margin-left: auto; flex: none; }
+  pre.log { font: 12px/1.45 ui-monospace, Menlo, monospace; color: var(--dim); white-space: pre-wrap; word-break: break-word;
+            background: #000; padding: 12px; border-radius: var(--r-s); max-height: 60vh; overflow: auto; }
+
+  /* tabs */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
+        background: color-mix(in srgb, var(--air) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  nav button { height: 54px; border: 0; background: none; color: var(--faint); font-size: 13px; font-weight: 600;
+               display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; position: relative; }
+  nav button svg { width: 24px; height: 24px; }
+  nav button[aria-selected="true"] { color: var(--beam); }
+  nav button .badge { position: absolute; top: 8px; right: calc(50% - 20px); width: 8px; height: 8px; border-radius: 50%;
+                      background: var(--beam); display: none; }
+  nav button .badge.on { display: block; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
+           background: var(--ink); color: var(--air); padding: 10px 16px; border-radius: 12px; font-size: 15px; font-weight: 600;
+           opacity: 0; pointer-events: none; transition: .2s; max-width: 90vw; z-index: 9; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  .toast.bad { background: #ffb3bd; }
+  .stale { opacity: .45; transition: opacity .3s; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="link" id="link"><span class="dot"></span><span id="linktext">Connecting</span></span>
+  <span class="clock" id="clock">--:--</span>
+  <span class="tomid" id="tomid"></span>
+</header>
+
+<main>
+  <!-- LIVE -->
+  <section class="tab on" id="tab-live">
+    <div class="wall"><img id="wall" alt=""><div class="empty" id="wallempty">Nothing sent yet</div></div>
+    <div class="look" id="look">Waiting for the night</div>
+    <div class="from"><span id="from"></span><span class="pips" id="pips"><i></i><i></i><i></i><i></i><i></i></span></div>
+    <div class="banner" id="banner"></div>
+
+    <div id="musicbox" hidden>
+      <h2>Music</h2>
+      <div class="track" id="track">Spotify isn't playing<small>The set list is on the wall</small></div>
+      <div id="songshow" hidden>
+        <div class="progress"><b id="prog"></b></div>
+        <div class="row"><span id="pos"></span><span id="where"></span></div>
+        <div class="next" id="nextcue"></div>
+      </div>
+      <div class="sync" id="sync" hidden><span class="light"></span><span id="synctext"></span></div>
+      <div class="label">Sound delay <span>Raise it if the laser is ahead of the music</span></div>
+      <div class="stepper">
+        <button data-lat="-0.02" aria-label="Lower the sound delay">−</button>
+        <output id="lat">–</output>
+        <button data-lat="0.02" aria-label="Raise the sound delay">+</button>
+      </div>
+      <label class="switch">Follow Spotify<input type="checkbox" id="follow"></label>
+      <p class="hint">Off: the set list plays over every song, even ones with a show.</p>
+    </div>
+
+    <div id="setbox">
+      <h2>Set list</h2>
+      <div class="label">Energy <span id="energynow"></span></div>
+      <div class="seg energy" id="energy">
+        <button data-v="auto">Auto</button><button data-v="1">1</button><button data-v="2">2</button>
+        <button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button>
+      </div>
+      <div class="label">Looks</div>
+      <div class="seg" id="focus">
+        <button data-v="auto">Everything</button><button data-v="haze">Haze</button>
+        <button data-v="shapes">Shapes</button><button data-v="logo">Logo</button>
+      </div>
+      <label class="switch">Signs (draw board, chips)<input type="checkbox" id="signs"></label>
+      <div class="actions">
+        <button class="act" data-cmd="n">Next look</button>
+        <button class="act" data-cmd="h" id="hold" aria-pressed="false">Hold this look</button>
+        <button class="act big" data-cmd="b">Go big</button>
+        <button class="act" id="dark">Go dark</button>
+      </div>
+      <div class="timed" id="timed"></div>
+    </div>
+
+    <button class="panic" id="panic"><span id="panictext">Hold to switch the laser off</span></button>
+  </section>
+
+  <!-- SCENES -->
+  <section class="tab" id="tab-scenes">
+    <h2>Message on the wall</h2>
+    <form class="msg" id="msgform"><input id="msg" maxlength="40" placeholder="Happy birthday Sam" autocomplete="off" enterkeyhint="send"><button>Show</button></form>
+    <div class="chips" id="recentmsgs"></div>
+    <div id="scenegroups"></div>
+  </section>
+
+  <!-- CLAUDE -->
+  <section class="tab" id="tab-claude">
+    <h2>Ask Claude</h2>
+    <div class="chips" id="ideas">
+      <button class="chip">The laser feels late on this song</button>
+      <button class="chip">Keep it calm for the next half hour</button>
+      <button class="chip">Put a happy birthday for Sam on the wall</button>
+    </div>
+    <div class="chat" id="chat"></div>
+    <div class="working" id="working">Claude is working</div>
+    <textarea id="prompt" placeholder="Tell Claude what to change, or what to put on the wall"></textarea>
+    <div class="chatbar">
+      <button class="send" id="ask">Send to Claude</button>
+      <button class="ghost" id="stop" hidden>Stop</button>
+      <button class="ghost" id="fresh">New chat</button>
+    </div>
+    <div class="apply">
+      <p>Code changes reach the wall when you apply them. The night checks the shows still build, then restarts in a few seconds. The countdown can't be interrupted.</p>
+      <button class="act" id="apply" style="width:100%">Apply changes</button>
+      <div class="state" id="applystate"></div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section class="tab" id="tab-log">
+    <h2>Just played</h2>
+    <ul class="cues" id="cues"></ul>
+    <h2>The night's log</h2>
+    <pre class="log" id="log"></pre>
+  </section>
+</main>
+
+<nav role="tablist">
+  <button role="tab" aria-selected="true" data-tab="live">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 20 12 4l9 16"/><path d="M7.5 12h9"/></svg>Live</button>
+  <button role="tab" aria-selected="false" data-tab="scenes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Scenes</button>
+  <button role="tab" aria-selected="false" data-tab="claude">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Claude<span class="badge" id="claudebadge"></span></button>
+  <button role="tab" aria-selected="false" data-tab="log">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Log</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let S = null, beamNow = null, lastN = -1, claudeCount = 0, claudeSeen = 0, tab = "live";
+
+// --- helpers -------------------------------------------------------------------
+function hms(sec, withSec = true) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const mm = String(m).padStart(h ? 2 : 1, "0"), ss = String(s).padStart(2, "0");
+  return h ? `${h}:${mm}${withSec ? ":" + ss : ""}` : `${mm}:${ss}`;
+}
+function wallClock(epoch, sec = true) {
+  return new Date(epoch * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: sec ? "2-digit" : undefined, hour12: false});
+}
+function tidy(label) {  // "build: haze fan swing" -> "Haze fan swing"; "go big 2/5: Beam vortex" -> "Beam vortex"
+  let t = label.replace(/^[a-z_]+: /, "").replace(/^.*? \d+\/\d+: /, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function pretty(name) { const t = name.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); }
+let toastTimer;
+function toast(text, bad = false) {
+  const el = $("toast"); el.textContent = text; el.className = "toast on" + (bad ? " bad" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.className = "toast", 2000 + text.length * 45);
+}
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} :
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `The Mac answered ${r.status}`);
+  return data;
+}
+async function send(line, ok) {
+  try {
+    const {reply} = await api("/api/command", {line});
+    const bad = reply.find(r => /^(refused|unknown|message refused|override .*REFUSED)/i.test(r) || /REFUSED/.test(r));
+    const later = reply.find(r => r.startsWith("ok, "));
+    if (bad) toast(bad.replace(/^refused: /, "Not now: "), true);
+    else if (later) toast("Queued " + later.slice(4));
+    else if (ok) toast(ok);
+  } catch (e) { toast(e.message, true); }
+  poll();
+}
+
+// --- render ----------------------------------------------------------------------
+const SOURCES = {soft: "Set list", hard: "Timed cue", override: "From the console", "catch-up": "Timed cue, re-sent",
+                 song: "Song show", "song catch-up": "Song show, catching up"};
+function render(s) {
+  S = s;
+  document.body.classList.remove("stale");
+  $("link").className = "link" + (s.link_up ? "" : " down");
+  $("linktext").textContent = s.link_up ? "Live" : "Link down";
+  $("clock").textContent = wallClock(s.wall);
+  $("tomid").textContent = s.t < 0 ? `${hms(-s.t, -s.t < 3600)} to midnight` : "";
+  if (s.beam && s.beam !== beamNow) {
+    beamNow = s.beam;
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(s.beam.slice(i, i + 2), 16) / 255);
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;   // relative luminance, near enough for a button
+    document.documentElement.style.setProperty("--beam", s.beam);
+    document.documentElement.style.setProperty("--on-beam", lum > 0.45 ? "#000" : "#fff");
+  }
+
+  // the wall
+  const now = s.now;
+  if (now && now.n !== lastN) {
+    lastN = now.n; $("wall").src = `/api/preview.png?n=${now.n}`; $("wallempty").hidden = true;
+  }
+  $("look").textContent = now ? tidy(now.label) : "Waiting for the night";
+  $("from").textContent = now ? [SOURCES[now.source] || now.source, s.phase && now.source === "soft" ? s.phase.replace(/_/g, " ") : ""].filter(Boolean).join(", ") : "";
+  [...$("pips").children].forEach((p, i) => p.classList.toggle("on", now && i < now.energy));
+  $("pips").hidden = !(now && now.energy);
+
+  const banner = $("banner");
+  if (s.panicked) { banner.className = "banner off"; banner.textContent = "The laser is switched off. Timed cues are held back until you resume."; }
+  else if (s.lock) { banner.className = "banner lock"; banner.textContent = `The countdown is running. The wall is locked until ${wallClock(s.wall + s.lock.until - s.t, false)}; only switching off works.`; }
+  else if (s.held) { banner.className = "banner lock"; banner.textContent = "Holding this look. Timed cues still play."; }
+  else { banner.className = "banner"; }
+
+  // music
+  const m = s.music;
+  $("musicbox").hidden = !m;
+  if (m) {
+    const show = m.show;
+    if (m.track) {
+      $("track").innerHTML = "";
+      $("track").append(m.track.title, Object.assign(document.createElement("small"), {
+        textContent: m.track.artist + (show ? (m.active ? " — its show is on the wall" : " — its show is waiting") : " — no show for this one, the set list plays")}));
+    } else {
+      $("track").innerHTML = "Spotify isn't playing<small>The set list is on the wall</small>";
+    }
+    $("songshow").hidden = !show;
+    if (show) {
+      const dur = m.track ? m.track.duration : 0;
+      $("prog").style.width = dur ? `${Math.min(100, show.position / dur * 100)}%` : "0";
+      $("pos").textContent = `${hms(show.position)} / ${hms(dur)}`;
+      $("where").textContent = show.where ? show.where.replace(/\s+/g, " ").replace(/^bar\s*/, "bar ") : "";
+      $("nextcue").textContent = show.next.length ? `Next: ${tidy(show.next[0].label)} in ${Math.max(0, show.next[0].in).toFixed(1)} s` : "The show has played its last cue";
+    }
+    const sync = show && show.sync;
+    $("sync").hidden = !sync;
+    if (sync) {
+      const worst = Math.abs(sync.worst);
+      $("sync").className = "sync " + (worst < 0.12 ? "good" : worst < 0.3 ? "meh" : "bad");
+      const f = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
+      $("synctext").textContent = worst < 0.12 ? `In time with Spotify (cues land ${f(sync.median)} s, worst ${f(sync.worst)} s)`
+        : `Cues landing ${f(sync.median)} s off Spotify, worst ${f(sync.worst)} s`;
+    }
+    $("lat").textContent = `${m.latency.toFixed(2)} s`;
+    $("follow").checked = m.on;
+  }
+
+  // set list controls
+  const c = s.controls;
+  $("setbox").hidden = !c;
+  if (c) {
+    const ev = c.energy == null ? "auto" : String(c.energy);
+    [...$("energy").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ev));
+    const fv = c.focus || "auto";
+    [...$("focus").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.v === fv));
+    $("signs").checked = c.signage;
+    $("energynow").textContent = c.energy == null && c.level ? `riding the waves, at ${c.level} now` : "";
+  }
+  $("hold").setAttribute("aria-pressed", s.held);
+  $("dark").textContent = s.held && now && now.kind === "blackout" ? "Resume" : "Go dark";
+  $("timed").textContent = s.next_hard && !s.lock ? `Next timed cue: ${tidy(s.next_hard.label)} at ${wallClock(s.wall + s.next_hard.at - s.t, false)} (in ${hms(s.next_hard.at - s.t)})` : "";
+  $("panic").className = "panic" + (s.panicked ? " resume" : "");
+  $("panictext").textContent = s.panicked ? "Switch the laser back on" : "Hold to switch the laser off";
+
+  // claude + apply
+  claudeCount = s.claude.count;
+  $("claudebadge").classList.toggle("on", tab !== "claude" && (s.claude.running || claudeCount > claudeSeen));
+  const a = s.apply, st = $("applystate");
+  st.className = "state" + (a.stage === "failed" ? " failed" : "");
+  st.textContent = {idle: "", checking: "Checking the shows still build…", restarting: "Restarting with the changes…",
+                    failed: "Nothing changed: the shows don't build.\n" + (a.detail || "")}[a.stage] || "";
+  $("apply").disabled = a.stage === "checking" || a.stage === "restarting";
+
+  // log
+  if (tab === "log") {
+    $("cues").innerHTML = "";
+    for (const r of s.recent) {
+      const li = document.createElement("li");
+      li.append(Object.assign(document.createElement("time"), {textContent: wallClock(s.wall + r.at - s.t)}),
+                tidy(r.label), Object.assign(document.createElement("em"), {textContent: SOURCES[r.source] || r.source}));
+      $("cues").append(li);
+    }
+    const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+    log.textContent = s.log.join("\n");
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  }
+}
+
+// --- polling ----------------------------------------------------------------------
+let polling = false, failures = 0;
+async function poll() {
+  if (polling) return; polling = true;
+  try { render(await api("/api/status")); failures = 0; }
+  catch (e) {
+    if (++failures >= 2) { document.body.classList.add("stale"); $("link").className = "link down"; $("linktext").textContent = "Mac not answering"; }
+  }
+  finally { polling = false; }
+}
+setInterval(() => { if (!document.hidden) poll(); }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); loadClaude(); } });
+poll();
+
+// --- tabs ----------------------------------------------------------------------------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("section.tab").forEach(x => x.classList.toggle("on", x.id === "tab-" + tab));
+  if (tab === "scenes") loadScenes();
+  if (tab === "claude") { claudeSeen = claudeCount; loadClaude(); }
+  if (S) render(S);
+  scrollTo(0, 0);
+});
+
+// --- live controls ----------------------------------------------------------------------
+document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () =>
+  send(b.dataset.cmd, {n: "Next look", b: "Going big for five minutes"}[b.dataset.cmd]));
+$("dark").onclick = () => send(S && S.held && S.now && S.now.kind === "blackout" ? "r" : "p");
+$("energy").onclick = (e) => { const v = e.target.dataset.v; if (v) send(`e ${v}`, v === "auto" ? "Energy follows the night again" : `Energy ${v}`); };
+$("focus").onclick = (e) => { const v = e.target.dataset.v; if (v) send(`f ${v}`, v === "auto" ? "Everything plays" : `Only ${e.target.textContent.toLowerCase()} looks`); };
+$("signs").onchange = (e) => send(`sig ${e.target.checked ? "on" : "off"}`, e.target.checked ? "Signs on" : "Signs off");
+$("follow").onchange = (e) => send(`music ${e.target.checked ? "on" : "off"}`);
+document.querySelectorAll("[data-lat]").forEach(b => b.onclick = () => {
+  if (!S || !S.music) return;
+  const v = Math.round((S.music.latency + parseFloat(b.dataset.lat)) * 100) / 100;
+  $("lat").textContent = `${v.toFixed(2)} s`; send(`lat ${v}`);
+});
+
+// panic: hold for a second (a pocket tap can't switch the laser off); resume is a plain tap
+let panicTimer;
+const panic = $("panic");
+function panicDown(e) {
+  if (S && S.panicked) return;
+  e.preventDefault(); panic.classList.add("holding");
+  panicTimer = setTimeout(() => { panic.classList.remove("holding"); navigator.vibrate && navigator.vibrate(80); send("!", "Laser off"); }, 1000);
+}
+function panicUp() { clearTimeout(panicTimer); panic.classList.remove("holding"); }
+panic.addEventListener("pointerdown", panicDown);
+["pointerup", "pointerleave", "pointercancel"].forEach(ev => panic.addEventListener(ev, panicUp));
+panic.addEventListener("click", () => { if (S && S.panicked) send("r", "Laser back on"); });
+panic.addEventListener("contextmenu", e => e.preventDefault());
+
+// --- scenes + messages ----------------------------------------------------------------------
+const KINDS = [["beam", "Haze beams"], ["geometry", "Shapes"], ["knot", "A-Knot"], ["type", "Words"],
+               ["fire", "Fireworks"], ["safari", "Safari"], ["sign", "Signs"]];
+let scenesLoaded = false;
+async function loadScenes() {
+  if (scenesLoaded) return;
+  let list;
+  try { list = await api("/api/scenes"); } catch (e) { toast(e.message, true); return; }
+  scenesLoaded = true;
+  const box = $("scenegroups"); box.innerHTML = "";
+  for (const [kind, title] of KINDS) {
+    const items = list.filter(s => s.kind === kind).sort((a, b) => a.energy - b.energy);
+    if (!items.length) continue;
+    box.append(Object.assign(document.createElement("h2"), {textContent: title}));
+    const grid = Object.assign(document.createElement("div"), {className: "grid"});
+    for (const s of items) {
+      const b = Object.assign(document.createElement("button"), {className: "scene"});
+      const pips = `<span class="pips">${[1,2,3,4,5].map(i => `<i class="${i <= s.energy ? "on" : ""}"></i>`).join("")}</span>`;
+      b.innerHTML = `<span></span>${s.after_midnight ? "<small>Saved for after midnight</small>" : pips}`;
+      b.firstChild.textContent = pretty(s.name);
+      b.onclick = () => {
+        let line = `s ${s.name}`;
+        if (s.after_midnight && S && S.t < 0) {
+          if (!confirm(`${pretty(s.name)} is saved for after midnight. Play it now anyway?`)) return;
+          line += "!";
+        }
+        send(line, `Playing ${pretty(s.name)}`);
+      };
+      grid.append(b);
+    }
+    box.append(grid);
+  }
+}
+function recentMsgs() { try { return JSON.parse(localStorage.laserMsgs || "[]"); } catch { return []; } }
+function drawRecent() {
+  $("recentmsgs").innerHTML = "";
+  for (const m of recentMsgs()) {
+    const c = Object.assign(document.createElement("button"), {className: "chip", textContent: m});
+    c.onclick = () => send(`m ${m}`, "On the wall");
+    $("recentmsgs").append(c);
+  }
+}
+$("msgform").onsubmit = (e) => {
+  e.preventDefault();
+  const m = $("msg").value.trim().toUpperCase();
+  if (!m) return;
+  send(`m ${m}`, "On the wall");
+  localStorage.laserMsgs = JSON.stringify([m, ...recentMsgs().filter(x => x !== m)].slice(0, 6));
+  $("msg").value = ""; $("msg").blur(); drawRecent();
+};
+drawRecent();
+
+// --- claude ------------------------------------------------------------------------------------
+let chatN = 0, claudeTimer;
+async function loadClaude(reset = false) {
+  if (reset) { chatN = 0; $("chat").innerHTML = ""; }
+  let d;
+  try { d = await api(`/api/claude?since=${chatN}`); } catch { return; }
+  if (d.count < chatN) return loadClaude(true);
+  for (const ev of d.events) {
+    $("chat").append(Object.assign(document.createElement("div"), {className: "m " + ev.kind, textContent: ev.text}));
+  }
+  chatN = d.count;
+  if (d.events.length) $("working").scrollIntoView({block: "nearest", behavior: "smooth"});
+  $("working").classList.toggle("on", d.running);
+  $("stop").hidden = !d.running;
+  $("ask").disabled = d.running;
+  clearTimeout(claudeTimer);
+  if (d.running || tab === "claude") claudeTimer = setTimeout(loadClaude, d.running ? 1200 : 4000);
+}
+async function ask(fresh = false) {
+  const prompt = $("prompt").value.trim();
+  if (!prompt) { $("prompt").focus(); return; }
+  try {
+    await api("/api/claude", {prompt, fresh});
+    $("prompt").value = ""; $("prompt").blur();
+    loadClaude(fresh);
+  } catch (e) { toast(e.message, true); }
+}
+$("ask").onclick = () => ask(false);
+$("fresh").onclick = async () => {
+  if ($("prompt").value.trim()) return ask(true);
+  if (confirm("Start a new chat? Claude forgets this one.")) { await api("/api/claude", {prompt: "", fresh: true}).catch(() => {}); loadClaude(true); }
+};
+$("stop").onclick = () => api("/api/claude/stop", {}).then(() => loadClaude());
+$("ideas").onclick = (e) => { if (e.target.classList.contains("chip")) { $("prompt").value = e.target.textContent; $("prompt").focus(); } };
+$("apply").onclick = async () => {
+  if (!confirm("Apply Claude's changes? The night restarts in place: the laser keeps its look for a few seconds.")) return;
+  try { await api("/api/apply", {}); poll(); } catch (e) { toast(e.message, true); }
+};
+</script>
+</body>
+</html>

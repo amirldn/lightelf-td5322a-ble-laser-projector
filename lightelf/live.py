@@ -21,6 +21,8 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import math
+import statistics
+from collections import deque
 from dataclasses import dataclass, field
 
 from . import show
@@ -46,7 +48,9 @@ LINK_RETRY_MAX = 10.0        # backoff cap between reconnect attempts
 LINK_LOUD_EVERY = 5          # shout every N identical link failures
 MUSIC_POLL_CLEAR = 0.6       # no player read this close to a hard cue
 
-HELP = "keys: n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off)"
+PLAN_KEYS = {"e": "set_energy", "f": "set_focus", "s": "play_scene", "sig": "set_signage"}
+HELP = ("keys: n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off) · "
+        "e 1-5|auto energy · f haze|shapes|logo|auto focus · s SCENE play · sig on|off · music on|off · lat SECONDS")
 
 
 @dataclass
@@ -252,6 +256,7 @@ class LiveRunner:
         self.plan = plan
         self.music = music                            # lightelf.music.MusicLayer or None
         self._music_active = False
+        self.music_on = True                          # operator: follow Spotify (off: the set list plays over songs)
         self.clock = clock
         self.link = link
         self.draw_mode_switch = draw_mode_switch
@@ -268,6 +273,8 @@ class LiveRunner:
         self.end = end
         self.commands: asyncio.Queue = asyncio.Queue()
         self._log = log
+        self.log_lines: deque[str] = deque(maxlen=300)   # for the console
+        self._replies: list[str] | None = None           # collecting the reply lines of an operator command
 
         self.timeline: list[Sent] = []
         self.hi = 0                      # index of the next hard cue
@@ -290,8 +297,9 @@ class LiveRunner:
 
     # -- public ------------------------------------------------------------------
 
-    def submit(self, line: str) -> None:
-        """Queue an operator line (thread-safe via loop.call_soon_threadsafe(runner.submit, line))."""
+    def submit(self, line) -> None:
+        """Queue an operator line (thread-safe via loop.call_soon_threadsafe(runner.submit, line)). It may also be
+        (line, concurrent.futures.Future): the future gets the reply lines the command logged (the phone console)."""
         self.commands.put_nowait(line)
 
     async def run(self) -> list[Sent]:
@@ -506,7 +514,7 @@ class LiveRunner:
             await self.music.poll(now)
         except Exception as error:
             self.log(f"music    could not read the player: {error}")
-        was, self._music_active = self._music_active, self.music.active
+        was, self._music_active = self._music_active, self.music.active and self.music_on
         if was and not self._music_active:
             self.soft_due = self.clock.now()     # the song is over (or paused too long): the fill comes back
 
@@ -626,7 +634,17 @@ class LiveRunner:
 
     # -- operator -----------------------------------------------------------------
 
-    async def _command(self, line: str) -> None:
+    async def _command(self, item) -> None:
+        line, reply = (item, None) if isinstance(item, str) else item
+        self._replies = []
+        try:
+            await self._run_command(line)
+        finally:
+            replies, self._replies = self._replies, None
+            if reply is not None and not reply.done():
+                reply.set_result(replies)
+
+    async def _run_command(self, line: str) -> None:
         line = line.strip()
         if not line:
             return
@@ -676,8 +694,98 @@ class LiveRunner:
                 await self._send_override(cue, cue.hold or DEFAULT_MESSAGE_HOLD)
             except Exception as error:
                 self.log(f"  message refused: {error}")
+        elif key in PLAN_KEYS:
+            self._plan_control(key, arg.strip(), now)
+        elif key == "music" and arg in ("on", "off") and self.music is not None:
+            self.music_on = arg == "on"
+            if self.music_on and self.music.active:
+                self._music_active = True
+                self.music.rejoin(now)
+            elif not self.music_on and self._music_active:
+                self._music_active = False
+                self.soft_due = now
+            self.log(f"  following Spotify {'ON' if self.music_on else 'OFF: the set list plays over songs'}")
+        elif key == "lat" and self.music is not None:
+            try:
+                self.music.set_latency(float(arg))
+            except ValueError:
+                self.log("  lat needs seconds, e.g. lat 0.46")
+                return
+            self.log(f"  audio latency {self.music.latency:.2f}s")
         else:
             self.log(f"  unknown. {HELP}")
+
+    def _plan_control(self, key: str, arg: str, now: float) -> None:
+        """e / f / s / sig: set-list controls the plan offers (shows/night.py); a plan without them refuses."""
+        method = getattr(self.plan, PLAN_KEYS[key], None)
+        if method is None:
+            self.log("  refused: this plan has no such control")
+            return
+        try:
+            if key == "e":
+                method(None if arg in ("", "auto") else int(arg))
+            elif key == "f":
+                method(None if arg in ("", "auto") else arg)
+            elif key == "sig":
+                method(arg != "off")
+            else:
+                method(arg.rstrip("!"), now, force=arg.endswith("!"))
+        except (ValueError, KeyError) as error:
+            self.log(f"  refused: {error}")
+            return
+        if key != "sig":            # felt at once: the next look follows the new setting
+            self.held = False
+            self.soft_due = now
+        if self._music_active and key != "sig":
+            self.log("  ok, once the song show ends: it has the wall (switch off Follow Spotify to play it now)")
+        else:
+            self.log("  ok")
+
+    # -- console --------------------------------------------------------------------
+
+    def status(self) -> dict:
+        """Everything the phone console shows, as plain data. Call it on the event loop's thread."""
+        now = self.clock.now()
+        last = self.timeline[-1] if self.timeline else None
+        nh = self._next_hard()
+        lock = self._lock_at(now)
+        controls = getattr(self.plan, "controls", None)
+        out = {
+            "t": now, "wall": self.clock.midnight_epoch + now, "midnight": self.clock.midnight_epoch,
+            "phase": self._phase_name(now), "link_up": self.link_up, "held": self.held, "panicked": self.panicked,
+            "soft_enabled": self.soft_enabled, "end": self.end,
+            "lock": {"until": lock[1]} if lock else None, "next_lock": self._next_lock_start(now),
+            "next_hard": {"label": nh.label, "at": nh.at} if nh else None,
+            "go_big_until": self.bias_until if self.bias_until > now else None,
+            "now": None if last is None else {
+                "n": len(self.timeline), "label": last.cue.label, "source": last.source, "at": last.t,
+                "kind": last.cue.kind, "key": last.cue.key, "energy": last.cue.energy, "motion": last.cue.motion},
+            "recent": [{"at": s.t, "label": s.cue.label, "source": s.source} for s in self.timeline[-8:]][::-1],
+            "controls": controls() if controls else None,
+            "music": self._music_status(now),
+        }
+        return out
+
+    def _music_status(self, now: float) -> dict | None:
+        m = self.music
+        if m is None:
+            return None
+        song, state = m.song, m.last
+        out = {"on": self.music_on, "active": self._music_active, "playing": m.playing, "latency": m.latency,
+               "track": None, "show": None}
+        if state is not None and state.has_track and m.track_id:
+            out["track"] = {"title": state.title, "artist": state.artist, "duration": state.duration}
+        if song is not None:
+            pos = now - m.anchor
+            lates = [s.late for s in self.timeline[-40:] if s.source == "song"][-16:]
+            upcoming = [c for c in song.cues[m.i:] if c.at > pos][:3]
+            out["show"] = {
+                "title": song.title, "position": pos, "where": song.where(pos) if song.where else None,
+                "cues": len(song.cues), "done": m.i,
+                "next": [{"label": c.label, "in": c.at - pos} for c in upcoming],
+                "sync": {"median": statistics.median(lates), "worst": max(lates, key=abs), "n": len(lates)}
+                        if lates else None}
+        return out
 
     # -- logging ----------------------------------------------------------------
 
@@ -691,4 +799,8 @@ class LiveRunner:
     def log(self, message: str) -> None:
         t = self.clock.now()
         wall = dt.datetime.fromtimestamp(self.clock.midnight_epoch + t).strftime("%H:%M:%S")
-        self._log(f"{wall} {show.when(t):>13}  {message}")
+        line = f"{wall} {show.when(t):>13}  {message}"
+        self.log_lines.append(line)
+        if self._replies is not None and not message.startswith("OPERATOR"):
+            self._replies.append(message.strip())
+        self._log(line)

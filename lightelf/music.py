@@ -176,10 +176,16 @@ class MusicLayer:
 
     def _anchor_to(self, state, *, reset: bool) -> None:
         self.anchor = state.sampled - state.position + self.latency
-        song_now = self._now - self.anchor          # where the song is as heard in the room
+        self.rejoin(self._now, catch_up=reset)
+
+    def rejoin(self, now: float, *, catch_up: bool = True) -> None:
+        """Pick the song up where it is now (after the operator switched following back on): the next cue is the
+        first still ahead, and the look that should already be up is put back."""
+        self._now = now
+        song_now = now - self.anchor                # where the song is as heard in the room
         cues = self.song.cues
         self.i = next((k for k, c in enumerate(cues) if c.at > song_now), len(cues))
-        self.catch_up = reset and self.i > 0
+        self.catch_up = catch_up and self.i > 0
         self.dirty = True
 
     def _end(self, status: str) -> str:

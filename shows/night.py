@@ -94,6 +94,15 @@ PHASES = [
 # Returned by phase_at() inside the countdown's lock window, so logs and contact sheets say "countdown".
 # next_soft() never generates anything for it: the countdown's own hard cues own that stretch.
 COUNTDOWN = Phase("countdown", 0, 0, (5, 5), (0, 0), moments=None)
+# Operator controls (tools/console.py, or the e/f/s/sig keys). An energy override pins the set list to one level
+# (1-5) in every phase; a focus narrows what plays: its scene kinds, and the fill looks carrying any of its tags.
+# A focus plays no signage and no moments of other kinds ("just haze" means just haze).
+FOCUS = {
+    "haze": (("beam",), {"haze"}),
+    "shapes": (("geometry",), {"geometry"}),
+    "logo": (("knot", "type"), {"brand", "knot", "party"}),
+}
+OVERRIDE_HOLD = {1: (60, 100), 2: (40, 60), 3: (25, 40), 4: (20, 30), 5: (15, 25)}   # seconds a look stays, by energy
 MIN_LOOK_SECONDS = 15   # don't start a soft look that an anchor would cut off sooner than this
 INTERLUDES = (1, 2)     # single looks between two scenes (alternates)
 # Changing built-in family makes the projector flash that family's title card ("线条 Line",
@@ -245,6 +254,9 @@ class NightPlan:
         self.scene_plays = {name: 0 for name in SCENES}
         self.last_kind: str | None = None
         self.signs = sign_slots()
+        self.energy_override: int | None = None
+        self.focus: str | None = None
+        self.signage = True
         built = show.build(countdown())
         self._lock = (built[0].send_start - 15, built[-1].at + 120)
 
@@ -274,7 +286,7 @@ class NightPlan:
             self._choose_family(phase, t, change=True)   # block over: one title card, then a new family
         if self.queue:
             pass   # finish what is queued (a moment, a piece, a transition) first
-        elif self._sign_due(t) and room > self._sign_seconds(phase, t) + 5:
+        elif self._sign_due(t) and self.signage and self.focus is None and room > self._sign_seconds(phase, t) + 5:
             self._queue_sign(phase, t)
         elif phase.moments and t >= self.next_moment and room > 60:
             self._moment(phase, t)
@@ -307,6 +319,52 @@ class NightPlan:
             points = words(text, "white", 160)
         return frame(0, f"message: {text}", points, {8: 150}, hold=20, id="frame:message")
 
+    # -- operator controls ---------------------------------------------------------------
+
+    def set_energy(self, level: int | None) -> None:
+        """Pin the set list to one energy level (1-5), or None to ride each phase's own waves again."""
+        if level is not None and not 1 <= level <= 5:
+            raise ValueError("energy is 1-5 or auto")
+        self.energy_override, self.queue = level, []
+
+    def set_focus(self, focus: str | None) -> None:
+        """Narrow what plays to one focus in FOCUS (e.g. "haze": beams in the haze only), or None for everything."""
+        if focus is not None and focus not in FOCUS:
+            raise ValueError(f"focus is auto or one of {', '.join(FOCUS)}")
+        self.focus, self.queue = focus, []
+
+    def set_signage(self, on: bool) -> None:
+        self.signage = on
+
+    def play_scene(self, name: str, t: float, force: bool = False) -> None:
+        """Play one scene next, ahead of anything queued. Scenes saved for after midnight need force before it."""
+        scene = SCENES.get(name)
+        if scene is None:
+            raise ValueError(f"no scene called {name!r}")
+        if scene.after_midnight and t < self._lock[1] and not force:
+            raise ValueError(f"{name} is saved for after midnight")
+        phase = self.phase_at(t)
+        if phase is None or phase is COUNTDOWN:
+            phase = PHASES[-1]
+        self.scene_plays[name] += 1
+        self.queue = self._steps(scene.build(phase.palette), name.replace("_", " "), scene.energy, name)
+
+    def controls(self) -> dict:
+        """The operator settings now in force, for the console."""
+        return {"energy": self.energy_override, "focus": self.focus, "signage": self.signage,
+                "level": self.level, "focuses": list(FOCUS)}
+
+    def scene_menu(self) -> list[dict]:
+        return [{"name": s.name, "kind": s.kind, "energy": s.energy, "after_midnight": s.after_midnight}
+                for s in SCENES.values()]
+
+    def _range(self, phase: Phase) -> tuple[int, int]:
+        o = self.energy_override
+        return (o, o) if o else phase.energy
+
+    def _hold(self, phase: Phase) -> tuple[float, float]:
+        return OVERRIDE_HOLD[self.energy_override] if self.energy_override else phase.hold
+
     # -- generation ------------------------------------------------------------------
 
     def _enter(self, phase: Phase, t: float) -> None:
@@ -332,7 +390,7 @@ class NightPlan:
 
     def target(self, phase: Phase, t: float) -> float:
         """The energy wave: lo -> hi across each stretch between two moments, then back to lo."""
-        lo, hi = phase.energy
+        lo, hi = self._range(phase)
         period = (phase.moments or 15) * 60
         return lo + (hi - lo) * ((t - phase.start) % period) / period
 
@@ -340,7 +398,7 @@ class NightPlan:
         """The wave's crest, on the quarter hour: :00 the A-Knot, :15/:45 the name or the mark, :30 a haze showcase."""
         minute = int(round((self.next_moment % H) / 60)) % 60
         self.next_moment += phase.moments * 60
-        hi = phase.energy[1]
+        hi = self._range(phase)[1]
         if minute == 0:
             kinds = ("knot",)
         elif minute == 30 and self.haze:
@@ -381,13 +439,17 @@ class NightPlan:
                                   scene.name)
 
     def _pick_scene(self, phase: Phase, t: float, kinds: tuple | None, energy: float | None) -> SceneDef | None:
-        lo, hi = phase.energy
-        want = self.target(phase, t) if energy is None else energy
+        lo, hi = self._range(phase)
+        want = self.target(phase, t) if energy is None else (hi if self.energy_override else energy)
         after = t >= self._lock[1]
+        allowed = FOCUS[self.focus][0] if self.focus else phase.kinds
+        kinds = tuple(k for k in (kinds or allowed) if k in allowed)
+        if self.focus and not kinds:          # a moment of another kind: the focus plays its own instead
+            kinds = allowed
 
         def fits(scene: SceneDef, any_energy: bool = False) -> bool:
-            return ((any_energy or lo <= scene.energy <= hi) and scene.kind in (kinds or phase.kinds)
-                    and scene.kind in phase.kinds and (after or not scene.after_midnight)
+            return ((any_energy or lo <= scene.energy <= hi) and scene.kind in kinds
+                    and (after or not scene.after_midnight)
                     and (not scene.only or phase.name in scene.only) and (self.haze or scene.kind != "beam"))
 
         pool = [s for s in SCENES.values() if fits(s)] or [s for s in SCENES.values() if fits(s, True)]
@@ -421,7 +483,10 @@ class NightPlan:
         for item in self.items:
             if item.family is not None and family is not None and item.family != family:
                 continue
-            if phase.tags is not None and not (item.tags & phase.tags):
+            if self.focus is not None:
+                if not item.tags & FOCUS[self.focus][1]:
+                    continue
+            elif phase.tags is not None and self.energy_override is None and not (item.tags & phase.tags):
                 continue
             if item.tags & phase.exclude:
                 continue
@@ -433,9 +498,9 @@ class NightPlan:
         return out
 
     def _fill(self, phase: Phase, t: float, ctx) -> Cue | None:
-        lo, hi = phase.energy
+        lo, hi = self._range(phase)
         hi = min(5, hi + ctx.energy_bias)
-        if self.high_streak >= 4:                     # forced breather after a run of high cues
+        if self.high_streak >= 4 and self.energy_override is None:   # forced breather after a run of high cues
             self.level, self.high_streak = lo, 0
         else:                                         # ride the wave, with a little wobble
             self.level = max(lo, min(hi, round(self.target(phase, t)) + self.rng.choice((-1, 0, 0, 1))))
@@ -452,7 +517,7 @@ class NightPlan:
         weights = [w * STING_WEIGHT if "sting" in i.tags else w for w, i in zip(weights, fresh)]
         item = self.rng.choices(fresh, weights)[0]
         self.high_streak = self.high_streak + 1 if item.energy >= 4 else 0
-        hold = self.rng.uniform(*phase.hold) * (0.8 if item.energy >= 4 else 1.0)
+        hold = self.rng.uniform(*self._hold(phase)) * (0.8 if item.energy >= 4 else 1.0)
         return self._item_cue(item, phase, t, hold)
 
     def _item_cue(self, item: Item, phase: Phase, t: float, hold: float) -> Cue:

@@ -15,7 +15,12 @@ Follow the music (song shows play while Spotify on this Mac plays their track; t
 
 Operator keys while running (type, then Enter):
   n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off)
+  e 1-5|auto energy · f haze|shapes|logo|auto focus · s SCENE play a scene · sig on|off signage
+  music on|off follow Spotify · lat SECONDS audio latency
 Inside a lock window (the countdown) only ! and r are accepted.
+
+The phone console (tools/console.py): add --console to see and steer all of this from Safari on your phone,
+and to ask Claude for changes. The night prints the address to open.
 
 --plan picks the plan module (default shows.night; tests.stub_plan is a stand-in).
 Nothing here touches Bluetooth unless --send is given.
@@ -28,6 +33,7 @@ import asyncio
 import csv
 import datetime as dt
 import importlib
+import json
 import os
 import subprocess
 import sys
@@ -193,22 +199,27 @@ def start_operator_thread(loop: asyncio.AbstractEventLoop, runner: live.LiveRunn
 
 
 async def simulate(args, module, plan_class) -> None:
+    resume = take_resume()
     midnight_epoch = module.EVENT_MIDNIGHT.timestamp()
     plan = plan_class()
-    start = offset_of(args.at) if args.at else plan_start(plan)
+    start = resume["t"] if resume else offset_of(args.at) if args.at else plan_start(plan)
     clock = live.VirtualClock(start, midnight_epoch, speed=args.speed)
     link = live.SimLink(clock, connect_seconds=1.0)
     runner = live.LiveRunner(plan, clock, link, log=lambda m: print(m, flush=True),
                              draw_mode_switch=args.draw_mode_switch, music=music_layer(args, clock, print))
     print(f"SIMULATION at {args.speed:g}x from {args.at or 'the start'}: fake laser, nothing is sent.")
     start_operator_thread(asyncio.get_running_loop(), runner)
+    start_console(args, runner, print, resume)
     await runner.run()
 
 
 async def perform(args, module, plan_class) -> None:
     from tools.countdown import check_clock
 
-    if args.rehearse is not None:
+    resume = take_resume()
+    if resume:
+        midnight_epoch = resume["midnight_epoch"]   # restarted by the console: the same night, the same midnight
+    elif args.rehearse is not None:
         midnight_epoch = time.time() + args.rehearse
     elif args.at:
         midnight_epoch = time.time() - offset_of(args.at)
@@ -238,10 +249,44 @@ async def perform(args, module, plan_class) -> None:
                              draw_mode_switch=args.draw_mode_switch, pre_lock_check=pre_lock_check,
                              music=music_layer(args, clock, log))
     start_operator_thread(asyncio.get_running_loop(), runner)
+    start_console(args, runner, log, resume)
     try:
         await runner.run()
     finally:
         await runner.link.close()
+
+
+RESUME_ENV = "LASER_NIGHT_RESUME"
+
+
+def take_resume() -> dict | None:
+    """After the console's Apply changes: where the night was (its midnight, its show time) and the operator settings."""
+    raw = os.environ.pop(RESUME_ENV, None)
+    return json.loads(raw) if raw else None
+
+
+def start_console(args, runner: live.LiveRunner, log, resume: dict | None) -> None:
+    """--console: the phone console on a thread (tools/console.py). It can restart this night in place to apply code
+    changes: the same process (so macOS's Bluetooth permission holds), the same midnight, the same settings."""
+    if args.console is None:
+        return
+    from tools import console
+
+    loop = asyncio.get_running_loop()
+    settings = (resume or {}).get("settings", {})
+    for line in settings.values():          # put the operator's settings back after a restart
+        runner.submit(line)
+
+    async def restart(current: dict) -> None:
+        state = {"midnight_epoch": runner.clock.midnight_epoch, "t": runner.clock.now(), "settings": current}
+        log("console  restarting in place to apply changes (the laser keeps its current look for a few seconds)")
+        await runner.link.close()
+        os.environ[RESUME_ENV] = json.dumps(state)
+        sys.stdout.flush()
+        os.execv(sys.executable, [sys.executable, "-u", "-m", "tools.night", *sys.argv[1:]])
+
+    console.Console(runner, loop, port=args.console, log=log, restart=restart, plan=args.plan,
+                    settings=settings).start()
 
 
 def music_layer(args, clock, log):
@@ -300,6 +345,8 @@ def main() -> None:
     p.add_argument("--play", metavar="SONG", help="simulate only: a fake Spotify plays this song show")
     p.add_argument("--audio-latency", type=float, default=0.0, metavar="SECONDS",
                    help="how much later the sound reaches the room than Spotify's position (default 0)")
+    p.add_argument("--console", type=int, nargs="?", const=8027, metavar="PORT",
+                   help="serve the phone console (tools/console.py) on this port (default 8027)")
     args = p.parse_args()
     module, plan_class = load_plan(args.plan)
 

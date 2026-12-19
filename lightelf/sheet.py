@@ -28,26 +28,9 @@ def contact_sheet(cues: list[show.Cue], sheet_path: Path, *, captions: list[str]
     font = ImageFont.load_default(size=13)
     small = ImageFont.load_default(size=11)
     for n, (cue, caption) in enumerate(zip(cues, captions), 1):
-        if cue.kind == show.FRAME:
-            img = _frame_tile(cue.points, tile)
-            if frames_dir is not None:
-                img.save(frames_dir / f"{n:02d}_{slug(cue.label)}.png")
-        elif cue.kind == show.BUILTIN and cue.motion.startswith("program "):
-            img = _program_tile(cue.motion, tile)
-            ImageDraw.Draw(img).text((8, 8), "PROGRAM " + " ".join(cue.motion.split()[1:3]), fill=(255, 255, 255),
-                                     font=font)
-        elif cue.kind == show.BUILTIN:
-            family, index = cue.effect
-            thumb = FX_THUMBS / f"{family}_{index:03d}.webp"
-            img = Image.new("RGB", (tile, tile), (20, 20, 28))
-            if thumb.exists():
-                src = Image.open(thumb)
-                src.seek(getattr(src, "n_frames", 1) // 2)
-                img = src.convert("RGB").resize((tile, tile))
-            ImageDraw.Draw(img).text((8, 8), f"BUILT-IN {family} {index}", fill=(255, 255, 255), font=font)
-        else:
-            img = Image.new("RGB", (tile, tile), (0, 0, 0))
-            ImageDraw.Draw(img).text((tile // 2, tile // 2), "BLACKOUT", fill=(90, 90, 90), font=font, anchor="mm")
+        img = tile_for(cue, tile)
+        if cue.kind == show.FRAME and frames_dir is not None:
+            img.save(frames_dir / f"{n:02d}_{slug(cue.label)}.png")
         x, y = (n - 1) % cols * tile, (n - 1) // cols * (tile + caption_h)
         sheet.paste(img, (x, y))
         d = ImageDraw.Draw(sheet)
@@ -58,6 +41,37 @@ def contact_sheet(cues: list[show.Cue], sheet_path: Path, *, captions: list[str]
     sheet_path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(sheet_path)
     return sheet_path
+
+
+def tile_for(cue: show.Cue, tile: int, *, captions: bool = True):
+    """One cue as a square picture: a drawn frame, a Program graphic, a built-in's thumbnail, or black.
+    captions=False leaves out the corner label (the phone console says what it is in words)."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    font = ImageFont.load_default(size=13)
+    if cue.kind == show.FRAME and cue.points:
+        return _frame_tile(cue.points, tile)
+    if cue.kind == show.BUILTIN and cue.motion.startswith("program "):
+        img = _program_tile(cue.motion, tile)
+        if captions:
+            ImageDraw.Draw(img).text((8, 8), "PROGRAM " + " ".join(cue.motion.split()[1:3]), fill=(255, 255, 255),
+                                     font=font)
+        return img
+    if cue.kind == show.BUILTIN:
+        family, index = cue.effect
+        thumb = FX_THUMBS / f"{family}_{index:03d}.webp"
+        img = Image.new("RGB", (tile, tile), (20, 20, 28))
+        if thumb.exists():
+            src = Image.open(thumb)
+            src.seek(getattr(src, "n_frames", 1) // 2)
+            img = src.convert("RGB").resize((tile, tile))
+        if captions:
+            ImageDraw.Draw(img).text((8, 8), f"BUILT-IN {family} {index}", fill=(255, 255, 255), font=font)
+        return img
+    img = Image.new("RGB", (tile, tile), (0, 0, 0))
+    if captions:
+        ImageDraw.Draw(img).text((tile // 2, tile // 2), "BLACKOUT", fill=(90, 90, 90), font=font, anchor="mm")
+    return img
 
 
 def _frame_tile(points, tile: int):
