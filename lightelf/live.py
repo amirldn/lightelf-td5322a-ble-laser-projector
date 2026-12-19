@@ -143,16 +143,21 @@ class SimLink:
 
     drops: show times at which the link dies (the next send raises).
     fail_connects: how many connection attempts fail before one succeeds.
+    deaf: (start, end) windows in which the link looks fine but nothing arrives: writes are accepted and lost
+    (writes without response never fail by themselves), status queries go unanswered. A hung or out-of-range
+    projector before macOS notices.
     """
 
-    def __init__(self, clock, *, connect_seconds: float = 4.0, drops=(), fail_connects: int = 0) -> None:
+    def __init__(self, clock, *, connect_seconds: float = 4.0, drops=(), fail_connects: int = 0, deaf=()) -> None:
         self.clock = clock
         self.connect_seconds = connect_seconds
         self.drops = sorted(drops)
         self.fail_connects = fail_connects
+        self.deaf = list(deaf)
         self.connected = False
         self.opens = 0
-        self.sent: list[tuple[float, float, str]] = []   # (start, end, hex) of every command
+        self.sent: list[tuple[float, float, str]] = []   # (start, end, hex) of every command that arrived
+        self.lost: list[tuple[float, float, str]] = []   # ...and of every command sent into a deaf link
         self._last_end = -math.inf
 
     async def open(self, power_on: bool = True) -> None:
@@ -180,10 +185,16 @@ class SimLink:
         start = self.clock.now()
         await self.clock.sleep(show.command_seconds(hex_command))
         self._last_end = self.clock.now()
-        self.sent.append((start, self._last_end, hex_command))
+        (self.lost if self._deaf(start) else self.sent).append((start, self._last_end, hex_command))
+
+    def _deaf(self, t: float) -> bool:
+        return any(a <= t < b for a, b in self.deaf)
 
     async def heartbeat(self) -> None:
         await self.send(query_command([0, 0, 0, 0]))
+        if self._deaf(self.clock.now()):
+            await self.clock.sleep(HEARTBEAT_TIMEOUT)
+            raise TimeoutError("simulated: no reply")
         await self.clock.sleep(0.1)  # reply
 
 
@@ -325,6 +336,7 @@ class LiveRunner:
         self._link_error = ("", 0)
         self.opens = 0                   # successful connections (after the first: the projector may have rebooted)
         self.heartbeat_missed = 0
+        self.suspect = False             # the link went deaf (heartbeats unanswered) and isn't proven well yet
         if hasattr(link, "on_drop"):
             link.on_drop = self._dropped
         self._prelock: list[tuple[float, str]] = []
@@ -427,6 +439,11 @@ class LiveRunner:
             return False
         return now + cue.seconds + COMMAND_GAP_SECONDS + show.SOFT_MARGIN_SECONDS <= self._next_lock_start(now)
 
+    def _ready(self, now: float) -> float:
+        """When the link can start the next command: the projector needs a gap after the previous one (e.g. the
+        power command a reconnect just sent)."""
+        return max(now, self.last_traffic + COMMAND_GAP_SECONDS)
+
     def _song_owns(self, cue: Cue) -> bool:
         """A playing song outranks the set list's own hard cues; only those inside a lock window (the countdown)
         and the night's closing (thank you, end card, dark) still win."""
@@ -498,9 +515,9 @@ class LiveRunner:
         if self.panicked:
             self.log(f"hard     {cue.label}: suppressed (panic is on; 'r' to resume)")
             return
-        now = self.clock.now()
-        if now + cue.seconds > cue.at + show.LATE_TOLERANCE_SECONDS:
-            self.log(f"hard     {cue.label}: SKIPPED, would land {now + cue.seconds - cue.at:+.2f}s late")
+        start = self._ready(self.clock.now())
+        if start + cue.seconds > cue.at + show.LATE_TOLERANCE_SECONDS:
+            self.log(f"hard     {cue.label}: SKIPPED, would land {start + cue.seconds - cue.at:+.2f}s late")
             return
         if await self._send(cue.commands):
             self.landed.add(id(cue))
@@ -514,7 +531,7 @@ class LiveRunner:
         if self.panicked:
             return
         now = self.clock.now()
-        while (nh := self._next_hard()) is not None and now + nh.seconds > nh.at + show.LATE_TOLERANCE_SECONDS:
+        while (nh := self._next_hard()) is not None and self._ready(now) + nh.seconds > nh.at + show.LATE_TOLERANCE_SECONDS:
             self.hi += 1
             self.log(f"hard     {nh.label}: missed while the link was down")
         if self.hi == 0:
@@ -578,8 +595,8 @@ class LiveRunner:
             return
         cue, commands, lands, catch_up = item
         seconds = show.cue_seconds(commands)
-        if now + seconds > lands + show.LATE_TOLERANCE_SECONDS:
-            self.log(f"song     {cue.label}: skipped, would land {now + seconds - lands:+.2f}s late")
+        if self._ready(now) + seconds > lands + show.LATE_TOLERANCE_SECONDS:
+            self.log(f"song     {cue.label}: skipped, would land {self._ready(now) + seconds - lands:+.2f}s late")
             self.music.skipped()
             return
         nh = self._next_hard()
@@ -637,15 +654,23 @@ class LiveRunner:
                 self.log("link up (unlocked, kept OFF: panic is on, 'r' to resume)")
                 return
             self.log("link up (unlocked, power on)")
-            again = self.opens > 1
-            if again:   # the projector may have rebooted into its own mode: put the night's look back
-                self.last_kind = BUILTIN
-                self.soft_due = min(self.soft_due, self.clock.now())
-                if self.music is not None:
-                    self.music.dirty = True
-                    self.music.catch_up = self.music.i > 0
-            await self._catch_up(resend=again)
+            if self.opens == 1:
+                await self._catch_up()
+                return
+            await self._restore()
+            if self.suspect:     # it went deaf before: ask again soon, and put the look back once it answers
+                self.next_heartbeat = self.clock.now() + HEARTBEAT_RETRY
             return
+
+    async def _restore(self) -> None:
+        """The projector may have rebooted into its own mode, or lost what was sent while the link was deaf: put the
+        night's look back (the current hard look, or the song's, or a fresh fill look)."""
+        self.last_kind = BUILTIN
+        self.soft_due = min(self.soft_due, self.clock.now())
+        if self.music is not None:
+            self.music.dirty = True
+            self.music.catch_up = self.music.i > 0
+        await self._catch_up(resend=True)
 
     def _dropped(self) -> None:
         """macOS says the link is gone (called on the event loop): reconnect now, not at the next send."""
@@ -668,16 +693,24 @@ class LiveRunner:
         try:
             await asyncio.wait_for(self.link.heartbeat(), timeout=HEARTBEAT_TIMEOUT)
         except Exception as error:
+            if isinstance(error, ConnectionError) or "not connected" in str(error).lower():
+                self._link_failed(error)    # the link itself is gone: reconnect now
+                return
             self.heartbeat_missed += 1
             if self.heartbeat_missed < 2:   # one lost reply is not a lost link: ask again soon
                 self.log(f"link heartbeat: no reply ({error!r}); asking again in {HEARTBEAT_RETRY:.0f}s")
                 self.next_heartbeat = self.clock.now() + HEARTBEAT_RETRY
                 return
+            self.suspect = True
             self._link_failed(error if str(error) else TimeoutError("heartbeat timed out"))
             return
         self.heartbeat_missed = 0
         self.last_traffic = self.clock.now()
         self.next_heartbeat = self.last_traffic + HEARTBEAT_EVERY
+        if self.suspect:         # answering again after going deaf: what was sent meanwhile was lost
+            self.suspect = False
+            self.log("link answering again: putting the look back")
+            await self._restore()
 
     # -- clock ------------------------------------------------------------------
 
