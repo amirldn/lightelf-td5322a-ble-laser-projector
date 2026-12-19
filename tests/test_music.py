@@ -180,6 +180,20 @@ class SongFollowingTests(unittest.TestCase):
         noted = [m for m in logs if "0.970x" in m]
         self.assertEqual(len(noted), 1, logs)
 
+    def test_one_stray_read_does_not_resync(self):
+        # seen while skipping with Mix on: one read with the old title and the new track's position, then the switch
+        layer = music.MusicLayer(None, lambda st: None, log=lambda m: None)
+        layer.song, layer.track_id, layer.playing, layer.anchor = music.SongShow("x", "Old", []), "id", True, 0.0
+        class One:
+            def __init__(self, s): self.s = s
+            def read(self): return self.s
+        stray = PlayerState(True, "id", "Old", "x", 200.0, 12.0, 117.0, "playing")
+        layer.player = One(stray)
+        self.assertIsNone(asyncio.run(layer.poll(117.0)))
+        self.assertEqual(layer.anchor, 0.0)
+        layer.player = One(PlayerState(True, "id", "Old", "x", 200.0, 12.5, 117.5, "playing"))
+        self.assertEqual(asyncio.run(layer.poll(117.5)), "seek")
+
     def test_fake_player_reports_like_spotify(self):
         clock = VirtualClock(0.0)
         player = FakePlayer(clock, [play(1.0, 10.0, duration=20.0), (5.0, "pause"), (8.0, "resume")])

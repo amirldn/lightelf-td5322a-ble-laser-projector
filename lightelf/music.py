@@ -7,12 +7,14 @@ Priority, highest first: the countdown and other hard cues (live.LiveRunner), th
     show time = anchor + song seconds,   anchor = (when Spotify was asked) - (its position) + audio latency,
 
 re-read from the player twice a second. A gap between what the anchor predicts and what Spotify says of more
-than SEEK_JUMP means a skip, scrub or resume: the layer re-anchors and puts up the look that should already
+than SEEK_JUMP, confirmed by a second read (Spotify gives one stray read while it changes track), means a skip,
+scrub or resume: the layer re-anchors and puts up the look that should already
 be on the wall (a catch-up) before carrying on. Small differences are jitter in the reading and are smoothed.
 
 Spotify Mix / crossfade (measured with Mix on): Spotify keeps reporting the outgoing song until its very last
 fraction of a second, then reports the incoming one already a few seconds in (Mix started it under the outgoing
-song's ending), with no position jumps and normal speed inside a song. So each show plays to the end of its song
+song's ending), with no position jumps and normal speed inside a song (eight transitions logged: 0-0.4 s left of the outgoing song, the incoming one
+5.4-7.8 s in). So each show plays to the end of its song
 and the next one joins part way in, synced to Spotify's position; the incoming song's first seconds play under the
 outgoing show's ending. The layer logs each handover (a Mix transition, the next song from the top, or a skip)
 and notes when a song plays off normal speed (Mix tempo-matching): the anchor follows that drift either way.
@@ -25,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import math
 from dataclasses import dataclass
+from typing import Callable
 
 from . import show
 from .show import Cue
@@ -45,6 +48,7 @@ class SongShow:
     name: str
     title: str
     cues: list[Cue]           # built (show.build), `at` in song seconds
+    where: Callable[[float], str] | None = None   # song seconds -> 'bar 43.2  drop 1', for the console
 
 
 class MusicLayer:
@@ -72,6 +76,7 @@ class MusicLayer:
         self.last = None              # the previous read of a track (for handovers)
         self.reads: list[tuple[float, float]] = []   # (sampled, position) of the current song, for its speed
         self.speed_noted = False
+        self.pending_jump = None      # a jump seen once, waiting for a second read to confirm it
 
     # -- state ----------------------------------------------------------------------------
 
@@ -94,7 +99,7 @@ class MusicLayer:
         if state.track_id != self.track_id:
             self.track_id = state.track_id
             self.log(self.handover(self.last, state))
-            self.last, self.reads, self.speed_noted = state, [], False
+            self.last, self.reads, self.speed_noted, self.pending_jump = state, [], False, None
             song = self.find_show(state)
             if song is None:
                 was = self.song
@@ -122,10 +127,17 @@ class MusicLayer:
         if state.playing:
             anchor = state.sampled - state.position + self.latency
             if abs(anchor - self.anchor) > SEEK_JUMP:
+                # Spotify sometimes gives one stray read while changing track (the old title with the new
+                # track's position): act on a jump only once a second read agrees with it
+                if self.pending_jump is None or abs(anchor - self.pending_jump) > SEEK_JUMP:
+                    self.pending_jump = anchor
+                    return None
+                self.pending_jump = None
                 self._anchor_to(state, reset=True)
                 self.reads = []
                 self.log(f"music    jumped to {state.position:.1f} s: re-synced")
                 return "seek"
+            self.pending_jump = None
             self.anchor += SMOOTH * (anchor - self.anchor)
             self._track_speed(state)
         return None
@@ -175,6 +187,13 @@ class MusicLayer:
             self.log(f"music    {self.song.title}: {status}, the night's fill takes over")
         self.track_id, self.song, self.playing = "", None, False
         return "end"
+
+    def set_latency(self, seconds: float) -> None:
+        """Change the audio latency live: the anchor moves by the same amount at once (no re-sync, no catch-up), so a
+        nudge from the console is felt on the very next cue."""
+        seconds = max(-1.0, min(2.0, seconds))
+        self.anchor += seconds - self.latency
+        self.latency = seconds
 
     def interrupted(self, now: float, hold: float | None = None) -> None:
         """Something else was sent (a hard cue, an operator message): the next song cue must stand alone."""
