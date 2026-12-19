@@ -1054,6 +1054,7 @@ class Song:
     spotify: str | None = None
     bpm: float | None = None          # passed to the analysis when its tempo guess is wrong
     shift: int = 0                    # ... and when bar one is a beat out
+    card: str | None = None           # the title as the wall shows it, when the file's title reads badly there
 
     def __post_init__(self) -> None:
         self.audio = self.audio or f"music/{self.slug}.mp3"
@@ -1174,7 +1175,7 @@ class LiteSong:
 
     def composer(self, lyrics: str | None = None) -> Composer:
         c = self.config
-        return Composer(self.analysis, self.lyrics_source() if lyrics is None else lyrics, c.seed, c.palette, c.title, c.artist,
+        return Composer(self.analysis, self.lyrics_source() if lyrics is None else lyrics, c.seed, c.palette, c.card or c.title, c.artist,
                         tuple(c.credits) if c.credits else None, c.keywords, c.sung, pictures=c.pictures)
 
     def cues(self, lyrics: str | None = None) -> list[show.Cue]:
