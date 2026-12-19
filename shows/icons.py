@@ -665,8 +665,12 @@ FACTS: dict[str, tuple[int, set]] = {}       # pictures a song added: name -> (e
 def add(new: dict[str, Icon], facts: dict[str, tuple[int, set]] | None = None) -> None:
     """Register a song's own pictures (shows/tracks/*.py) so every show and the library can use them. A name that
     is taken by a different picture is refused: pick another name, or reuse the one that is there."""
+    def origin(icon):           # where the drawing is written: the same picture even when its song file was
+        code = getattr(icon.draw, "__code__", None)     # loaded twice (run directly, then imported by the library)
+        return (code.co_filename, code.co_firstlineno, icon.draw.__qualname__) if code else id(icon.draw)
+
     for name, made in new.items():
-        if name in ICONS and ICONS[name] is not made and ICONS[name].draw is not made.draw:
+        if name in ICONS and ICONS[name] is not made and origin(ICONS[name]) != origin(made):
             raise ValueError(f"icon {name!r} is already taken: reuse it, or give yours another name")
         ICONS[name] = made
     FACTS.update(facts or {})
