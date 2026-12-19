@@ -67,6 +67,10 @@ SIGNAGE_TEXT = {                  # every line the signage says. {board} / {chip
 }
 _SIGNAGE_TEXT = dict(SIGNAGE_TEXT)
 
+# The projector's Bluetooth id (from tools.probe). Set it in settings_local.py and tools.night and tools.off
+# need no --address.
+LASER_ADDRESS: str | None = None
+
 try:
     from shows.settings_local import *  # noqa: F401,F403  (your overrides, not committed)
 except ImportError:

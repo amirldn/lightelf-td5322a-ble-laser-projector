@@ -12,6 +12,7 @@ import asyncio
 
 from lightelf.client import LaserClient, known_device
 from lightelf.protocol import power_command
+from shows import settings
 
 
 async def switch_off(address: str) -> None:
@@ -26,7 +27,8 @@ async def switch_off(address: str) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--address", required=True, help="laser address from tools.probe")
+    p.add_argument("--address", default=settings.LASER_ADDRESS, required=settings.LASER_ADDRESS is None,
+                   help="laser address from tools.probe (default LASER_ADDRESS in settings)")
     asyncio.run(switch_off(p.parse_args().address))
     print("laser: switched off (check the wall)")
 

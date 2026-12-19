@@ -42,6 +42,7 @@ import time
 from pathlib import Path
 
 from lightelf import live, sheet, show
+from shows import settings
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "previews" / "night"
@@ -263,7 +264,6 @@ def start_govee(args, runner: live.LiveRunner, real: bool) -> None:
     phone, and off just before the countdown's lock window, on again just after it. A simulation only says what it
     would do, unless --govee on."""
     from lightelf import govee
-    from shows import settings
 
     lights = getattr(settings, "GOVEE_LIGHTS", None)
     if not lights or (args.send and args.govee == "off"):
@@ -361,7 +361,8 @@ def main() -> None:
     p.add_argument("--simulate", action="store_true", help="run against a fake laser in (scaled) real time")
     p.add_argument("--speed", type=float, default=60.0, help="simulation speed-up (default 60x)")
     p.add_argument("--send", action="store_true", help="really connect and perform")
-    p.add_argument("--address", help="laser address from tools.probe (needed with --send)")
+    p.add_argument("--address", default=settings.LASER_ADDRESS,
+                   help="laser address from tools.probe (needed with --send; default LASER_ADDRESS in settings)")
     p.add_argument("--draw-mode-switch", action="store_true",
                    help="send draw-mode before frames (only if frames fail to replace a running built-in)")
     p.add_argument("--no-previews", action="store_true", help="dry run: skip the phase contact sheets")
@@ -380,7 +381,7 @@ def main() -> None:
     try:
         if args.send:
             if not args.address:
-                p.error("--send needs --address")
+                p.error("--send needs --address (or LASER_ADDRESS in shows/settings_local.py)")
             asyncio.run(perform(args, module, plan_class))
         elif args.simulate:
             asyncio.run(simulate(args, module, plan_class))
