@@ -60,7 +60,13 @@ class Library:
                 self.modules[name] = load(name)
             except FileNotFoundError as missing:           # a lite song whose audio was never analysed on this machine
                 log(f"music    {missing}")
-        self.shows = {name: SongShow(name, m.TITLE, m.cues()) for name, m in self.modules.items()}
+        self.shows = {}
+        for name, m in list(self.modules.items()):
+            try:
+                self.shows[name] = SongShow(name, m.TITLE, m.cues())
+            except Exception as broken:                     # one bad song must never stop the night: it just has no show
+                log(f"music    {name}: its show does not build, so it plays without one ({broken})")
+                del self.modules[name]
 
     def name_for(self, state) -> str | None:
         name = SPOTIFY.get(state.track_id)

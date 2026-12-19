@@ -57,7 +57,10 @@ def parse(output: str, sampled: float) -> PlayerState:
     if SEP not in out:
         return PlayerState(False, sampled=sampled, status=out or "stopped")
     state, uri, title, artist, duration_ms, position = out.split(SEP)[:6]
-    return PlayerState(state == "playing", uri.rsplit(":", 1)[-1], title, artist,
+    # A Spotify track's id is the end of its uri; a local file's uri ends in its length in seconds instead (two
+    # local files of the same length would look like one track), so a local file keeps its whole uri.
+    track_id = uri if uri.startswith("spotify:local:") else uri.rsplit(":", 1)[-1]
+    return PlayerState(state == "playing", track_id, title, artist,
                        float(duration_ms) / 1000.0, float(position.replace(",", ".")), sampled, state)
 
 

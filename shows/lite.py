@@ -419,7 +419,7 @@ class Composer:
         self.last_bar = max([i + 1 for i, v in enumerate(loud) if v > 0.08] or [analysis["bars"]])
         self.end = analysis["duration"] - 0.5
         self.last_bar = min(self.last_bar, int((self.end - analysis["bar0"]) / self.bar_seconds))
-        self.credit_items = [*self.credits, title.split(" (")[0].upper()] if title else list(self.credits)
+        self.credit_items = [*self.credits, card_title(title)] if title else list(self.credits)
         self.credits_from = max(0, self.last_bar - CREDIT_BARS * len(self.credit_items))
 
     # -- time ---------------------------------------------------------------------------------------------------
@@ -1062,6 +1062,15 @@ class Song:
     @property
     def analysis_file(self) -> Path:
         return ANALYSIS_DIR / f"{Path(self.audio).stem}.json"
+
+
+def card_title(title: str) -> str:
+    """The title as the closing card spells it: no "(feat. ...)" or "[remix]", and a long mashup title ("A x B")
+    keeps its first song only (the credits name the rest), so it fits one frame."""
+    short = re.sub(r"\s*[\(\[].*?[\)\]]", "", title).strip() or title
+    if len(short) > 22:
+        short = re.split(r"\s+[xX]\s+|\s+-\s+", short)[0]
+    return " ".join(short.split()).upper()
 
 
 def registry() -> dict[str, Song]:
