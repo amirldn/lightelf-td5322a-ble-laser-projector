@@ -292,6 +292,19 @@ class Variety(unittest.TestCase):
 
 
 class Sung(unittest.TestCase):
+    def test_no_beam_runs_through_a_word(self):
+        """A line's word sits in its band (WORD_Y, give or take its height); the long beams of the frame (anything
+        longer than a letter's stroke) all stop below that band, so the word is never crossed."""
+        low, high = song.WORD_Y - 90, song.WORD_Y + 90
+        worded = [c for c in SUNG if getattr(c, "role", None) and getattr(c, "text", None) and c.kind == show.FRAME]
+        self.assertGreaterEqual(len(worded), 20)
+        for cue in worded:
+            for a, b in zip(cue.points, cue.points[1:]):
+                if b[2] and abs(b[0] - a[0]) + abs(b[1] - a[1]) > 200:
+                    self.assertFalse(min(a[1], b[1]) < high and max(a[1], b[1]) > low, cue.label)
+        for y in (song.beneath(("red",), -190)):
+            self.assertLessEqual(y[1], -190)
+
     def test_the_page_is_dealt_out_by_its_place(self):
         table, notes = song.slots(PAGE)
         for letter, phrases in song.PHRASES.items():

@@ -137,6 +137,9 @@ LIVELY = ((20, 44), (47, 68), (76, 85))      # bars where every still picture tu
 COIN = 165                                   # that turn
 WARP_FLOOR = 140                             # the least sway a frame has anywhere else
 WORD_SWAY = 150                              # how hard a word sways in the drops (at the least)
+WORD_Y = -100                                # where a line's word sits (its middle), under its picture
+WORD_CLEAR = 30                              # how far under a word the beams beneath it stop
+E_WALL = motion.E                            # the edge of the wall the beams come from
 WORD_FANS = 230                              # how hard a line's frame sways: its word and the fans of beams round it
 SPIN = 190                                   # how fast a line's picture spins in its ring of rays
 CREDIT_MOTION = {5: 110, 11: 220}            # the credits breathe (they live two bars) and sway
@@ -538,7 +541,8 @@ class Score(motion.Score):
     def sung(self, role: str, what: str, index: int | None, pictures, colour: str, motion_: dict, how: str,
              extra=None, at: tuple | None = None, spin: bool = False) -> show.Cue | None:
         """A sung line, on its measured onset: its pictures (above) and word `index` of the line (below, one clean
-        copy in the show's hand, one colour) in fans of beams from the corners, swaying hard; or, with no lyrics
+        copy in the show's hand, one colour) over fans of beams from the bottom corners that stop short of it
+        (nothing crosses a word), swaying hard; or, with no lyrics
         page, a word that stays off the wall or no room for a readable word, the pictures alone, bigger, in the
         fans. spin: the pictures alone, big, in a ring of rays, the whole frame spinning (a line that
         gives its moment to motion rather than a word). pictures: [(name, step, colours, size, x, y)]. at: (bar,
@@ -556,15 +560,19 @@ class Score(motion.Score):
             rays = motion.radial(12, hue[1:] or hue, 335, 250) if hue == SIX else motion.rays_round(12, hue[-1], 250, 335)
             return self.pic(n, beat, f"{what}: {how}, spinning in a ring of rays", drawn(1.9, 0.0) + rays + (extra or []),
                             {6: SPIN}, role=role, names=names)
-        beams = fans((colour,) if colour != "white" else (hue[0] if hue != SIX else "white",), 4, 0.8) + (extra or [])
+        beam = (colour,) if colour != "white" else (hue[0] if hue != SIX else "white",)
+        beams = fans(beam, 4, 0.8) + (extra or [])
         sway = {**motion_, 11: max(motion_.get(11, 0), WORD_FANS)}
         said = self.key(role, index) if index is not None else None
         if said:
             pic = drawn(1.25, 1.0)
-            budget = min(room - len(pic) - len(beams), 100)
+            under = len(beneath(beam, -WORD_Y)) + len(extra or [])
+            budget = min(room - len(pic) - under, 100)
             if fits(said, budget):
-                letters = word(said, colour, budget, y=-100)
-                return self.pic(n, beat, f"{what}: the line's word ({FONT}) {how}", letters + pic + beams, sway,
+                letters = word(said, colour, budget, y=WORD_Y)
+                floor = min(p[1] for p in letters) - WORD_CLEAR
+                return self.pic(n, beat, f"{what}: the line's word ({FONT}) {how}",
+                                letters + pic + beneath(beam, floor) + (extra or []), sway,
                                 role=role, text=said, names=names)
         return self.pic(n, beat, f"{what}: {how}", drawn(1.8, 0.2) + beams, sway, role=role, names=names)
 
@@ -668,6 +676,15 @@ def sing(s: Score, role: str, section: str, extra=None, at: tuple | None = None)
 def fans(colours: tuple, per: int = 2, reach: float = 0.55, bottom: bool = True) -> list[list[int]]:
     """A few beams from two corners, crossing under (or over) a picture: the beams round a line in a drop."""
     return motion.corner_fans(per, colours, reach, bottom=bottom)
+
+
+def beneath(colours: tuple, floor: float, per: int = 4) -> list[list[int]]:
+    """Fans of beams from the two bottom corners, crossing each other under a word and stopping at `floor` (just
+    below its lowest point), so no beam ever runs through the letters."""
+    top = min(floor, -E_WALL + 60)
+    reach = [(i + 1) / (per + 1) for i in range(per)]
+    lines = [((sx * E_WALL, -E_WALL), (-sx * E_WALL * (2 * r - 0.4), top)) for r in reach for sx in (-1, 1)]
+    return [q for i, ln in enumerate(lines) for q in motion.segs([ln], colours[(i // 2) % len(colours)])]
 
 
 # --- the song ---------------------------------------------------------------------------------------------------
