@@ -261,7 +261,7 @@ def music_layer(args, clock, log):
                                              song.DURATION, 0.0)])
     else:
         if (warning := spotify.crossfade_warning()):
-            log("WARNING: " + warning)
+            log("NOTE: " + warning)
         player = spotify.SpotifyApp(now=clock.now)
     return music.MusicLayer(player, library.find, latency=args.audio_latency, log=log)
 

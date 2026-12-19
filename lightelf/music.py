@@ -10,6 +10,13 @@ re-read from the player twice a second. A gap between what the anchor predicts a
 than SEEK_JUMP means a skip, scrub or resume: the layer re-anchors and puts up the look that should already
 be on the wall (a catch-up) before carrying on. Small differences are jitter in the reading and are smoothed.
 
+Spotify Mix / crossfade (measured with Mix on): Spotify keeps reporting the outgoing song until its very last
+fraction of a second, then reports the incoming one already a few seconds in (Mix started it under the outgoing
+song's ending), with no position jumps and normal speed inside a song. So each show plays to the end of its song
+and the next one joins part way in, synced to Spotify's position; the incoming song's first seconds play under the
+outgoing show's ending. The layer logs each handover (a Mix transition, the next song from the top, or a skip)
+and notes when a song plays off normal speed (Mix tempo-matching): the anchor follows that drift either way.
+
 The layer never sends anything itself: LiveRunner asks it what is due and checks the hard-cue invariant.
 """
 
@@ -27,6 +34,10 @@ SEEK_JUMP = 0.3         # anchor moved more than this: a seek / skip / resume, n
 SMOOTH = 0.2            # how far a small difference pulls the anchor
 PAUSE_GRACE = 8.0       # paused this long: hand the wall back to the night's fill
 HARD_OVER_SONG = 8.0    # a hard cue landing mid-song stays up at least this long (or its hold, if shorter)
+HANDOVER_LEFT = 15.0    # the outgoing song had at most this long left: a Mix transition / the next song, not a skip
+JOINED_LATE = 0.8       # the incoming song was already this far in when it became the current track
+SPEED_WINDOW = 8.0      # seconds of reads to judge playback speed over
+SPEED_OFF = 0.015       # off normal speed by more than this fraction: say so (once per song)
 
 
 @dataclass
@@ -58,6 +69,9 @@ class MusicLayer:
         self.dirty = True             # something other than the previous song cue was sent since
         self.quiet_until = -math.inf  # a hard cue owns the wall until then
         self._now = 0.0
+        self.last = None              # the previous read of a track (for handovers)
+        self.reads: list[tuple[float, float]] = []   # (sampled, position) of the current song, for its speed
+        self.speed_noted = False
 
     # -- state ----------------------------------------------------------------------------
 
@@ -79,6 +93,8 @@ class MusicLayer:
             return self._end(state.status) if self.track_id else None
         if state.track_id != self.track_id:
             self.track_id = state.track_id
+            self.log(self.handover(self.last, state))
+            self.last, self.reads, self.speed_noted = state, [], False
             song = self.find_show(state)
             if song is None:
                 was = self.song
@@ -95,20 +111,56 @@ class MusicLayer:
         if state.playing and not self.playing:
             self.playing, self.paused_at = True, -math.inf
             self._anchor_to(state, reset=True)
+            self.reads = []
             self.log(f"music    resumed at {state.position:.1f} s")
             return "resume"
         if not state.playing and self.playing:
             self.playing, self.paused_at = False, now
             self.log(f"music    paused at {state.position:.1f} s: the look holds")
             return "pause"
+        self.last = state
         if state.playing:
             anchor = state.sampled - state.position + self.latency
             if abs(anchor - self.anchor) > SEEK_JUMP:
                 self._anchor_to(state, reset=True)
+                self.reads = []
                 self.log(f"music    jumped to {state.position:.1f} s: re-synced")
                 return "seek"
             self.anchor += SMOOTH * (anchor - self.anchor)
+            self._track_speed(state)
         return None
+
+    @staticmethod
+    def handover(last, state) -> str:
+        """One log line saying how the current track changed (a Mix transition, the next song, or a skip)."""
+        joined = f"{state.title} - {state.artist}"
+        if last is None or not last.has_track:
+            return f"music    {joined} playing, {state.position:.1f} s in"
+        left = max(0.0, last.duration - last.position)
+        if left <= HANDOVER_LEFT and state.position >= JOINED_LATE:
+            return (f"music    Mix handover: {last.title} ended ({left:.1f} s left), {state.title} joined "
+                    f"{state.position:.1f} s in (its first seconds played under {last.title}'s ending): synced to it")
+        if left <= HANDOVER_LEFT:
+            return f"music    next song: {state.title}, from the top"
+        return (f"music    skipped: {last.title} left with {left:.0f} s to go, {state.title} "
+                f"from {state.position:.1f} s")
+
+    def _track_speed(self, state) -> None:
+        """Note (once per song) when Spotify plays it off normal speed, as Mix does to match tempos."""
+        self.reads.append((state.sampled, state.position))
+        self.reads = [r for r in self.reads if r[0] >= state.sampled - SPEED_WINDOW]
+        if len(self.reads) < 6 or self.reads[-1][0] - self.reads[0][0] < SPEED_WINDOW * 0.9:
+            return
+        n = len(self.reads)
+        mt = sum(t for t, _ in self.reads) / n
+        mp = sum(p for _, p in self.reads) / n
+        speed = sum((t - mt) * (p - mp) for t, p in self.reads) / sum((t - mt) ** 2 for t, _ in self.reads)
+        if abs(speed - 1.0) > SPEED_OFF and not self.speed_noted:
+            self.speed_noted = True
+            self.log(f"music    {state.title} is playing at {speed:.3f}x (Mix matching tempos?): the show follows")
+        elif abs(speed - 1.0) <= SPEED_OFF / 2 and self.speed_noted:
+            self.speed_noted = False
+            self.log(f"music    {state.title} is back to normal speed")
 
     def _anchor_to(self, state, *, reset: bool) -> None:
         self.anchor = state.sampled - state.position + self.latency

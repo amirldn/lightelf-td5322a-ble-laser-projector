@@ -146,6 +146,40 @@ class SongFollowingTests(unittest.TestCase):
         for s in sent:
             self.assertAlmostEqual(s.t, start + 20 + s.cue.at + 0.2, delta=0.02)
 
+    def test_a_mix_handover_joins_the_next_song_part_way_in_and_stays_synced(self):
+        # measured with Spotify Mix on: the outgoing song is reported to its very end, then the incoming one
+        # already a few seconds in
+        start = -3 * H + 60
+        delilah = songs.load("delilah")
+        ends = start + 5 + RUN.DURATION - 0.3
+        events = [play(start + 5), play(ends, 5.0, "0Ftrkz2waaHcjKb4qYvLmz", delilah.TITLE, delilah.ARTIST,
+                                           delilah.DURATION)]
+        runner, logs = simulate(events, start, ends + 40)
+        said = [m for _, m in logs if "Mix handover" in m]
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("joined 5.0 s in", said[0])
+        anchor = ends - 5.0
+        after = [s for s in song_sends(runner) if s.t > ends + 1.5]
+        self.assertTrue(after)
+        for s in after[1:]:
+            self.assertAlmostEqual(s.t, lands(anchor, s.cue), delta=0.02)
+
+    def test_handover_tells_a_mix_transition_from_the_next_song_and_a_skip(self):
+        def st(pos, dur=200.0, title="A"):
+            return PlayerState(True, title, title, "x", dur, pos, 0.0, "playing")
+        self.assertIn("Mix handover", music.MusicLayer.handover(st(199.5), st(4.0, title="B")))
+        self.assertIn("next song", music.MusicLayer.handover(st(199.5), st(0.1, title="B")))
+        self.assertIn("skipped", music.MusicLayer.handover(st(60.0), st(0.0, title="B")))
+
+    def test_playing_off_normal_speed_is_noted_once(self):
+        logs = []
+        layer = music.MusicLayer(None, lambda s: None, log=logs.append)
+        for k in range(40):                       # 0.97x for 20 s, read every half second
+            t = k * 0.5
+            layer._track_speed(PlayerState(True, "id", "Song", "x", 200.0, 10 + 0.97 * t, t, "playing"))
+        noted = [m for m in logs if "0.970x" in m]
+        self.assertEqual(len(noted), 1, logs)
+
     def test_fake_player_reports_like_spotify(self):
         clock = VirtualClock(0.0)
         player = FakePlayer(clock, [play(1.0, 10.0, duration=20.0), (5.0, "pause"), (8.0, "resume")])

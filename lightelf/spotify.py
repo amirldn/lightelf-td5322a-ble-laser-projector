@@ -98,27 +98,26 @@ class SpotifyApp:
 
 
 def crossfade_warning() -> str | None:
-    """A warning if Spotify's saved settings say crossfade is on (it shifts every song change off the beat).
-    Newer Spotify versions keep the setting elsewhere and may leave a stale value in this file, so it only asks
-    you to check."""
+    """A note if Spotify's saved settings say crossfade is on. Spotify Mix (its DJ-style transitions) shows up here
+    as crossfade too. Shows cope with it (lightelf/music.py: each show plays to the end of its song and the next
+    joins a few seconds in, synced), so this only says what to expect. Newer Spotify versions keep the setting
+    elsewhere and may leave a stale value in this file."""
     root = Path.home() / "Library" / "Application Support" / "Spotify"
-    on, length, moved = False, None, False
+    on, length = False, None
     for prefs in [root / "prefs", *root.glob("Users/*/prefs")]:
         try:
             text = prefs.read_text(errors="ignore")
         except OSError:
             continue
         on = on or re.search(r"^audio\.crossfade_v2=true$", text, re.M) is not None
-        moved = moved or "audio.crossfade_migrated_to_ps=true" in text
         if (m := re.search(r"^audio\.crossfade\.time_v2=(\d+)$", text, re.M)):
             length = int(m.group(1)) / 1000.0
     if not on:
         return None
     seconds = f" ({length:.1f} s)" if length else ""
-    if moved:
-        return (f"Spotify's saved settings mention crossfade{seconds}; that file can be stale, so check that "
-                "Settings > Playback > Crossfade is off (it shifts every song change off the beat).")
-    return f"Spotify crossfade is ON{seconds}: turn it off in Settings > Playback, or every song change lands off the beat."
+    return (f"Spotify crossfade or Mix looks on{seconds}. Shows still follow: each plays to the end of its song and "
+            "the next joins a few seconds in, synced to Spotify (watch for 'Mix handover' lines). For every song to "
+            "start from its first beat instead, turn crossfade and Mix off in Spotify.")
 
 
 class FakePlayer:
@@ -172,7 +171,7 @@ class FakePlayer:
 
 def main() -> None:
     if (warning := crossfade_warning()):
-        print("WARNING: " + warning)
+        print("NOTE: " + warning)
     app = SpotifyApp()
     try:
         while True:
