@@ -61,8 +61,8 @@ own fire burns low; at the end the child, grown, holds the torch up high.
   * The bridge, violet, cyan and white: hands in prayer (the effort); a candle (a light going out); A SKELETON
     (the parent's body); a letter (a message); the sun (warmth); THE TORCH blazing (the child's fire); a dancer
     (dancing); a light bulb on (a spark of an idea); a cone, arcs, a ring between posts, a flower clock between.
-  * Drop 2, red and white: THE MOTIF handed on, the torch tipped, beside the A-Knot in twenty red rays; rings rushing
-    past, a lissajous knot, the projector's own EAGLE soaring (free to choose its course), clicking crosses, a star strobing, rails racing.
+  * Drop 2, red and white: THE MOTIF handed on, the torch tipped, beside the A-Knot in twenty red rays; a wheel shatters
+    into white, a lissajous knot, the projector's own EAGLE soaring (free to choose its course), clicking crosses, a star strobing, rails racing.
   * The near silence, bars 64-71, blue and white: EIGHT BARS of beams in the haze and no picture (a ladder climbing,
     beams rising from the corners, a portal breathing, a liquid sky, an X behind curtains, a harp sweep, a sheet
     rocking, a sunburst breathing).
@@ -146,8 +146,7 @@ PEAK = 104                                   # the rainbow waits for this bar
 END = 128                                    # the song has stopped here
 HAZE_BARS = (64, 72)                         # the near silence, given over to beams in the haze
 HAZE_ODDS = 1 / 3                            # the chance that a drop gets a haze sweep between its pictures
-BLACKOUT = 0.72
-DROP_DARK = 0.32                             # the dark at the head of a drop's first frame
+BLACKOUT = 1.00                              # enough for three Program steps after the mode switch
 TITLE_LINES = ("IT WAS", "NEVER A WASTE")    # the title, our own words, in two lines
 OWN_WORDS = TITLE_LINES                      # plus CREDITS
 FONT = "Roman Duplex"                        # every word of the page: a bold double-stroke roman, one colour
@@ -578,15 +577,11 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, names: tuple = (), role: str | None = None) -> show.Cue:
-        """The downbeat a drop lands on: the frame is dark first (up to DROP_DARK) and whole exactly on the
-        downbeat. A look too big for the room it has is noted in `missed`. role: the sung line it scores, if any."""
-        room = self.room(bar(n))
-        if room < 0.8 * len(points):
-            self.missed.append(f"{where(bar(n))}: {label} ({len(points)} points, room for {room})")
-        cue = self.slam(n, label, points, motion_, dark=DROP_DARK)
-        cue.lands, cue.names, cue.role = [(bar(n), len(cue.points) - 1, "whole")], names, role
-        return cue
+    def hit(self, n: int, label: str, specs: list[tuple], role: str | None = None) -> None:
+        """The beam attack scores the first syllable. The torch or heart follows within the line."""
+        self.dark(bar(n) - BLACKOUT, f"blackout before bar {n}")
+        cue = self.beams(n, label, specs[:3], 1.5)
+        cue.role, cue.names, cue.lands, cue.text = role, ("beams",), [], None
 
     def sung(self, role: str, what: str, index: int | None, pictures, colour: str, motion_: dict, how: str,
              extra=None, spin: bool = False) -> show.Cue | None:
@@ -732,10 +727,11 @@ def _drop1(s: Score) -> None:
     line; then the haze sweep (if this drop rolled one), fans, nested triangles like flames, the A-Knot in a hexagon,
     stars chasing."""
     m = motion
-    s.hit(16, "DROP 1: THE MOTIF lit, a tall flame, gold and white, in sixteen beams",
-          the_torch(1, ("white", "yellow"), 16, ("yellow", "white")), {6: 200}, names=("torch",))
+    s.hit(16, "Drop 1: torchlight opens, gold and white", m.burst((GOLD, WHITE)))
     for role, *_ in SECOND:
         sing(s, role, "Drop 1")
+    s.pic(16, 4.5, "DROP 1: THE MOTIF lit, a tall flame, gold and white, in sixteen beams",
+          the_torch(1, ("white", "yellow"), 16, ("yellow", "white")), {6: 200}, names=("torch",))
     sing(s, "b6", "Drop 1")
     s.lit(24, "Drop 1: a lattice of beams flipping, gold and red", busy(m.lattice(GOLD, RED, 1), "flip")[:8], 3, beat=3)
     s.lit(20, "Drop 1: crosses clicking round, gold and white", busy(m.cross_click(GOLD, WHITE, 1), "twist")[:12], 4, beat=2)
@@ -781,12 +777,12 @@ def _bridge(s: Score) -> None:
 
 
 def _drop2(s: Score) -> None:
-    """Bars 56-63: drop 2, red and white: the torch tipped as it is handed on, beside the A-Knot; rings rushing
-    past; a lissajous knot; the projector's own eagle soaring; clicking crosses; a star strobing; rails racing."""
+    """Bars 56-63: drop 2, red and white: the torch tipped as it is handed on, beside the A-Knot; a wheel shatters
+    into white; a lissajous knot; the projector's own eagle soaring; clicking crosses; a star strobing; rails racing."""
     m = motion
-    s.hit(56, "DROP 2: THE MOTIF handed on, the torch tipped, beside the A-Knot, in twenty red rays",
+    s.hit(56, "Drop 2: a red wheel shatters into white", m.pinwheel(RED, WHITE, 0))
+    s.pic(56, 3.5, "DROP 2: THE MOTIF handed on, the torch tipped, beside the A-Knot, in twenty red rays",
           the_torch(2, ("white", "red"), 20, ("red",), knot=True), {6: 170}, names=("torch", "knot"))
-    s.lit(56, "Drop 2: rings rushing past, red and white", busy(m.tunnel(RED, WHITE, 1), "twist")[:12], 4, beat=3)
     s.look(57, 3, "geo:lissajous_knot", "Drop 2: a lissajous knot swirling", colors=("red", "white"))
     s.look(58, 3, "prog:animation_a:6", "Drop 2: AN EAGLE SOARING, free to fly its own way (the projector's own)", 8.2)
     if 56 in HAZE_DROPS:
@@ -816,11 +812,11 @@ def _again(s: Score) -> None:
         sing(s, role, "The verse again")
     s.look(76, 2, "geo:horizon_grid_run", "The verse again: a grid running to the horizon", colors=("green", "white"))
     s.rise(79, "Riser: four beams strobing faster and faster, green and white",
-           lambda i: spec(motion.STAR4, color=(GREEN, WHITE)[i % 2], rotate=200, zoom=200), 2.5, 0.2, 0.1, beat=1)
-    s.hit(80, "DROP 3: a heart beating, white and green, in a ring of green rays (a feeling)",
+           lambda i: spec(motion.STAR4, color=(GREEN, WHITE)[i % 2], rotate=200, zoom=200), 1.0, 0.2, 0.1, beat=0.6)
+    s.hit(80, "Drop 3: a pulse in green and white", motion.burst((GREEN, WHITE))[2:], "x5")
+    s.pic(80, 3, "DROP 3: a heart beating, white and green, in a ring of green rays (a feeling)",
           P("heart", 1, ("white", "green"), 150) + motion.radial(18, ("green", "white"), 335, 200), {6: 160},
           names=("heart",), role="x5")
-    s.lit(80, "Drop 3: rings rushing past, green and white", busy(m.tunnel(GREEN, WHITE, 1), "twist")[:12], 4, beat=3)
     sing(s, "x6", "Drop 3")
     sing(s, "y0", "Drop 3")
     if 80 in HAZE_DROPS:
@@ -840,7 +836,8 @@ def _drop4(s: Score) -> None:
     lotus opening; the torch tipped under the line that comes back; the A-Knot drawing itself in; then the bridge
     again in violet, red and white, beams between; a riser into the dark before the peak."""
     m = motion
-    s.hit(88, "DROP 4: THE MOTIF on the summit, the climber with the flag, the torch held up, in twenty-four beams",
+    s.hit(88, "Drop 4: summit flares, gold and red", m.star_chase(GOLD, RED, 1), "y3")
+    s.pic(88, 3.25, "DROP 4: THE MOTIF on the summit, the climber with the flag, the torch held up, in twenty-four beams",
           P("mountain_climber", 1, ("white", "red"), 130, x=-60) + P("torch", 1, ("white", "yellow"), 95, x=150, y=40) +
           motion.radial(24, ("yellow", "red", "white"), 335, 230), {6: 190},
           names=("mountain_climber", "torch"), role="y3")
@@ -868,9 +865,9 @@ def _peak(s: Score) -> None:
     dancer; the light bulb; stars, gates, scissors, fireworks, orbits and a cube; THE END OF THE STORY: the child,
     grown, holding the torch up high; the A-Knot in every colour."""
     m, r = motion, motion.rainbow
-    s.hit(104, "THE PEAK: THE MOTIF blazing in every colour, in thirty beams", the_torch(3, SIX, 30, SIX, 150), {6: 180},
+    s.hit(104, "Peak: stars chasing in every colour", r(m.pinwheel, 1))
+    s.pic(104, 3.5, "THE PEAK: THE MOTIF blazing in every colour, in thirty beams", the_torch(3, SIX, 30, SIX, 150), {6: 180},
           names=("torch",))
-    s.lit(104, "Rainbow: four stars chasing in every colour", busy(r(m.star_chase, 1), "twist")[:12], 4, beat=3)
     sing(s, "z5", "The peak")
     s.lit(106, "Rainbow: gates rushing in every colour", busy(r(m.gate_rush, 1), "twist")[:8], 2.2, beat=3)
     s.look(107, 2.2, "prog:animation_b:2", "The peak: A DANCER (the projector's own: dancing)", 7.4)

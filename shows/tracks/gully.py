@@ -45,24 +45,26 @@ two signs (the choice), a figure standing at it, then the road he picked running
     fan opening and closing, the A-Knot in arcs of light.
   * Sung (48-51), gold and white: THE MOTIF big, in long gold rays, on the held word; the title on the wall for the
     first time; a riser into the dark (the second call is left in that dark on purpose: the drop hits under it).
+  * At bars 52, 84 and 100 a full graphic opens on the beat. The runner, dancer or curtain follows, then
+    the infinity lands on the next bar. The traveller still answers the first call at bar 52, beat 1.75.
   * Drop 1 (52-67), full throttle: red and white (brake lights and headlights): the A-Knot draws itself in inside
-    the infinity, in twenty beams; the traveller running flat out on the first call, the title on the next two, the
+    the infinity, in fourteen rays; the traveller running flat out on the first call, the title on the next two, the
     racing car on the last; the needle in the red, the knot in a gradient.
   * The breakdown (68-75), blue and cyan, beams in the air: the infinity doubled over the pin (here, for ever),
     turning like a coin; an iris and a swirl spinning; the projector's own COMET crossing the sky (for ever); a
     ripple and a serpent of light.
   * The build back (76-83), white and violet: the A-Knot in a halo; spirals; a riser; the take-away into the dark.
-  * Drop 2 (84-99), green and violet: the infinity with arrows running round it, in thirty beams; the traveller
+  * Drop 2 (84-99), green and violet: the infinity with arrows running round it, in eighteen rays; the traveller
     dancing; the title; a HAZE SWEEP between the pictures (this drop drew one: HAZE_SWEEPS); the A-Knot pair.
-  * The peak (100-115) is THE RAINBOW: the infinity in every colour in a burst of thirty beams, out of a riser and a
+  * The peak (100-115) is THE RAINBOW: the infinity in every colour in a burst of twenty rays, out of a riser and a
     blackout; the title in every colour; the A-Knot echoing outwards in every colour; the crossroads with both roads
     lit, then the chosen road to infinity, every colour; the sun and the speedometer come back in every colour.
   * The outro (116-122), gold and white, answers the intro: the credits (MPH, then the title) in arcs of light, then
     the last line: the infinity drawing itself in beside the A-Knot drawing itself in, on the pin. Dark.
   * THE MOTIF: THE INFINITY (a new picture, `infinity`). Drawn in, small and white (bar 32); at the end of the
-    chosen road, gold (35); big in gold rays (48); round the A-Knot in twenty red and white beams (52); doubled
-    over the pin, cyan (68); with arrows running round it in thirty green and violet beams (84); in every colour in
-    a burst of thirty rainbow beams (100); drawing itself in beside the knot at the very end (120).
+    chosen road, gold (35); big in gold rays (48); round the A-Knot in fourteen red and white rays (53); doubled
+    over the pin, cyan (68); with arrows running round it in eighteen green and violet rays (85); in every colour in
+    a burst of twenty rainbow rays (101); drawing itself in beside the knot at the very end (120).
   * The title word comes back seven times, never the same way (`the_word`).
 
 WHAT MAKES IT ITS OWN (next to the other songs in shows/tracks/): the monologue's words are HANDWRITTEN: the Script
@@ -136,11 +138,11 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (116, "outro: credits")]
 DROPS = (52, 84, 100)                        # bars the show drops into out of the dark (100 is the peak)
 PEAK = 100                                   # the rainbow waits for this bar
-MOTIF = (32, 35, 48, 52, 68, 84, 100, 120)   # where THE INFINITY comes back
+MOTIF = (32, 35, 48, 53, 68, 85, 101, 120)   # where THE INFINITY comes back
 HAZE_BARS = (37, 48)                         # the haze section: beams in the air, no picture
 BUILTINS = ((18.9375, 21), (26.6875, 28.6875), (70, 72))   # the projector's own animations (bars): not judged by video
-BLACKOUT = 0.72
-PEAK_BLACKOUT = 0.5                          # the peak is not a drop in the music: a shorter dark
+BLACKOUT = 1.26
+PEAK_BLACKOUT = 1.15                          # the peak is not a drop in the music: a shorter dark
 WORD = TITLE.upper()                         # the title word
 OWN_WORDS = (WORD, CREDIT_TITLE)             # plus CREDITS
 FONT = "Script"                              # the monologue's words: his own hand (`hand`)
@@ -506,22 +508,13 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The look on a downbeat that the music drops into: a blackout cue and then the frame where there is time
-        for both, else one frame that is dark first (a dark lead before a single shape is fine on the projector)."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            room = self.room(at) - SLACK
-            points = motion.hard_fit(points, room)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (room - len(points)) / WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int, label: str, shapes, palette, role=None) -> None:
+        """Kick, then sprint. Keep the vocal pickup dark and the first call on the original grid."""
+        self.dark(bar(n) - (PEAK_BLACKOUT if n == PEAK else BLACKOUT), f"blackout before bar {n}")
+        steps = [spec(pic, group, color=palette[i % len(palette)], rotate=204 + i * 7)
+                 for i, (pic, group) in enumerate(shapes)]
+        scenes = G.fit(steps, 1.5)
+        self._add(show.program(bar(n), label, scenes), scenes=scenes, role=role, names=("sprint",), lands=[])
 
     def say(self, n: float, beat: float, role: str, index: int, what: str, color: str, fallback, motion_=None,
             beside=None, beside_names: tuple = (), height: float = 150, line: str | None = None) -> show.Cue | None:
@@ -728,16 +721,18 @@ def _pair(s: Score, n: int, first, second, beams, beat: float = 0.0) -> None:
 
 
 def _drop1(s: Score) -> None:
-    """Bars 52-67, full throttle, red and white: the knot drawing itself in inside the infinity in thirty beams;
+    """Bars 52-67, full throttle, red and white: the knot drawing itself in inside the infinity in fourteen rays;
     the title on two calls, pictures on the others; a picture bar and a beam bar in turn."""
     m = motion
     rw, wr = ("red", "white"), ("white", "red")
-    s.hit(52, "DROP 1: THE MOTIF: the A-Knot draws itself in inside the infinity, twenty beams, red and white",
-          art.fit_point_budget(brand.knot_partial(0.75, "white"), 40) + P("infinity", 1, ("red",), 300) +
-          m.radial(20, ("red", "white")), {6: 215}, role="d0", names=("knot", "infinity"))
+    s.hit(52, "Drop 1: break the start tape, white into red",
+          [(m.STAR12, "lines"), (m.WEDGES, "lines"), (m.CROSS, "lines"), (m.PINWHEEL, "lines")],
+          (WHITE, RED), role="d0")
     s.pic(*s.on("d1"), "Drop 1, call 1: the traveller running flat out, speed lines", P("runner", 0, ("white", "red"), 200) + SPEED(("red", "white")),
           {9: 200, 11: 50}, role="d1", names=("runner",))
-    s.lit(53, "Drop 1: a rotor blade spinning, red and white", busy(m.sweep(RED, WHITE, 1), "twist")[:8], 3.25, beat=0.75)
+    s.pic(53, 0, "DROP 1: THE MOTIF: the A-Knot draws itself in inside the infinity, fourteen rays, red and white",
+          art.fit_point_budget(brand.knot_partial(0.75, "white"), 28) + P("infinity", 1, ("red",), 300) +
+          m.radial(14, ("red", "white"), 335, 295), {6: 215}, names=("knot", "infinity"))
     _pair(s, 54, ("Drop 1: the racing car flat out", P("race_car", 1, rw, 260), {9: 180, 11: 40}, ("race_car",), None),
           ("Drop 1: the speedometer, the needle swinging up", P("speedometer", 1, rw, 230), {11: 150}, ("speedometer",), None),
           ("Drop 1: twin sheets strobing, white and red", m.strobe(m.twin(WHITE, RED, 0)[:8])))
@@ -798,14 +793,16 @@ def _buildback(s: Score) -> None:
 
 
 def _drop2(s: Score) -> None:
-    """Bars 84-99, green and violet: the infinity with arrows running round it in thirty beams, the traveller
+    """Bars 84-99, green and violet: the infinity with arrows running round it in eighteen rays, the traveller
     dancing, the title on two calls, a haze sweep between the pictures, the A-Knot pair."""
     m = motion
     gv, vg = ("green", "purple"), ("purple", "green")
-    s.hit(84, "DROP 2: THE MOTIF: the infinity, arrows running round it, thirty beams, green and violet",
-          P("infinity", 3, ("white", "green"), 260) + m.radial(30, ("green", "purple", "white")), {6: 220}, role="e0", names=("infinity",))
-    s.pic(84, 2.0, "Drop 2: the traveller dancing, arms up", P("dancer", 0, gv, 230), {9: 200, 11: 60}, names=("dancer",))
-    s.lit(85, "Drop 2: twin sheets thrown over, green and violet", busy(m.twin(GREEN, VIOLET, 0), "flip")[:8], 3.25, beat=0.75)
+    s.hit(84, "Drop 2: spiral into a violet switchback",
+          [(m.SWIRL, "arcs"), (m.SHARDS, "lines"), (m.IRIS, "arcs"), (m.BLADES, "lines")],
+          (WHITE, VIOLET, GREEN), role="e0")
+    s.pic(84, 1.5, "Drop 2: the traveller dancing, arms up", P("dancer", 0, gv, 230), {9: 200, 11: 60}, names=("dancer",))
+    s.pic(85, 0, "DROP 2: THE MOTIF: the infinity, arrows running round it, eighteen rays, green and violet",
+          P("infinity", 3, ("white", "green"), 260) + m.radial(18, ("green", "purple", "white"), 335, 275), {6: 220}, names=("infinity",))
     _pair(s, 86, ("geo:cinquefoil", "Drop 2: a cinquefoil turning like a coin, green and violet", dict(colors=gv)),
           ("Drop 2: the traveller dancing, the crouch", P("dancer", 2, gv, 230), {9: 220, 11: 60}, ("dancer",), None),
           ("Drop 2: spirals spinning, green and violet", busy(m.spiral(GREEN, 1), "twist") + busy(m.spiral(VIOLET, 0), "twist")))
@@ -836,14 +833,16 @@ def _drop2(s: Score) -> None:
 
 
 def _peak(s: Score) -> None:
-    """Bars 100-115: THE RAINBOW. The infinity in every colour in a burst of thirty beams, the title in every colour,
+    """Bars 100-115: THE RAINBOW. The infinity in every colour in a burst of twenty rays, the title in every colour,
     the knot in the rainbow, the crossroads with both ways lit, the traveller dancing in every colour."""
     m = motion
     r = m.rainbow
-    s.hit(100, "THE PEAK: THE MOTIF: the infinity in every colour in a burst of thirty beams: THE RAINBOW AT LAST",
-          R("infinity", 2, 250) + m.radial(30, SIX), {6: 235}, blackout=PEAK_BLACKOUT, names=("infinity",))
-    s.lib(100, 2.0, "reel:curtain_rainbow", "Rainbow: a curtain of beams in every colour", colors=SIX)
-    s.lit(101, "Rainbow: rotor blades spinning in every colour", busy(r(m.sweep, 0), "twist")[:8], 3.25, beat=0.75)
+    s.hit(100, "Peak: the colour wheel bursts open",
+          [(m.PETALS, "arcs"), (m.STAR12, "lines"), (m.SAW_RING, "arcs"), (m.PINWHEEL, "lines"),
+           (m.SWIRL, "arcs"), (m.SUN, "arcs")], (WHITE, RED, GOLD, GREEN, BLUE, VIOLET))
+    s.lib(100, 1.5, "reel:curtain_rainbow", "Rainbow: a curtain of beams in every colour", colors=SIX)
+    s.pic(101, 0, "THE PEAK: THE MOTIF: the infinity in every colour in a burst of twenty rays: THE RAINBOW AT LAST",
+          R("infinity", 2, 250) + m.radial(20, SIX, 335, 270), {6: 235}, names=("infinity",))
     _pair(s, 102, ("Peak, call 1: the traveller dancing, every colour, in a wheel of beams", R("dancer", 1, 190) + m.radial(12, SIX, 335, 230),
                    {9: 220, 11: 60}, ("dancer",), "e4"),
           ("geo:spiral_melt", "Rainbow: a spiral melting, every colour", dict(colors=SIX, least=0.5)),

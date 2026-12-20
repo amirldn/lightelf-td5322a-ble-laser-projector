@@ -125,6 +125,8 @@ class Grid(unittest.TestCase):
     def test_beams_land_on_the_grid(self):
         for cue in SUNG + OURS:
             if show.is_program(cue):
+                if any(abs(cue.at + 0.3 - bar(n)) < 1e-6 for n in song.DROPS):
+                    continue  # the first spoke follows the 300 ms rest, tested below
                 tenths = (cue.at - song.BAR0) / (BEAT / 10)
                 self.assertAlmostEqual(tenths, round(tenths), places=3, msg=cue.label)
 
@@ -201,12 +203,18 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_whole_on_its_downbeat_out_of_the_dark(self):
-        for n in song.DROPS:
-            cue = at(SUNG, n)[0]
-            dark = next(i for i, p in enumerate(cue.points) if p[2])
-            self.assertGreaterEqual(dark / motion.WIRE, 0.12, f"bar {n}")             # it goes dark first
-            self.assertEqual(cue.lands[0][2], "whole", f"bar {n}")
+    def test_every_drop_opens_on_the_bass_after_the_hook_and_rest(self):
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                i = next(i for i, c in enumerate(cues) if abs(c.at + 0.3 - bar(n)) < 1e-6)
+                self.assertAlmostEqual(cues[i - 1].at, bar(n, -3))
+                self.assertTrue(show.is_program(cues[i]))
+                # Firmware starts a list with the second scene.
+                rest, burst = cues[i].scenes[1:3]
+                self.assertEqual((rest.group, rest.picture), motion.OFF[:2])
+                self.assertAlmostEqual(cues[i].at + rest.seconds, bar(n))
+                self.assertNotEqual(burst.group, "dots")
+                self.assertGreater(cues[i + 1].send_start - bar(n), 0.3)
 
     def test_a_riser_runs_into_every_drop(self):
         for n in song.DROPS:
@@ -214,7 +222,7 @@ class Drops(unittest.TestCase):
             self.assertTrue(any(c.label.startswith("Riser") for c in before), n)
 
     def test_the_bike_comes_back_higher_and_hotter_each_time_to_the_peak(self):
-        hits = [at(SUNG, n)[0] for n in MOTIF]
+        hits = [at(SUNG, n, 3 if n in song.DROPS else 0)[0] for n in MOTIF]
         for cue in hits:
             self.assertIn("bicycle", cue.names, cue.label)
         self.assertEqual(len(colours(hits[-1])), 6)                     # the whole rainbow, at last
@@ -239,8 +247,12 @@ class Drops(unittest.TestCase):
         many = lambda c: len({s.channels.get("color") for s in c.scenes if s.group != "dots"}) > 3
         for cues in (SUNG, OURS):
             lists = [c for c in cues if show.is_program(c) and not builtin(c)]
-            self.assertFalse([c.label for c in lists if c.at < peak and (flowing(c) or many(c))])
-            self.assertGreaterEqual(sum(flowing(c) or many(c) for c in lists if c.at >= peak), 3)
+            rainbow = [c for c in lists if flowing(c) or many(c)]
+            for cue in rainbow:
+                first = cue.scenes[1] if len(cue.scenes) > 1 else cue.scenes[0]
+                rest = first.seconds if (first.group, first.picture) == motion.OFF[:2] else 0
+                self.assertGreaterEqual(cue.at + rest, peak, cue.label)
+            self.assertGreaterEqual(len(rainbow), 3)
             frames = [c for c in cues if c.kind == show.FRAME]
             for c in frames:
                 if c.at < peak:

@@ -29,8 +29,11 @@ THE STORY. The voice is a woman at the microphone asking why people talk about h
 it from: it is from creation. The chant word is her answer, and the jungle tune is the SOUND SYSTEM that carries
 it. The lead is THE SINGER (a new picture: a woman in a long dress at a hand-held microphone); the motif is THE
 SOUND SYSTEM (a new picture: a stack of speaker boxes) which grows from one silent stack to a wall of sound.
-The words are patois, so they stay off the wall (the rule for songs not in English): the lines are told in
-pictures, and only the singer's name (the title's own word), the chant word and the title go up.
+The verses trade pictures for large words from the private page on the talk, ambition, questions and creation.
+Each bass entrance opens from a full cut. The projector fires a whole graphic before the speaker drawing starts.
+First a green cone punches through gold rings. Red teeth and a lion take the second. When the vocal drops away,
+claws tear open a violet iris. The last break spins the whole palette out of a white sunburst. Each attack returns as
+a reversed reply to the chant or an animal. The stacks land five beats after the attack.
 
   * Verse 1 (bars -1-15), green and white: the singer at the microphone and her NAME, handwritten; a question
     mark turning (what she cannot understand); lips and speech bubbles (the talk); a megaphone, then a climber
@@ -40,8 +43,8 @@ pictures, and only the singer's name (the title's own word), the chant word and 
   * The build (16-23), red and white: the chant word in a comic burst; a burst; the word under two kick
     drums; beam lists that flash on every beat; the last line is the riser: the flashes faster and faster into
     the dark.
-  * Drop 1 (24-55), green, gold and white: THE MOTIF lands with the A-Knot drawing itself in inside it, twenty
-    beams round it; then a picture on every line of the chopped chant (the word three ways, rings from a
+  * Drop 1 (24-55), green, gold and white: THE MOTIF lands with the A-Knot drawing itself in inside it, gold
+    rays round it; then a picture on every line of the chopped chant (the word three ways, rings from a
     speaker, the lion, the A-Knot printed twice, a kick drum, a dancer, headphones, the decks, a crowd, palm
     trees, a drum kit, lightning) with beam lists between them that change every two beats.
   * Verse 2 (55-71), blue and violet: the same verse told the second way: the singer's arm up and her voice in
@@ -51,21 +54,21 @@ pictures, and only the singer's name (the title's own word), the chant word and 
   * The second build (72-79) is THE HAZE SECTION, violet and white: beams in the air and no picture: searchlights,
     scissoring planes, a double helix and beam lists flashing on every beat; the riser into the dark.
   * Drop 2 (80-111), red, gold and green (the sample's own culture's colours): THE MOTIF as a wall of sound in
-    thirty beams; the word three more ways; the lion roaring; the A-Knot in a halo; the projector's own WINGED
+    a broken red and gold crown; the word three more ways; the lion roaring; the A-Knot in a halo; the projector's own WINGED
     LION for two bars; the microphone, a hand drum, a torch, a crowd, a dancer, lightning.
   * The jungle (112-127), green and violet: the voice gone: THE MOTIF among fans of beams; the projector's own
     BIG CAT PROWLING for two bars; palm trees and a toucan; the A-Knot at the end of a tunnel; a HAZE SWEEP
     (this drop drew one); the lion; a tunnel run; a storm of waves; a riser into the dark.
-  * The peak (128-143) is THE RAINBOW: the wall of sound in every colour in thirty beams of every colour; the
+  * The peak (128-143) is THE RAINBOW: the wall of sound in every colour in twenty-six rainbow rays; the
     A-Knot in every colour; the lion, the dancer, the crowd, the singer, the chant's burst in every colour; a
     haze sweep (this drop drew one too); the title in rainbow rays; the producer's tag gets the microphone.
   * The outro (144-160), gold and white, answers the intro: the singer again in gold on the tag's last word;
     the sun up over the flower (the answer: creation); the credits (JAEL, then SISTER NANCY, then the title);
     the A-Knot in a gradient; THE MOTIF drawing itself in beside the A-Knot drawing itself in; dark.
   * THE MOTIF, THE SOUND SYSTEM: one silent stack, small, in long green rays (bar 15); pumping, the A-Knot
-    drawing itself in over it, twenty beams (24); the cones pushed out in a ring of gold rays (46); doubled,
-    cold blue and violet (68); the wall of sound in thirty red, gold and green beams (80); the wall among green
-    and violet fans (112); the wall in every colour in thirty rainbow beams (128); drawing itself in beside the
+    drawing itself in over it, gold rays (25); the cones pushed out in a ring of gold rays (46); doubled,
+    cold blue and violet (68); the wall of sound in red, gold and green rays (81); the wall among green
+    and violet fans (113); the wall in every colour in rainbow rays (129); drawing itself in beside the
     knot at the very end (157).
   * The chant word comes back eight times and never looks the same twice (`the_chant`); the name twice (`name`).
 
@@ -135,11 +138,10 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (112, "THE JUNGLE"), (128, "THE PEAK: RAINBOW"), (144, "outro: dawn, credits")]
 DROPS = (24, 80, 112, 128)                     # the hits, each out of the dark
 PEAK = 128                                     # the rainbow waits for this bar
-MOTIF = (15, 24, 46, 68, 80, 112, 128, 157)    # where THE SOUND SYSTEM comes back
+MOTIF = (15, 25, 46, 68, 81, 113, 129, 157)    # where THE SOUND SYSTEM comes back
 HAZE_BARS = (72, 80)                           # the haze section: beams in the air, no picture
 BUILTINS = ((69.5625, 72), (88, 90), (114, 116))   # the projector's own animations (bars): not judged by video
-BLACKOUT = 0.72
-SHORT_BLACKOUT = 0.4
+BLACKOUT = 1.20
 WORD = "NANCY"                                 # the singer's name: the title's own first word
 OWN_WORDS = (WORD, CREDIT_TITLE, "JUNGLIST")   # plus CREDITS
 CHANT_FONT = "Futural"                         # the chant word: block capitals in a comic burst
@@ -496,22 +498,16 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes, **tags)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The look on a downbeat that the music drops into: a blackout cue and then the frame where there is time
-        for both, else one frame that is dark first (a dark lead before a single shape is fine on the projector)."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
+    def accent(self, role, n, beat, index, color, border, fallback):
+        """A late syllable answers its picture. Keep the illustration for missing or oversized words."""
+        word = self.key(role, index)
+        room = self.room(bar(n, beat)) - SLACK - len(border)
+        if word and len(word) <= 10 and motion.readable(word, CHANT_FONT, room):
+            self.pic(n, beat, f"{line_name(role)}: vocal answer in {color}",
+                     block(word, color, room, 190) + border, {11: 170}, text=word, role=role)
         else:
-            room = self.room(at) - SLACK
-            points = motion.hard_fit(points, room)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (room - len(points)) / WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+            label, points, movement, names = fallback
+            self.pic(n, beat, label, points, movement, role=role, names=names)
 
     def chant(self, role: str, fallback, beat: float = 0.0) -> show.Cue | None:
         """The chant word of the line sung at `role`, its k-th treatment (`the_chant`), whole on the line's onset; or,
@@ -591,8 +587,8 @@ def _verse1(s: Score) -> None:
                                                                          spec(motion.SINE, "arcs", color=WHITE, wave=180, hmove=190, rotate=140)], 2.0, beat=1.25)
     s.pic(*s.on("v3"), "Verse 1, line 4: a megaphone, the talk louder", P("megaphone", 1, wg, 210) + m.sheets((-280,), "green"), {9: 160, 11: 80},
           role="v3", names=("megaphone",))
-    s.pic(6, 2.75, "Verse 1, line 4: her ambition: a climber plants a flag on the summit", P("mountain_climber", 1, gw, 240), {11: 150},
-          role="v3", names=("mountain_climber",))
+    s.accent("v3", 6, 3.25, -1, "white", rules("green"),
+             ("Verse 1, line 4: her ambition: a climber plants a flag on the summit", P("mountain_climber", 1, gw, 240), {11: 150}, ("mountain_climber",)))
     s.pic(*s.on("v4"), "Verse 1, line 5: strangers with question marks for heads, asking", P("stranger", 2, wg, 240) +
           m.sheets((-290,), "white"), {11: 140}, role="v4", names=("stranger",))
     s.lib(8, 2.5, "geo:rose_3", "Verse 1: a rose of three petals swaying, green and cyan", colors=gc)
@@ -603,8 +599,8 @@ def _verse1(s: Score) -> None:
     s.lit(11, "Verse 1: rings of light rushing out of the dark, green and cyan", rings_out(GREEN, CYAN, 1)[:6], 2.25, beat=1.5)
     s.pic(*s.on("v6"), "Verse 1, line 7: creation: a seed sprouting", P("sprout", 1, gc, 230) + m.sheets((-300,), "green"), {11: 150},
           role="v6", names=("sprout",))
-    s.pic(12, 3.0, "Verse 1, line 7: the sprout grown into a flower", P("sprout", 2, ("green", "white"), 240), {11: 170},
-          role="v6", names=("sprout",))
+    s.accent("v6", 12, 3.25, -1, "green", m.sheets((-175, 175), "white"),
+             ("Verse 1, line 7: the sprout grown into a flower", P("sprout", 2, ("green", "white"), 240), {11: 170}, ("sprout",)))
     s.lib(*s.on("v7"), "seq:galaxy", "Verse 1, line 8: creation: a galaxy drawing itself, spinning up (the projector's own)",
           beats=6, recolor=(GREEN, CYAN), names=("galaxy",), role="v7")
     s.pic(15, 0, "Verse 1: THE MOTIF is first drawn: one sound system, silent, small, in long green rays",
@@ -629,11 +625,11 @@ def _build1(s: Score) -> None:
            role="b3", names=("flashes",))
 
 
-def _line(s: Score, n: int, pic, beams, second=None, role: str | None = None, single: bool = False) -> None:
+def _line(s: Score, n: int, pic, beams, second=None, role: str | None = None, single: bool = False, reply_beat: float = 3) -> None:
     """One two-bar line of a drop, a change every two or three beats: its picture on bar n (pic: (label, points,
     motion, names), a library look (look_id, label, how) or a callable that places it); then either two beam
-    lists (beams: two (label, specs), on beat 3 and on beat 1 of the next bar), or one list on beat 3 for five
-    beats (single: the next line's picture needs the room), or a second picture or library look on beat 3
+    lists (beams: two (label, specs), on beat 3 and on beat 1 of the next bar), or one list on reply_beat
+    (single: the reverse answers need an extra half-beat to upload), or a second picture or library look on beat 3
     (second: (label, points, motion, names) or (look_id, label, how)) held into the next line."""
     if callable(pic):
         pic()
@@ -653,26 +649,72 @@ def _line(s: Score, n: int, pic, beams, second=None, role: str | None = None, si
             s.pic(n, 3, label, points, motion_, role=role, names=names)
     elif single:
         l1, sp1 = beams[0]
-        s.lit(n, l1, sp1, 5, beat=3)
+        s.lit(n, l1, sp1, 8 - reply_beat, beat=reply_beat)
     else:
         (l1, sp1), (l2, sp2) = beams
         s.lit(n, l1, sp1, 2, beat=3)
         s.lit(n + 1, l2, sp2, 3, beat=1)
 
 
+def _break(n: int, reply: bool = False) -> list[tuple]:
+    """Three beats on the native clock, stretched backwards over the answer."""
+    m = motion
+    if n == 24:
+        # White kick, two expanding cones, then the snare snaps the rings back into spokes.
+        steps = [spec(m.STAR12, color=WHITE, rotate=217),
+                 spec(m.RING, "arcs", color=GREEN, size=48, wave=160),
+                 spec(m.FOUR_RINGS, "arcs", color=GOLD, rotate=200),
+                 spec(m.STAR8, color=GREEN, rotate=215), spec(m.SUN, "arcs", color=WHITE, rotate=220),
+                 spec(m.STAR_RING, "arcs", color=GOLD, rotate=233),
+                 spec(m.DASH_RING, "arcs", color=GREEN, rotate=212),
+                 spec(m.STAR12, color=GOLD, rotate=243)]
+    elif n == 80:
+        # Two jaws close, cross and split back out in the colours of the second verse's answer.
+        steps = [spec(m.SAW_RING, "arcs", color=GOLD, rotate=240),
+                 spec(m.WEDGES, color=RED, rotate=211),
+                 spec(m.HOURGLASS, color=GREEN, hflip=190),
+                 spec(m.ZIGZAG, color=RED, rotate=180),
+                 spec(m.BLADES, color=GOLD, rotate=230),
+                 spec(m.WEDGES, color=GREEN, rotate=224),
+                 spec(m.SHARDS, color=RED, wave=178),
+                 spec(m.STAR12, color=GOLD, rotate=245)]
+    elif n == 112:
+        steps = [spec(m.SWIRL, "arcs", color=WHITE, rotate=244),
+                 spec(m.IRIS, "arcs", color=VIOLET, rotate=195),
+                 spec(m.BLADES, color=GREEN, rotate=223),
+                 spec(m.RAILS, color=WHITE, rotate=48),
+                 spec(m.SHARDS, color=GREEN, rotate=225),
+                 spec(m.RAILS, color=VIOLET, rotate=16),
+                 spec(m.SWIRL, "arcs", color=GREEN, rotate=203),
+                 spec(m.SPIRAL, "arcs", color=VIOLET, rotate=250)]
+    else:
+        spectrum = [(m.STAR12, "lines"), (m.STAR_RING, "arcs"), (m.WEDGES, "lines"), (m.FOUR_RINGS, "arcs"),
+                    (m.PINWHEEL, "lines"), (m.SAW_RING, "arcs"), (m.STAR8, "lines"), (m.PETALS, "arcs")]
+        steps = [spec(m.PETALS, "arcs", color=WHITE, rotate=239)]
+        steps.extend(spec(pic, group, color=c, rotate=245, wave=150)
+                     for (pic, group), c in zip(spectrum, m.RAINBOW))
+        steps.append(spec(m.SUN, "arcs", color=m.CYCLE, rotate=255))
+    return steps[::-1] if reply else steps
+
+
+def _attack(s: Score, n: int, label: str, points, names=("sound_system",), role=None):
+    """Send the list while blanked. No part of the following illustration can arrive on the pickup."""
+    s.dark(bar(n) - BLACKOUT, f"blackout before bar {n}")
+    scenes = G.fit(_break(n), 3)
+    s._add(show.program(bar(n), label, scenes), scenes=scenes, role=role, names=("burst",), lands=[])
+    s.pic(n + 1, 1, f"THE MOTIF: {label} / speaker response", points, {6: 146}, names=names, role=role)
+
+
 def _drop1(s: Score) -> None:
-    """Bars 24-55, green, gold and white: THE MOTIF with the A-Knot drawing itself in, in twenty beams; a picture on
+    """Bars 24-55, green, gold and white: THE MOTIF with the A-Knot drawing itself in, in twelve rays; a picture on
     every line of the chopped chant; beam lists between that change every two beats."""
     m = motion
     gw, wg, gg = ("green", "white"), ("white", "green"), ("yellow", "green")
-    s.hit(24, "DROP 1: THE MOTIF: the sound system pumping, the A-Knot drawing itself in over it, twenty beams, green, gold and white",
-          drawn_knot(0.7, 34, 0.55, dy=200) + P("sound_system", 1, ("white", "green"), 190, y=-40) + m.radial(20, ("green", "yellow")),
-          {6: 215}, names=("sound_system", "knot"), role="d0")
-    _line(s, 24, None, (("Drop 1: a lattice of beams pumping, green and gold", busy(m.lattice(GREEN, GOLD, 0))[:6]),
-                        ("Drop 1: rings thrown out of the speakers, gold and white", rings_out(GOLD, WHITE, 0))))
+    _attack(s, 24, "DROP 1: white spokes to pumping cones, the A-Knot drawing itself in",
+            drawn_knot(0.7, 34, 0.5, dy=210) + P("sound_system", 1, wg, 169, y=-58)
+            + m.radial(12, ("green", "yellow"), 335, 255), ("sound_system", "knot"), "d0")
     _line(s, 26, lambda: s.chant("d1", ("Drop 1, line 14: a comic burst, gold", P("shock", 1, gg, 250), {6: 200}, ("shock",))),
-          (("Drop 1: a fan thrown side to side, green and white", m.fan_scan(GREEN, WHITE, 0)[:6]),
-           ("Drop 1: a cross clicking round, gold and green", busy(m.cross_click(GOLD, GREEN, 1), "twist")[:8])))
+          (("Break response: cones in reverse", _break(24, reply=True)),), single=True, reply_beat=3.5)
     _line(s, 28, ("Drop 1, line 15: a loudspeaker throwing three rings, in green rays", P("speaker", 3, wg, 220) +
                   m.rays_round(8, "green", 280, 335), {11: 150}, ("speaker",)),
           (("Drop 1: a star flashing on every beat, gold and white", flashes(GOLD, WHITE)[:4]),
@@ -736,19 +778,20 @@ def _verse2(s: Score) -> None:
     s.pic(58, 2.5, f"Verse 2, line 30: her name, '{WORD}', handwritten ({NAME_FONT}, violet), a blue rule over it",
           motion.lettering(WORD, NAME_FONT, "violet", 190, budget=86, width=300, y=-20) + rules("blue", 170), {11: 200}, text=WORD, role="w1")
     s.pic(*s.on("w2"), "Verse 2, line 31: two speech bubbles", P("bubble", 1, wv, 220), {6: 150}, role="w2", names=("bubble",))
-    s.pic(60, 2.75, "Verse 2, line 31: an ear, hearing the talk", P("ear", 1, ("white", "blue"), 230), {11: 150}, role="w2", names=("ear",))
+    s.accent("w2", 60, 2.75, -4, "white", m.corner_fans(3, ("purple", "blue"), 0.26),
+             ("Verse 2, line 31: an ear, hearing the talk", P("ear", 1, ("white", "blue"), 230), {11: 150}, ("ear",)))
     s.pic(*s.on("w3"), "Verse 2, line 32: a climber going up the mountain", P("mountain_climber", 0, bv, 240), {11: 150},
           role="w3", names=("mountain_climber",))
     s.pic(62, 3.0, "Verse 2, line 32: her ambition: a rocket taking off, in violet rays", P("rocket", 1, ("white", "purple"), 220) +
           m.rays_round(6, "blue", 280, 335), {10: 175}, role="w3", names=("rocket",))
     s.pic(*s.on("w4"), "Verse 2, line 33: a stranger with a question mark for a head", P("stranger", 1, wv, 240) +
           m.sheets((-300,), "blue"), {11: 150}, role="w4", names=("stranger",))
-    s.pic(64, 3.0, "Verse 2, line 33: a question mark, tilted, turning", P("question", 3, ("purple", "white"), 230), {8: 180},
-          role="w4", names=("question",))
+    s.accent("w4", 64, 3, -7, "violet", rules("white", 170),
+             ("Verse 2, line 33: a question mark, tilted, turning", P("question", 3, ("purple", "white"), 230), {8: 180}, ("question",)))
     s.pic(*s.on("w5"), "Verse 2, line 34: the globe turning: where from", P("globe", 0, ("white", "blue"), 230), {8: 170},
           role="w5", names=("globe",))
-    s.pic(66, 3.0, "Verse 2, line 34: a pin dropped on it, violet", P("pin", 1, vb, 210) + m.rays_round(8, "purple", 270, 335), {10: 160},
-          role="w5", names=("pin",))
+    s.accent("w5", 66, 3, -1, "white", m.sheets((-200, 200), "purple"),
+             ("Verse 2, line 34: a pin dropped on it, violet", P("pin", 1, vb, 210) + m.rays_round(8, "purple", 270, 335), {10: 160}, ("pin",)))
     s.pic(*s.on("w6"), "Verse 2, line 35: creation: the sun coming up", P("sun", 0, ("white", "blue"), 230) + m.sheets((-300,), "purple"),
           {6: 140}, role="w6", names=("sun",))
     s.pic(68, 3.0, "Verse 2: THE MOTIF doubled, cold: the silent stack inside the pumping one, blue and violet",
@@ -778,17 +821,14 @@ def _build2(s: Score) -> None:
 
 
 def _drop2(s: Score) -> None:
-    """Bars 80-111, red, gold and green: THE MOTIF as a wall of sound in thirty beams; the lion; the word; the
+    """Bars 80-111, red, gold and green: THE MOTIF as a wall of sound in twenty-four rays; the lion; the word; the
     knot in a halo; the projector's own winged lion; a picture on every line."""
     m = motion
     ry, yr, gr = ("red", "yellow"), ("yellow", "red"), ("green", "red")
-    s.hit(80, "DROP 2: THE MOTIF: the wall of sound in thirty beams, red, gold and green",
-          P("sound_system", 2, ("yellow", "red"), 230) + m.radial(30, ("red", "yellow", "green")), {6: 220}, names=("sound_system",), role="e0")
-    _line(s, 80, None, (("Drop 2: a lattice of beams pumping, red and gold", busy(m.lattice(RED, GOLD, 1))[:6]),
-                        ("Drop 2: rings thrown out of the speakers, green and gold", rings_out(GREEN, GOLD, 1))))
+    _attack(s, 80, "DROP 2: gold teeth to snapping jaws, a double stack in a crown",
+            P("sound_system", 2, yr, 208) + m.radial(24, ("red", "yellow", "green"), 335, 255), role="e0")
     _line(s, 82, lambda: s.chant("e1", ("Drop 2, line 42: a comic burst, red and gold", P("shock", 1, ry, 250), {6: 210}, ("shock",))),
-          (("Drop 2: a fan thrown side to side, red and gold", m.fan_scan(RED, GOLD, 1)[:6]),
-           ("Drop 2: ladders of light, green and red", busy(m.ladder(GREEN, RED, 0), "flip")[:8])))
+          (("Break response: jaws in reverse", _break(80, reply=True)),), single=True, reply_beat=3.5)
     _line(s, 84, ("Drop 2, line 43: the lion roaring, in a wheel of red beams", P("lion", 1, yr, 200) + m.radial(12, ("red",), 335, 250),
                   {11: 170}, ("lion",)),
           (("Drop 2: scissors of light, gold and red", busy(m.scissor(GOLD, RED, 1), "twist")[:6]),
@@ -840,17 +880,14 @@ def _jungle(s: Score) -> None:
     palms and a toucan; the knot at the end of a tunnel; a haze sweep; the lion; a tunnel run; waves; a riser."""
     m = motion
     gv, vg = ("green", "purple"), ("purple", "green")
-    s.hit(112, "THE JUNGLE: THE MOTIF: the wall of sound among fans of beams from every corner, green and violet",
-          P("sound_system", 2, ("white", "green"), 210) + m.corner_fans(3, ("purple", "green")) + m.corner_fans(2, ("green",), 0.6, bottom=False),
-          {11: 150}, names=("sound_system",), blackout=SHORT_BLACKOUT)
-    s.lit(112, "The jungle: a lattice of beams pumping, violet and green", busy(m.lattice(VIOLET, GREEN, 0))[:6], 2, beat=3)
-    s.lit(113, "The jungle: rings thrown out, green and violet", rings_out(GREEN, VIOLET, 1), 3, beat=1)
+    _attack(s, 112, "THE JUNGLE: the eye opens, crossed claws from four corners",
+            P("sound_system", 2, ("white", "green"), 204)
+            + m.corner_fans(5, vg, 0.31) + m.corner_fans(5, gv, 0.31, bottom=False))
     s.lib(114, 0, "prog:animation_a:34", "The jungle: a big cat prowling (the projector's own animation)", beats=8, recolor=(GREEN,),
           names=("big_cat",))
     _line(s, 116, ("The jungle: palm trees in the wind and a toucan on a branch", P("palm", 0, gv, 150, x=-150) +
                    P("toucan", 1, vg, 150, x=150), {11: 170}, ("palm", "toucan")),
-          (("The jungle: a fan thrown side to side, violet and green", m.fan_scan(VIOLET, GREEN, 1)[:6]),
-           ("The jungle: weave of beams, green and violet", busy(m.weave(GREEN, VIOLET, 2), "twist")[:8])), single=True)
+          (("Break response: claws in reverse", _break(112, reply=True)),), single=True, reply_beat=3.5)
     _line(s, 118, ("logo:knot_target", "The jungle: the A-Knot at the end of a tunnel of rings, green and violet",
                    dict(colors=("green", "purple"), names=("knot",))), (("The jungle: rings thrown out, violet and green", rings_out(VIOLET, GREEN, 0)),),
           second=("haze:light_sheet_sweep" if HAZE_SWEEPS[112] else "haze:laser_harp",
@@ -872,18 +909,15 @@ def _jungle(s: Score) -> None:
 
 
 def _peak(s: Score) -> None:
-    """Bars 128-143: THE RAINBOW. The wall of sound in every colour in thirty beams of every colour; the knot in
+    """Bars 128-143: THE RAINBOW. The wall of sound in every colour in twenty-six rainbow rays; the knot in
     every colour; the lion, the dancer, the crowd, the singer in every colour; a haze sweep; the title in rays;
     the producer's tag gets the microphone."""
     m, r = motion, motion.rainbow
-    s.hit(128, "THE PEAK: THE MOTIF: the wall of sound in every colour in a burst of thirty beams: THE RAINBOW AT LAST",
-          R("sound_system", 2, 230) + m.radial(30, SIX), {6: 235}, names=("sound_system",))
-    _line(s, 128, None, (("Rainbow: starbursts and rings, a colour an eighth", m.burst(m.RAINBOW, 0)[:6]),
-                         ("Rainbow: curtains of beams in every colour", busy(r(m.curtain, 0), "flip")[:8])))
+    _attack(s, 128, "THE PEAK: white sunburst splitting into the full spectrum",
+            R("sound_system", 2, 210) + m.radial(26, SIX, 335, 259))
     _line(s, 130, ("Rainbow: the A-Knot, upright, a colour a stroke, in six beams of every colour",
                    rainbow_knot(44) + m.radial(6, SIX, 335, 260), {11: 200}, ("knot",)),
-          (("Rainbow: tunnels of light in every colour", busy(r(m.tunnel, 1))[:6]),
-           ("Rainbow: the woven lattice in every colour", r(m.weave, 1)[:8])))
+          (("Break response: spectrum in reverse", _break(128, reply=True)),), single=True, reply_beat=3.5)
     _line(s, 132, ("Rainbow: the lion roaring, every colour, in six rays of every colour", R("lion", 1, 210) + m.radial(6, SIX, m.E, 300),
                    {11: 170}, ("lion",)),
           (("Rainbow: the woven lattice in every colour", busy(r(m.weave, 0), "twist")[:8]),),

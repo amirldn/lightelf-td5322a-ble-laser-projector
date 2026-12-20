@@ -34,10 +34,14 @@ from __future__ import annotations
 from pathlib import Path
 
 PARTY_NAME = "NYE PARTY"     # single-stroke capitals; long names get thinned to fit the 160-point budget
+NYE_PARROT_GUEST = ""       # optional guest name for the welcome show's parrot card
+NYE_PARROT_MESSAGE = ("KEEP BOTH FEET", "ON THE FLOOR")  # two optional welcome cards
 LOGO_DIR = Path(__file__).resolve().parent.parent / "logos"   # gitignored folder for your own SVGs
 LOGO_MARK = "mark.svg"            # the main symbol (the show calls it the "A-Knot")
 LOGO_SIGNATURE = "signature.svg"  # a second, more detailed version of the symbol
-LOGO_WORDMARK = "wordmark.svg"    # a name / wordmark drawn under the symbol in lockups
+NYE_SAFARI = False               # illustrated audience thanks in the final ten seconds of the song
+NYE_THANKS = None                # local only: ((prep pair), (DJ pair), guest, optional funder)
+NYE_CAPTIONS = {}                # private Eagle Rock vocal fragments, keyed by cue in settings_local.py
 
 DELILAH_LYRICS = ""          # your own lines for the Delilah show's vocal phrases (see above); empty = ours only
 
@@ -49,6 +53,7 @@ DRAW_BOARD_SIDE = "right"         # the "draw yourself" board: "left" | "right" 
 DRAW_BOARD_LOCATION = ""          # optional, said after the arrows: "IN THE CORNER", "BY THE WINDOW"
 CHIP_SIDE = "none"                # where guests collect their take-home chip: "left" | "right" | "behind" | "none"
 CHIP_LOCATION = ""                # optional: "BY THE FRONT DOOR"
+CHIP_NAMES = ()                   # private printed labels, e.g. ("SAM", "DJ\nALEX"). Empty skips spinner slots.
 CHIP_BAND = "NYE '26"             # the lettering round the bottom of the chip (the party name goes round the top)
 SIGNAGE_TEXT = {                  # every line the signage says. {board} / {chips} = the locations above,
     "draw_ask": ("HAVE YOU", "DRAWN", "YOURSELF", "YET?"),         # also {hours}, {old}, {new}
@@ -56,6 +61,7 @@ SIGNAGE_TEXT = {                  # every line the signage says. {board} / {chip
     "draw_title": ("DRAW", "YOURSELF"),
     "draw_turn": ("YOUR", "TURN"),
     "draw_you": "YOU?",
+    "draw_join": ("JOIN THE", "GALLERY"),
     "draw_where": ("THE BOARD'S", "{board}"),
     "chip_ask": ("GOT YOUR", "CHIP?"),
     "chip_name": ("YOUR NAME", "IS ON IT"),
@@ -70,6 +76,11 @@ _SIGNAGE_TEXT = dict(SIGNAGE_TEXT)
 # The projector's Bluetooth id (from tools.probe). Set it in settings_local.py and tools.night and tools.off
 # need no --address.
 LASER_ADDRESS: str | None = None
+
+GOVEE_AUTO = True  # Set False locally for app-only control, even with GOVEE_LIGHTS configured.
+
+# On the actual night with --send --spotify. Rehearsals opt in on the command line.
+NYE_AUDIO = "off"  # "spotify" (with MP3 backup), "local" (direct MP3), or "off"
 
 try:
     from shows.settings_local import *  # noqa: F401,F403  (your overrides, not committed)

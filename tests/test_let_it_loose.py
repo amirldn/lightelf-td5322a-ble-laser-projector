@@ -110,9 +110,11 @@ class Grid(unittest.TestCase):
         self.assertAlmostEqual(bar(88), 153.28, places=2)
         self.assertIn("RAINBOW", song.where(bar(song.PEAK) + 0.1))
 
-    def test_beams_land_on_the_grid(self):
+    def test_beams_land_on_the_grid_or_measured_bass_pickup(self):
         for cue in SUNG + OURS:
             if show.is_program(cue):
+                if any(abs(cue.at - (bar(n) - 0.235)) < 1e-6 for n in song.DROPS):
+                    continue
                 tenths = (cue.at - song.BAR0) / (BEAT / 10)
                 self.assertAlmostEqual(tenths, round(tenths), places=3, msg=cue.label)
 
@@ -187,16 +189,18 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_out_of_the_dark(self):
-        """A blackout cue before the downbeat, or (where the cue before runs right up to it) a frame that is dark first."""
-        for n in song.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if c.kind == show.FRAME and abs(c.at - bar(n)) < 1e-6)
-            drop, before = SUNG[i], SUNG[i - 1]
-            if before.kind == show.BLACKOUT:
-                self.assertGreaterEqual(drop.at - drop.seconds - before.at, song.BLACKOUT - 0.05, f"bar {n}")
-            else:
-                dark = next(k for k, p in enumerate(drop.points) if p[2]) - 1
-                self.assertGreaterEqual(dark / motion.WIRE, 0.3, f"bar {n}")
+    def test_every_drop_punches_twice_on_the_bass_pickup(self):
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                i = next(i for i, c in enumerate(cues) if abs(c.at - (bar(n) - 0.235)) < 1e-6)
+                drop, before = cues[i], cues[i - 1]
+                self.assertEqual(before.kind, show.BLACKOUT)
+                self.assertAlmostEqual(drop.at - before.at, 0.96)
+                self.assertTrue(show.is_program(drop))
+                steps = drop.scenes[1:] + drop.scenes[:1]
+                self.assertEqual([s.channels["size"] for s in steps], [0, 60, 0])
+                self.assertAlmostEqual(sum(s.seconds for s in steps[:2]), 0.4)
+                self.assertGreaterEqual(cues[i + 1].send_start - drop.at, 0.5)
 
     def test_a_riser_runs_into_every_drop_that_follows_a_beat(self):
         for n in song.DROPS[1:]:                       # drop 1 comes straight out of the sung passage's hook
@@ -204,7 +208,7 @@ class Drops(unittest.TestCase):
             self.assertEqual(len(risers), 1, f"bar {n}")
 
     def test_the_knot_comes_back_on_every_drop_and_looser_each_time(self):
-        hits = [next(c for c in at(SUNG, n) if c.kind == show.FRAME) for n in song.DROPS]
+        hits = [next(c for c in at(SUNG, n, 3) if c.kind == show.FRAME) for n in song.DROPS]
         for cue in hits:
             self.assertIn("loose_knot", cue.names, cue.label)
             self.assertIn("knot", cue.names, cue.label)                                 # the A-Knot with it

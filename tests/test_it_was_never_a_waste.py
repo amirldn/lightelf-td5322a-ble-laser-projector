@@ -29,7 +29,7 @@ SUNG = song.cues(lyrics=PAGE)              # the show with a page of lines
 TABLE = {s.role: s for s in song.slots(PAGE)[0]}
 ROLES = [s.role for s in song.slots(PAGE)[0]]
 bar, BAR, BEAT = song.bar, song.BAR, song.BEAT
-MOTIF = ((0, 0), (16, 0), (56, 0), (88, 0), (104, 0))     # the torch, hotter each time, to the peak
+MOTIF = ((0, 0), (16, 4.5), (56, 3.5), (88, 3.25), (104, 3.5))     # the torch, hotter each time, to the peak
 
 
 def colours(cue: show.Cue) -> set:
@@ -198,12 +198,15 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_whole_on_its_downbeat_out_of_the_dark(self):
-        for n in song.DROPS:
-            cue = at(SUNG, n)[0]
-            dark = next(i for i, p in enumerate(cue.points) if p[2])
-            self.assertGreaterEqual(dark / motion.WIRE, 0.12, f"bar {n}")             # it goes dark first
-            self.assertEqual(cue.lands[0][2], "whole", f"bar {n}")
+    def test_every_drop_opens_with_a_program_on_the_downbeat(self):
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                cue = next(c for c in cues if abs(c.at - bar(n)) < 1e-6)
+                i = cues.index(cue)
+                self.assertTrue(show.is_program(cue))
+                self.assertEqual(cues[i - 1].kind, show.BLACKOUT)
+                self.assertAlmostEqual(cue.at - cues[i - 1].at, 1.0)
+                self.assertGreaterEqual(cues[i + 1].send_start - cue.at, 0.35)
 
     def test_a_riser_runs_into_every_drop(self):
         for n in song.DROPS:
@@ -254,7 +257,7 @@ class Literal(unittest.TestCase):
                 "y4": "storm_cloud", "z1": "bonfire", "z2": "skeleton", "z7": "lightbulb"}
         for cues in (SUNG, OURS):
             for r, name in want.items():
-                cue = next(c for c in cues if role(c) == r)
+                cue = next(c for c in cues if role(c) == r and c.kind == show.FRAME)
                 self.assertIn(name, cue.names, cue.label)
 
     def test_the_projectors_own_animations_score_the_story(self):
@@ -321,8 +324,8 @@ class Sung(unittest.TestCase):
             self.assertGreaterEqual(len(worded), 20)
 
     def test_every_sung_line_gets_a_picture_while_it_is_sung(self):
-        """With the lyrics page and without it: every line not scored otherwise (COVERED) has a frame of its own
-        whole on its measured onset, one part."""
+        """With the lyrics page and without it: every line not scored otherwise (COVERED) has a cue on its measured
+        onset. Two drop lines open with beams and answer with their own drawing."""
         for cues, table in ((SUNG, TABLE), (OURS, {s.role: s for s in song.slots("")[0]})):
             for r in ROLES:
                 slot, mine = table[r], [c for c in cues if role(c) == r]
@@ -332,6 +335,10 @@ class Sung(unittest.TestCase):
                 self.assertTrue(mine, r)
                 self.assertTrue(all(c.names for c in mine), r)
                 self.assertTrue(any(abs(c.at - bar(slot.bar)) < 0.01 for c in mine), r)
+                if r in ("x5", "y3"):
+                    self.assertTrue(show.is_program(mine[0]))
+                    self.assertEqual(mine[1].kind, show.FRAME)
+                    self.assertLess(mine[1].at - mine[0].at, BAR)
                 for cue in mine:
                     for when, k, how in cue.lands:
                         self.assertEqual(how, "whole", r)
@@ -342,7 +349,7 @@ class Sung(unittest.TestCase):
         looks = {c.look for c in SUNG if getattr(c, "look", None)}
         self.assertIn("prog:animation_a:26", looks)              # y5
         self.assertIn("prog:animation_b:2", looks)               # z6
-        self.assertTrue(at(SUNG, 104))                           # z4: the peak's hit
+        self.assertTrue(any(show.is_program(c) and abs(c.at - bar(104)) < 1e-6 for c in SUNG))                           # z4: the peak's hit
 
     def test_the_pictures_are_where_the_words_were_measured(self):
         """Pinned, so rework cannot drift them: (bar, beat) of the picture of some lines."""

@@ -21,9 +21,8 @@ import math
 from dataclasses import dataclass
 
 from lightelf import art
-from shows.nye_countdown import logo, pts, two_line_name, words
-from shows import settings
-from shows.settings import LOGO_MARK as KNOT, LOGO_SIGNATURE as SIGNATURE, LOGO_WORDMARK as WORDMARK, PARTY_NAME
+from shows.nye_countdown import fine_words, logo, pts, split_name, two_line_name, words
+from shows.settings import LOGO_MARK as KNOT, PARTY_NAME
 
 C = art.COLORS
 
@@ -117,16 +116,18 @@ def knot_pair(colors=("cyan", "purple")):
     return art.combine(*parts)
 
 
-def wordmark(color: str = "white", size: int = 620, y: int = 0):
-    """The wordmark SVG; without one, the first word of the party name (a wide, short shape, as a wordmark is)."""
-    if not (settings.LOGO_DIR / WORDMARK).is_file():
-        return words(PARTY_NAME.split()[0], color, 90, y=y, budget=90)
-    return logo(WORDMARK, color, size=size, y=y, budget=110)
+def wordmark(color: str = "white"):
+    """The full event title, including the words after NYE."""
+    return two_line_name(color, color, 130, 130)
 
 
 def lockup(mark: str = "white", word: str = "cyan"):
-    """A-Knot over the wordmark: the full signature."""
-    return art.combine(knot(mark, size=300, y=110, budget=62), wordmark(word, size=440, y=-170))
+    """Fit the complete party name below the symbol. Keep the two lines face-on."""
+    top, bottom = split_name(PARTY_NAME)
+    title = [fine_words(top, word, 90, "Futural", 70 if bottom else 125, y=-68 if bottom else -125)]
+    if bottom:
+        title.append(fine_words(bottom, word, 90, "Futural", 60, y=-203))
+    return art.combine(knot(mark, size=270, y=158, budget=30), *title)
 
 
 def year_lockup(year: str, palette: str = "ice"):
@@ -139,8 +140,8 @@ def party_lockup(top: str = "white", bottom: str = "yellow"):
 
 
 def party_stack(colors=("cyan", "white", "purple")):
-    """The last three words of the party name stacked: big editorial type."""
-    lines = PARTY_NAME.split()[-3:]
+    """Stack the title in up to three lines, keeping the opening words together."""
+    lines = PARTY_NAME.rsplit(maxsplit=2)
     ys = [190 - 380 * i / max(1, len(lines) - 1) for i in range(len(lines))] if len(lines) > 1 else [0]
     return art.combine(*[words(t, c, 150, y=y) for t, y, c in zip(lines, ys, colors)])
 
@@ -231,6 +232,8 @@ def name_ring(color: str = "white", inner: str | None = "cyan"):
 
 def knot_roundel(text: str, mark: str = "white", color: str = "cyan"):
     """The mark with a short word arched over it (a year, 'NYE')."""
+    if text == PARTY_NAME:
+        return art.combine(knot(mark, size=280, budget=30), ring_text(text, color, radius=265, height=64, budget=130))
     return art.combine(knot(mark, size=300, y=-40, budget=84), ring_text(text, color, radius=285, height=64, budget=90))
 
 
@@ -256,10 +259,8 @@ def name_crawl(colors=("yellow", "white", "cyan", "purple")):
 
 
 def name_echo(palette: str = "ice"):
-    """The first word three times, stacked, in the palette's three colours: a poster."""
-    word = name_words()[0]
-    colors = (PALETTES[palette] * 3)[:3]
-    return art.combine(*[words(word, c, 140, y=y, budget=53) for c, y in zip(colors, (190, 0, -190))])
+    """Set the whole title in three bands of colour."""
+    return party_stack((PALETTES[palette] * 3)[:3])
 
 
 def initial_badge(mark: str = "white", frame: str = "cyan"):
@@ -396,7 +397,7 @@ def title_crawl(palette="ice"):
 
 def poster(palette="ice"):
     a, b = PALETTES[palette][0], PALETTES[palette][-1]
-    return [_s("Poster: first word x3", name_echo(palette), hold=6), _s("Poster, flip", name_echo(palette), "flip", 10),
+    return [_s("Poster: full party title", name_echo(palette), hold=6), _s("Poster, flip", name_echo(palette), "flip", 10),
             _s("Initial in a hexagon, zoom", initial_badge("white", a), "zoom", 10)]
 
 

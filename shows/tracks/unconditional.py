@@ -152,6 +152,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (65, "BREAKDOWN: love in bloom"), (73, "THE PEAK: RAINBOW, the heart flies free"), (89, "THE PEAK: RAINBOW, the arrival"),
     (97, "outro: the hands again, credits")]
 DROPS = (33, 73)                               # the hits, each out of the dark
+DROP_ANSWER_BEAT = 3                           # a measured kick after the lock has landed on the first word
 RISERS = (33, 73)                              # the drops a riser climbs into
 PEAK = 73                                      # the rainbow waits for this bar
 MOTIF = (0, 31, 33, 67, 73, 97)                # where THE LOCK comes back
@@ -878,7 +879,11 @@ def _drop1(s: Score) -> None:
                    names=("rings",))
         kind = DROP_BEAMS[i]
         colors = (rw, gr)[i % 2]
-        beam_frame(s, n, 2.0, f"Drop 1: {BEAM_NAMES[kind]}, {' and '.join(colors).replace('yellow', 'gold')}", kind, colors, i)
+        if i == 0:
+            s.lit(n, "Drop 1 bass answer: white cross opens into red beams",
+                  [spec(m.CROSS, color=WHITE, zoom=228), *m.scissor(RED, WHITE, 1)[:3]], 2, beat=DROP_ANSWER_BEAT)
+        else:
+            beam_frame(s, n, 2.0, f"Drop 1: {BEAM_NAMES[kind]}, {' and '.join(colors).replace('yellow', 'gold')}", kind, colors, i)
         what, how = DROP1_BETWEEN[i]
         between(s, n + 1, 1.0, "Drop 1", what, how, (gr, rw)[i % 2])
 
@@ -995,7 +1000,11 @@ def _peak(s: Score) -> None:
             s.line(role, label, points, {11: 215}, names=names)
         kind = DROP_BEAMS[(i + 3) % len(DROP_BEAMS)]
         colors = ("yellow", "cyan") if kind == "lights" else SIX
-        beam_frame(s, n, 2.0, f"Rainbow: {BEAM_NAMES[kind]}, every colour", kind, colors, i)
+        if i == 0:
+            s.lit(n, "Rainbow bass answer: a white sun opens into coloured rings",
+                  [spec(m.SUN, "arcs", color=WHITE, zoom=236), *m.burst(m.RAINBOW, 2)[:3]], 2, beat=DROP_ANSWER_BEAT)
+        else:
+            beam_frame(s, n, 2.0, f"Rainbow: {BEAM_NAMES[kind]}, every colour", kind, colors, i)
         what, how = PEAK_BETWEEN[i]
         between(s, n + 1, 1.0, "Rainbow", what, how, PAIRS[i // 2 % len(PAIRS)])
 

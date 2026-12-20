@@ -513,20 +513,11 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The look on a downbeat that the music drops into: a blackout cue and then the frame where there is time
-        for both, else one frame that is dark first (a dark lead before a single shape is fine on the projector)."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            cue = self.slam(n, label, points, motion_)
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int, label: str, attack: list[tuple], points, motion_) -> None:
+        """Strike in Program mode, then finish the spiral picture on the third beat."""
+        self.dark(bar(n, -3), f"blackout before bar {n}")
+        self.lit(n, f"Drop {n}: beam impact", attack, 2)
+        self.pic(n, 2, label, points, motion_, names=("spiral",), least=0.5)
 
     def say(self, n: float, beat: float, role: str, index: int, what: str, scheme: str, fallback, motion_=None,
             beside=None, font: str = "Futural", height: float = 190, beside_names: tuple = ()) -> show.Cue | None:
@@ -670,9 +661,10 @@ def _drop1(s: Score) -> None:
     55 and 71 are strobes."""
     m = motion
     deep = ("cyan", "white")
-    s.hit(40, "DROP 1: THE MOTIF inside thirty beams, white, cyan and blue, spinning",
-          m.radial(30, ("white", "cyan", "white", "blue")) + P("spiral", 3, ("cyan",), 110), {6: 215}, names=("spiral",))
-    s.between(40, "Drop 1: the lattice chase, cyan and white", busy(m.lattice(CYAN, WHITE, 1))[:12], "Drop 1: the star strobes, white and cyan", m.star_strobe(WHITE, CYAN, 0)[:8])
+    s.hit(40, "DROP 1: THE MOTIF inside twenty-four beams, white, cyan and blue, spinning",
+          [spec(m.STAR12, color=WHITE, zoom=230), *m.tunnel(CYAN, BLUE, 1)[:3]],
+          m.radial(24, ("white", "cyan", "white", "blue")) + P("spiral", 3, ("cyan",), 110), {6: 215})
+    s.lit(41, "Drop 1: the star strobes, white and cyan", m.star_strobe(WHITE, CYAN, 0)[:8], 2.5, beat=1.5)
     s.pic(42, 0, "Drop 1: bubbles rushing up, white and cyan", P("air_bubbles", 1, ("white", "cyan"), 280), {11: 110}, names=("air_bubbles",))
     s.between(42, "Drop 1: gates rushing past, cyan and blue", busy(m.gate_rush(CYAN, BLUE, 1), "twist")[:12], then=1.0,
               sweep=("haze:harp_sweep", ("cyan", "white", "blue")) if 40 in HAZE_DROPS else None)
@@ -750,10 +742,12 @@ def _crash(s: Score) -> None:
     m = motion
     rw = ("red", "white")
     s.hit(88, "THE CRASH: THE MOTIF, red and white, in a ring of rays",
-          P("spiral", 2, ("red",), 200) + m.rays_round(14, "white", 250, 335) + m.radial(8, ("red",), 335, 0, 11), {6: 220},
-          names=("spiral",))
-    s.between(88, "The crash: the star strobes, red and white", busy(m.star_strobe(RED, WHITE, 1))[:12],
-              sweep=("haze:beam_sweep", ("red", "white")) if 88 in HAZE_DROPS else None)
+          [spec(m.WEDGES, color=WHITE, rotate=32, zoom=230), *m.scissor(RED, WHITE, 1)[:3]],
+          P("spiral", 2, ("red",), 200) + m.rays_round(12, "white", 250, 335), {6: 220})
+    if 88 in HAZE_DROPS:
+        s.look(89, 1.5, "haze:beam_sweep", "A haze sweep between the pictures", 2.5, colors=("red", "white"))
+    else:
+        s.lit(89, "The crash: the star strobes, red and white", m.star_strobe(RED, WHITE, 1)[:8], 2.5, beat=1.5)
     s.pic(90, 0, "The crash: the sleeper, sat bolt upright in bed", P("bed", 1, rw, 240) + P("shock", 1, ("red",), 60, x=-190, y=170),
           {11: 150}, names=("bed", "shock"))
     s.between(90, "The crash: white starbursts popping", "seq:crackle", "The crash: the lattice chase, red and white",
@@ -775,10 +769,10 @@ def _drop2(s: Score) -> None:
     swinging, wings, people, a heart; the fill at 111 and 119 a rainbow strobe; from 112 a picture on every chop and
     two looks a bar between; the sleeper, arms up, in the sunrise at the end."""
     m, r = motion, motion.rainbow
-    s.hit(100, "DROP 2, THE RAINBOW AT LAST: THE MOTIF in every colour inside thirty beams",
-          m.radial(30, SIX) + R("spiral", 3, 110), {6: 230}, names=("spiral",))
-    s.between(100, "Rainbow: the lattice in every colour", busy(r(m.lattice, 0))[:12], "Rainbow: a supernova, then rings blooming",
-              "seq:supernova", then=0.5)
+    s.hit(100, "DROP 2, THE RAINBOW AT LAST: THE MOTIF in every colour inside twenty-four beams",
+          [spec(m.SUN, "arcs", color=WHITE, zoom=235), *m.burst(RAINBOW, 1)[:3]],
+          m.radial(24, SIX) + R("spiral", 3, 110), {6: 230})
+    s.lit(101, "Rainbow: a supernova, then rings blooming", m.burst(RAINBOW, 3)[:6], 3, beat=1)
     points, motion_, how, names = the_word(4, s.room(bar(102)))
     s.pic(102, 0, f"Rainbow: '{WORD}' {how}", points, motion_, names=names, text=WORD)
     s.between(102, "Rainbow: curtains of beams in every colour", busy(r(m.curtain, 0), "flip")[:12])

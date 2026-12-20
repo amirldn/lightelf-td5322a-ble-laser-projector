@@ -94,6 +94,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (63, "the hook again"), (71, "the hook: big half"), (79, "the dream"), (87, "breakdown"), (93, "THE LAST DROP: RAINBOW"),
     (95, "credits")]
 DROPS = (9, 33, 63, 71, 93)                  # bars whose downbeat lands out of a blackout cue
+PHONE_ANSWER_BEAT = 3                        # the first kick with room for a Program after the phone reveal
 PEAK = 93                                    # the rainbow waits for this bar
 BLACKOUT = 0.72                              # seconds of dark before a drop: about a beat and a half
 SHORT_BLACKOUT = 0.4
@@ -425,6 +426,12 @@ class Score(motion.Score):
             setattr(cue, k, v)
         return cue
 
+    def strike(self, n: int, label: str, specs: list[tuple], role: str | None = None) -> None:
+        """Open with a mirror burst, then let the drawings answer it."""
+        self.dark(bar(n, -2.4), f"blackout before bar {n}")
+        if cue := self.lit(n, label, specs, 2):
+            cue.role = role
+
 
 def the_phone(s: Score, n: float, beat: float, k: int, role: str | None, colors: tuple, size: float = 230) -> None:
     """The lead object, a different way each time the song asks whether they will ring."""
@@ -504,15 +511,16 @@ def _intro(s: Score) -> None:
 
 
 def _hook(s: Score) -> None:
-    """Bars 9-16: the hook, the drums in. Violet and cyan. The mirror ball with twelve rays out of the dark on the
-    downbeat; the phone rings; a moon for the dream and the sun for tomorrow; a heart that cracks; a couple; the
-    phone again, harder."""
+    """Bars 9-16: the hook, the drums in. A violet and cyan mirror burst on the downbeat, the phone ringing and
+    the mirror ball spinning twelve rays. A moon for the dream and the sun for tomorrow; a heart that cracks;
+    a couple; the phone again, harder."""
     m = motion
     v = ("purple", "cyan")
-    s.hit(9, "THE HOOK: the MIRROR BALL, violet and cyan, twelve beams thrown off it, spinning",
-          ball(1, v, 130, 12, ("purple", "cyan")), {6: 200}, role="hook 0", names=("mirror ball",))
+    s.strike(9, "THE HOOK: a white mirror star breaks into violet rings",
+             [spec(m.STAR_RING, "arcs", color=WHITE, zoom=225), *m.tunnel(VIOLET, CYAN, 1)[:3]], "hook 0")
     the_phone(s, 9, 2.5, 1, "hook 0", v)
-    s.lit(10, "Hook: the lattice chase, violet and cyan", busy(m.lattice(VIOLET, CYAN, 0))[:8], 3, beat=1)
+    s.pic(9, 5, "THE HOOK: the MIRROR BALL, violet and cyan, twelve beams thrown off it, spinning",
+          ball(1, v, 130, 12, ("purple", "cyan")), {6: 200}, names=("mirror ball",), least=0.45)
     s.pic(11, 0.0, "Hook, line 2: a crescent moon (the dream)", P("moon", 0, v, 230), {11: 50}, role="hook 1", names=("moon",))
     said = s.key("hook 1")
     if said:
@@ -591,11 +599,11 @@ def _drop2(s: Score) -> None:
     m = motion
     rv = ("red", "purple")
     RUNWAY = motion.sheets((-300, 300), "red")             # a floor and a ceiling of light: the runway
-    s.hit(33, "DROP 2: the MIRROR BALL, red and white, sixteen beams thrown off it, spinning hard", ball(0, ("white", "red"), 120, 16, ("red", "white")),
-          {6: 230}, role="drop 0", names=("mirror ball",))
+    s.strike(33, "DROP 2: white mirror facets snap into a red lattice",
+             [spec(m.DIAMOND, color=WHITE, zoom=235), *m.lattice(RED, WHITE, 1)[:3]], "drop 0")
     s.pic(33, 2.0, "Drop 2, line 1: a stopwatch, spinning", P("stopwatch", 2, ("red", "white"), 240), {6: 180}, role="drop 0", names=("stopwatch",))
-    s.lit(34, "Drop 2: the lattice chase, red and white", busy(m.lattice(RED, WHITE, 1))[:8], 2, beat=0.5)
-    s.lit(34, "Drop 2: the star strobes, violet and white", m.star_strobe(VIOLET, WHITE, 0)[:6], 1.5, beat=2.5)
+    s.pic(33, 5, "DROP 2: the MIRROR BALL, red and white, sixteen beams thrown off it, spinning hard",
+          ball(0, ("white", "red"), 120, 16, ("red", "white")), {6: 230}, names=("mirror ball",), least=0.45)
     s.pic(35, 0.0, "Drop 2, line 2: a runner, flat out across", P("runner", 0, rv, 240) + RUNWAY, {9: 190}, role="drop 1", names=("runner",))
     s.pic(35, 2.0, "Drop 2, line 2: the other stride", P("runner", 1, ("white", "red"), 250) + RUNWAY, {9: 210}, role="drop 1", names=("runner",))
     s.lit(36, "Drop 2: four stars on the sixteenths, red and violet", busy(m.star_chase(RED, VIOLET, 1), "twist")[:8], 2, beat=0.5)
@@ -675,7 +683,8 @@ def _hook2(s: Score) -> None:
     gg = ("green", "yellow")
     s.hit(63, "THE HOOK AGAIN: the telephone ringing in a ring of green rays", P("telephone", 2, gw, 220) + m.rays_round(10, "green", 255, 335),
           {11: 150}, role="hook2 0", names=("telephone",))
-    s.lit(63, "Hook again: the lattice chase, green and white", busy(m.lattice(GREEN, WHITE, 0))[:8], 2, beat=2.5)
+    s.lit(63, "Hook bass answer: a white bell opens into green ripples",
+          [spec(m.STAR8, color=WHITE, zoom=235), *m.tunnel(GREEN, WHITE, 1)[:3]], 2, beat=PHONE_ANSWER_BEAT)
     s.lit(64, "Hook again: rings rushing out, green", busy(m.tunnel(GREEN, WHITE, 0), "twist")[:8], 3, beat=1)
     s.pic(65, 0.0, "Hook again, line 2: the moon, its stars twinkling", P("moon", 1, gw, 240), {11: 60}, role="hook2 1", names=("moon",))
     s.pic(65, 2.0, "Hook again, line 2: the sun, rays lengthening", P("sun", 1, ("yellow", "green"), 250), {6: 150}, role="hook2 1", names=("sun",))
@@ -686,10 +695,11 @@ def _hook2(s: Score) -> None:
     s.pic(69, 0.0, "Hook again, line 4: three friends, taking turns to wave", P("people", 0, gw, 250), {11: 40}, role="hook2 3", names=("people",))
     s.pic(69, 2.0, "Hook again, line 4: the couple twirls", P("couple", 1, ("green", "white"), 260), {8: 175}, role="hook2 3", names=("couple",))
     the_phone(s, 70, 0.0, 4, "hook2 4", gw)
-    s.hit(71, "THE BIG HALF: the MIRROR BALL, green and gold, twenty-four beams thrown off it, spinning",
-          ball(1, gg, 125, 24, ("green", "yellow")), {6: 215}, blackout=SHORT_BLACKOUT, role="hook2 5", names=("mirror ball",))
+    s.strike(71, "THE BIG HALF: a gold mirror flare opens into crossing green beams",
+             [spec(m.SUN, "arcs", color=GOLD, zoom=235), *m.scissor(GREEN, GOLD, 1)[:3]], "hook2 5")
     the_phone(s, 71, 2.5, 3, "hook2 5", gg, 220)
-    s.lit(72, "Big half: four stars on the sixteenths, gold and green", busy(m.star_chase(GOLD, GREEN, 0), "twist")[:8], 3, beat=1)
+    s.pic(71, 5, "THE BIG HALF: the MIRROR BALL, green and gold, twenty-four beams thrown off it, spinning",
+          art.fit_point_budget(ball(1, gg, 125, 24, ("green", "yellow")), 80), {6: 215}, names=("mirror ball",), least=0.6)
     s.pic(73, 0.0, "Big half, line 7: a figure voguing: arms up in a diamond", P("voguer", 1, gg, 250), {11: 60}, role="hook2 6", names=("voguer",))
     s.pic(73, 1.5, "Big half, line 7: a hand on the hip", P("voguer", 2, ("yellow", "green"), 250), {11: 80}, role="hook2 6", names=("voguer",))
     s.pic(73, 3.0, "Big half, line 7: hands framing the face", P("voguer", 0, ("white", "green"), 260), {11: 100}, role="hook2 6", names=("voguer",))
@@ -748,15 +758,17 @@ def _end(s: Score) -> None:
 
 
 def _peak(s: Score) -> None:
-    """Bars 93-99: THE LAST DROP, the whole rainbow at last: the mirror ball in every colour, thirty beams thrown off
-    it, out of a blackout; rainbow beams; the credits, pulsing and rippling, each held a bar and a half so the pulse
+    """Bars 93-99: THE LAST DROP, a pinwheel strike from darkness, followed by the mirror ball in every colour;
+    rainbow beams; the credits, pulsing and rippling, each held a bar and a half so the pulse
     reads, with rainbow beams between them; and the title under the mirror ball as the song stops."""
     m, r = motion, motion.rainbow
     R = lambda name, k, size, **how: P(name, k, SIX, size, each=True, **how)
-    s.hit(93, "THE RAINBOW AT LAST: the MIRROR BALL in every colour, thirty beams thrown off it, spinning",
-          R("mirror_ball", 1, 115) + m.radial(30, SIX, 335, 150, turn=7), {6: 230}, names=("mirror ball",))
-    s.lit(93, "Rainbow: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8], 2, beat=2.5)
-    s.lit(94, "Rainbow: curtains of beams in every colour", busy(r(m.curtain, 0), "flip")[:8], 2, beat=0.5)
+    s.strike(93, "THE RAINBOW AT LAST: a white pinwheel bursts into rainbow facets",
+             [spec(m.PINWHEEL, color=WHITE, zoom=230), *m.burst(RAINBOW, 3)[:3]])
+    s.pic(93, 2.4, "THE RAINBOW AT LAST: the MIRROR BALL in every colour, thirty beams thrown off it, spinning",
+          art.fit_point_budget(R("mirror_ball", 1, 115) + m.radial(30, SIX, 335, 150, turn=7), 72),
+          {6: 230}, names=("mirror ball",), least=0.6)
+    s.lit(94, "Rainbow: a curtain of colours sweeps across", r(m.curtain, 0)[:1], 2, beat=0.5)
     s.pic(95, 0.0, f"Credit: '{CREDITS[0]}', a colour a letter, riding a wave (Roman Duplex, rainbow)",
           motion.stacked(["DON", "TOLIVER"], "Roman Duplex", "rainbow", 120) + m.rays_round(8, "yellow", 300, 338), {11: 150, 10: 135}, text=CREDITS[0], names=())
     s.lit(96, "Rainbow: rings rushing out in every colour", m.strobe(busy(r(m.tunnel, 1), "twist")[:12]), 2, beat=2.5)

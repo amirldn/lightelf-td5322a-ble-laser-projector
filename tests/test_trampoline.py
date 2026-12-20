@@ -31,7 +31,7 @@ SUNG = song.cues(lyrics=PAGE)              # the show with a page of lines
 TABLE = {s.role: s for s in song.slots(PAGE)[0]}
 ROLES = [s.role for s in song.slots(PAGE)[0] if s.role not in song.COVERED]
 bar, BAR, BEAT = song.bar, song.BAR, song.BEAT
-MOTIF = ((0, 0), (2, 3.25), (34, 0), (86, 0), (110, 0))     # the jump: more rays every time
+MOTIF = ((0, 0), (2, 3.25), (34, 3), (87, 0), (110, 0))     # the jump: more rays every time
 COLOURS = {(0, 2): {"blue", "white"}, (2, 9): {"cyan", "blue", "white"}, (9, 14): {"purple", "red", "white"},
            (14, 26): {"red", "yellow", "white"}, (26, 34): {"purple", "white"}, (34, 50): {"red", "yellow"},
            (50, 54): {"blue", "cyan"}, (54, 61): {"blue", "cyan", "white"}, (61, 66): {"cyan", "white"},
@@ -220,12 +220,19 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_whole_on_its_downbeat_out_of_the_dark(self):
-        for n in song.DROPS:
-            cue = at(SUNG, n)[0]
-            dark = next(i for i, p in enumerate(cue.points) if p[2])
-            self.assertGreaterEqual(dark / motion.WIRE, 0.12, f"bar {n}")             # it goes dark first
-            self.assertEqual(cue.lands[0][2], "whole", f"bar {n}")
+    def test_star_opens_on_the_kick_before_the_jump(self):
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                i = next(i for i, c in enumerate(cues) if abs(c.at - bar(n)) < .001)
+                riser, flash, jump = cues[i - 1:i + 2]
+                self.assertTrue(show.is_program(flash))
+                self.assertEqual(len(flash.scenes), 4)
+                self.assertIn("trampoline", jump.names)
+                self.assertGreaterEqual(jump.send_start - flash.at, .35)
+                # Last step is stored first. It must still be dark just before the hit.
+                self.assertEqual(riser.scenes[0].group, "dots")
+                self.assertLessEqual(sum(s.seconds for s in riser.scenes[1:]), flash.at - riser.at - .10)
+                self.assertGreater(sum(s.seconds for s in riser.scenes), flash.at - riser.at)
 
     def test_a_riser_runs_into_every_drop(self):
         for n in song.DROPS:

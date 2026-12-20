@@ -152,21 +152,20 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_on_the_battery_out_of_the_dark(self):
+    def test_the_star_hits_the_kick_before_the_battery_traces_in(self):
         for cues in (SUNG, OURS):
             for n in lg.DROPS:
-                i = next(i for i, c in enumerate(cues) if c.kind == show.FRAME and abs(c.at - bar(n)) < 1e-6)
-                drop, before = cues[i], cues[i - 1]
-                self.assertEqual(drop.names, ("battery", "star"), f"bar {n}")
-                if before.kind == show.BLACKOUT:
-                    self.assertGreaterEqual(drop.at - drop.seconds - before.at, 0.45, f"bar {n}")
-                else:                                         # one frame, dark first
-                    dark = next(k for k, p in enumerate(drop.points) if p[2])
-                    self.assertGreaterEqual(dark / motion.WIRE, 0.45, f"bar {n}")
+                t = bar(n, 1 if n == 56 else 0)
+                i = next(i for i, c in enumerate(cues) if abs(c.at - t) < 1e-6)
+                self.assertTrue(show.is_program(cues[i]))
+                self.assertEqual(cues[i - 1].kind, show.BLACKOUT)
+                self.assertAlmostEqual(t - cues[i - 1].at, 1.05)
+                self.assertEqual(cues[i + 1].names, ("battery", "star"))
+                self.assertGreaterEqual(cues[i + 1].send_start - t, 0.39)
 
     def test_the_motif_escalates(self):
         """Green and white with 24 beams; then gold; then charging, 30 beams; then every colour at the peak."""
-        hits = [next(c for c in SUNG if c.kind == show.FRAME and abs(c.at - bar(n)) < 1e-6) for n in lg.DROPS]
+        hits = [next(c for c in SUNG if c.kind == show.FRAME and abs(c.at - bar(n, 3.5 if n == 56 else 3)) < 1e-6) for n in lg.DROPS]
         sizes = [len(colours(c)) for c in hits]
         self.assertEqual(sizes[-1], 6)
         self.assertTrue(all(s <= 3 for s in sizes[:-1]))
@@ -202,7 +201,7 @@ class Sung(unittest.TestCase):
 
     def test_every_sung_line_gets_a_picture_on_its_measured_onset(self):
         """With the page and without it: every line has a frame of its own whole on its onset (the first within a
-        tenth of a beat of it, unless the line is sung into a drop, which the drop's frame is), all of them while
+        tenth of a beat of it, unless the line is sung into a drop, which the star burst scores), all of them while
         it is sung, each frame one part, whole on its moment."""
         for cues, table in ((SUNG, TABLE), (OURS, {s.role: s for s in lg.slots("")[0]})):
             for role in LINES:
@@ -227,7 +226,7 @@ class Sung(unittest.TestCase):
         self.assertEqual(lands("verse 0"), [(1.78, ("hourglass",)), (0.5, ("cracked heart",))])
         self.assertEqual(lands("verse 3"), [(1.79, ("rocket",)), (0.3, ("battery",)), (2.3, ("battery",))])
         self.assertEqual(lands("drop 0"), [(3.32, ("hourglass",)), (2.0, ("cracked heart",))])
-        self.assertEqual(lands("breakdown 5"), [(0.0, ("battery", "star"))])
+        self.assertEqual(lands("breakdown 5"), [(0.0, ("star",))])
 
     def test_the_returning_line_never_looks_the_same_twice(self):
         roles = ("verse 2", "verse 5", "verse 7", "drop 2", "drop 5", "breakdown 0", "breakdown 1", "last 0")

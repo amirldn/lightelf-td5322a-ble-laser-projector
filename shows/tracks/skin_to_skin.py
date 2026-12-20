@@ -132,7 +132,6 @@ END = 108                                    # the song has all but stopped here
 HAZE_BARS = (72, 80)                         # the break, given over to beams in the haze
 HAZE_ODDS = 1 / 3                            # the chance that a drop phrase gets a haze sweep between its pictures
 BLACKOUT = 0.65
-DROP_DARK = 0.32                             # the dark at the head of a drop's first frame
 TITLE_WORD = TITLE.upper()
 FONT = "Times Italic"                        # the words: a slanted serif, one colour
 PLAIN = "Futural"                            # for a word too dear for the italic, and the credits
@@ -567,18 +566,6 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, names: tuple = (), role: str | None = None) -> show.Cue:
-        """The downbeat a drop lands on: the frame is dark first (up to DROP_DARK) and whole exactly on the
-        downbeat. A look too big for the room it has is noted in `missed`."""
-        room = self.room(bar(n) - SLACK)
-        budget = room - round(0.16 * WIRE)           # a sixth of a second of dark at the least, then the look
-        if budget < 0.8 * len(points):
-            self.missed.append(f"{where(bar(n))}: {label} ({len(points)} points, room for {budget})")
-        points = art.fit_point_budget(points, budget) if len(points) > budget else points
-        cue = self.slam(n, label, points, motion_, dark=min(DROP_DARK, (room - len(points)) / WIRE))
-        cue.lands, cue.names, cue.role = [(bar(n), len(cue.points) - 1, "whole")], names, role
-        return cue
-
     def sung(self, role: str, what: str, index: int | None, pictures, colour: str, motion_: dict, how: str,
              spot: bool = False) -> show.Cue | None:
         """A sung line, on its measured onset: its pictures (above) and word `index` of the line (below, one clean
@@ -747,16 +734,17 @@ def _build(s: Score) -> None:
     s.lit(37, "The build: a lattice of beams, cyan and white", busy(m.lattice(CYAN, WHITE, 1), "flip")[:12], 4, beat=0)
     s.lit(38, "The build: a tunnel rushing at you, cyan", "seq:tunnel_run", 4, beat=0, colors=("cyan", "white"))
     s.rise(39, "Riser: four beams strobing faster and faster, cyan and red",
-           lambda i: spec(motion.STAR4, color=(CYAN, RED)[i % 2], rotate=200, zoom=200), 3, 0.25, 0.1)
+           lambda i: spec(motion.STAR4, color=(CYAN, RED)[i % 2], rotate=200, zoom=200), 4, 0.25, 0.1)
 
 
 def _drop1(s: Score) -> None:
     """Bars 40-55: red: THE MOTIF lands (the hands touch); a kiss, the heart beating, a flame; the A-Knot as a
     pair; THE MOTIF clasped on the title phrase; the projector's own lightning; beams on every bar."""
     m = motion
-    s.hit(40, "DROP 1: THE MOTIF: the hands touch, a spark, twelve red rays",
+    s.lit(40, "Drop 1: twin red blades meet in a white spark",
+          m.scissor(RED, WHITE, 1)[:2] + m.star_chase(WHITE, RED, 1)[:2], 1)
+    s.pic(40, 2.5, "DROP 1: THE MOTIF: the hands touch, a spark, twelve red rays",
           the_touch("touch", 3, 12, ("red", "white"), 300), {11: 170}, names=("touch",))
-    s.lit(40, "Drop 1: stars chasing, red and white", m.strobe(busy(m.star_chase(RED, WHITE, 1), "twist")[:12]), 4, beat=2.5)
     s.lit(41, "Drop 1: scissors of light, red and white", busy(m.scissor(RED, WHITE, 1), "twist")[:12], 4, beat=1)
     s.look(42, 0.5, "logo:knot_pair", "Drop 1: the A-Knot as a pair", colors=("red", "white"))
     s.look(43, 0, "reel:cross_curtain", "Drop 1: curtains crossing", colors=("red", "white"))
@@ -841,16 +829,17 @@ def _build2(s: Score) -> None:
     s.lit(85, "Second build: stars chasing, gold and purple", m.strobe(busy(m.star_chase(GOLD, VIOLET, 1), "twist")[:8]), 4, beat=1.5)
     sing(s, "e3", "The second build")
     s.rise(87, "Riser: the star strobing faster and faster, gold and purple",
-           lambda i: spec(motion.STAR8, color=(GOLD, VIOLET)[i % 2], rotate=(64 - 6 * i) % 65, zoom=225), 3, 0.25, 0.1, beat=0)
+           lambda i: spec(motion.STAR8, color=(GOLD, VIOLET)[i % 2], rotate=(64 - 6 * i) % 65, zoom=225), 4, 0.25, 0.1, beat=0)
 
 
 def _peak(s: Score) -> None:
     """Bars 88-99: THE RAINBOW: THE MOTIF with the A-Knot for the spark; beams of every colour, the A-Knot in every
     colour, the projector's own dancer, the jump, a blaze; THE END OF THE STORY."""
     m, r = motion, motion.rainbow
-    s.hit(88, "THE PEAK: THE MOTIF: the hands touch, the A-Knot the spark, twenty rays of every colour",
+    s.lit(88, "Rainbow: the spark breaks into rings",
+          r(m.star_chase, 1)[:2] + r(m.tunnel, 1)[:2], 1)
+    s.pic(88, 3, "THE PEAK: THE MOTIF: the hands touch, the A-Knot the spark, twenty rays of every colour",
           the_touch("touch", 3, 20, SIX, 300, knot=True, inner=190), {11: 180}, names=("touch", "knot"))
-    s.lit(88, "Rainbow: stars chasing and strobing in every colour", m.strobe(busy(r(m.star_chase, 1), "twist")[:12]), 4, beat=2.5)
     s.lit(89, "Rainbow: scissors of every colour, strobing", m.strobe(busy(r(m.scissor, 1), "twist")[:12]), 4, beat=1.5)
     s.lit(90, "Rainbow: rings rushing out in every colour, strobing", m.strobe(busy(r(m.tunnel, 1), "twist")[:12]), 4, beat=0.5)
     s.lit(91, "Rainbow: gates rushing in every colour, strobing", m.strobe(busy(r(m.gate_rush, 1), "twist")[:12]), 4, beat=0)

@@ -3,7 +3,7 @@ grid (175 BPM, bar 0 at 0.697 s), never sit still, put ONE whole frame on the wa
 seen (nothing timed by waits inside a frame, no size pulse on a frame that is gone within a bar and a half), give
 every sung line a picture (or the chant word) on its onset, bring the motif (the sound system) back every time
 and bigger, keep the rainbow for the peak, keep blocked words off the wall, give the second build to beams in the
-haze, keep the words light (the vocal is patois: only the chant word, the name and the title go up), and thank the
+haze, highlight the verse answers and the chant, and thank the
 artists. The lyric tests use neutral placeholder text shaped like the pasted lyrics page (no section headers,
 fifty-eight lines): the song's words are not in this repo."""
 
@@ -132,7 +132,7 @@ class Hardware(unittest.TestCase):
                     self.assertEqual(a.cnf[5], 0, a.label)
 
     def test_every_send_keeps_a_little_slack(self):
-        for cue in SUNG:
+        for cue in SUNG + OURS:
             if cue.slack is not None:
                 self.assertGreaterEqual(cue.slack, 0.1 - 1e-6, cue.label)
 
@@ -180,13 +180,37 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_out_of_the_dark(self):
+    def test_program_opens_at_each_kick_with_no_partial_drawing_on_the_runway(self):
+        for cues in (SUNG, OURS):
+            first_shapes = set()
+            for n, kick in zip(song.DROPS, (33.609, 110.409, 154.298, 176.240), strict=True):
+                i = next(i for i, c in enumerate(cues) if abs(c.at - bar(n)) < 1e-6)
+                before, hit, response = cues[i - 1:i + 2]
+                self.assertAlmostEqual(hit.at, kick, delta=.005)
+                self.assertEqual(before.kind, show.BLACKOUT)
+                self.assertGreaterEqual(hit.at - before.at, 1.1)
+                self.assertTrue(show.is_program(hit))
+                self.assertEqual(len(hit.commands), 2)  # upload in the dark, then enter Program on the kick
+                self.assertGreaterEqual(hit.slack, .1)
+                self.assertGreaterEqual(len(hit.scenes), 10 if n == song.PEAK else 8)
+                first = hit.scenes[1]  # physical playback order starts at the second scene
+                first_shapes.add((first.group, first.picture))
+                self.assertNotEqual(first.group, "dots")
+                self.assertFalse(any(first.channels.get(ch) for ch in ("size", "zoom", "draw", "vflip", "hflip")))
+                self.assertGreaterEqual(response.send_start - hit.at, .85)
+                self.assertIn("sound_system", response.names)
+                self.assertGreaterEqual(len(response.points), 80)
+                self.assertLess(response.at, bar(n + 2))
+            self.assertEqual(len(first_shapes), 4)
+
+    def test_the_attack_returns_in_reverse_inside_the_first_eight_bars(self):
+        def sequence(c):
+            return [(sc.group, sc.picture, sc.channels) for sc in c.scenes[1:] + c.scenes[:1]]
+
         for n in song.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
-            drop, before = SUNG[i], SUNG[i - 1]
-            self.assertEqual(drop.kind, show.FRAME, f"bar {n}")
-            self.assertEqual(before.kind, show.BLACKOUT, f"bar {n}")
-            self.assertGreaterEqual(drop.at - drop.seconds - before.at, song.SHORT_BLACKOUT - 0.05, f"bar {n}")
+            phrase = [c for c in SUNG if bar(n) <= c.at < bar(n + 8)]
+            self.assertGreaterEqual(len(phrase), 7)
+            self.assertIn(sequence(phrase[0])[::-1], [sequence(c) for c in phrase[1:] if show.is_program(c)])
 
     def test_a_riser_climbs_into_the_builds_drops(self):
         for n in (24, 80, 128):
@@ -198,10 +222,10 @@ class Drops(unittest.TestCase):
         hits = [next(c for c in SUNG if stack(c) and bar(n) - 0.01 <= c.at < bar(n + 1)) for n in song.MOTIF]
         looks = [(tuple(sorted(colours(c))), len(c.points) // 8, c.label) for c in hits]
         self.assertEqual(len(set(looks)), len(looks))
-        drops = [hits[song.MOTIF.index(n)] for n in (24, 80, 128)]          # in beams; the rainbow last
+        drops = [hits[song.MOTIF.index(n)] for n in (25, 81, 129)]          # in beams; the rainbow last
         self.assertEqual(len(colours(drops[2])), 6)
         self.assertLess(len(hits[0].points), len(drops[2].points))
-        self.assertIn("knot", hits[song.MOTIF.index(24)].names)
+        self.assertIn("knot", hits[song.MOTIF.index(25)].names)
         self.assertIn("knot", hits[-1].names)                               # the bookend: drawn in beside the knot
 
     def test_the_rainbow_waits_for_the_peak(self):
@@ -308,13 +332,19 @@ class Sung(unittest.TestCase):
             song.BLOCKED.clear()
             song.BLOCKED.update(blocked)
 
-    def test_only_the_chant_word_of_the_page_goes_up(self):
-        """The vocal is patois: the wall gets the first word of the chant lines, single words, and nothing else."""
-        mine = [c for c in SUNG if getattr(c, "text", None) and c.text not in song.OWN_WORDS + song.CREDITS]
-        self.assertEqual(len(mine), len(song.CHANT_SPOTS))
-        for cue in mine:
-            self.assertRegex(cue.text, r"^[A-Z0-9]+$")
-            self.assertEqual(cue.text, song.key_word(TABLE[cue.role].text))
+    def test_the_verse_answers_and_chant_are_private_and_readable(self):
+        expected = dict.fromkeys(song.CHANT_SPOTS, 0)
+        expected.update(v3=-1, v6=-1, w2=-4, w4=-7, w5=-1)
+        cases = [(SUNG, TABLE)]
+        if song.LYRICS_FILE.is_file():
+            cases.append((song.cues(), {s.role: s for s in song.slots()[0]}))
+        for cues, table in cases:
+            words = [c for c in cues if getattr(c, "text", None) and getattr(c, "role", None) in expected]
+            self.assertCountEqual([c.role for c in words], expected.keys())
+            for cue in words:
+                self.assertEqual(cue.text, song.key_word(table[cue.role].text, expected[cue.role]))
+                if cue.role not in song.CHANT_SPOTS:
+                    self.assertGreaterEqual(cues[cues.index(cue) + 1].send_start - cue.at, .3)
 
     def test_pictures_outnumber_frames_of_words_alone(self):
         frames = [c for c in SUNG if c.kind == show.FRAME]

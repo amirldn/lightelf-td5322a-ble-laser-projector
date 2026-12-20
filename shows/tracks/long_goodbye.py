@@ -8,7 +8,8 @@ exactly 120 bars (it ends at 214.2 s). Measured on the track: the kick drum, fol
 (bars 40-71 and 88-119), rises on the same phase in both to within a millisecond at 135.00 BPM (134.98 or 135.02
 drift by 15 ms over the song), its attack half-way up 16 ms before the playlist analysis's grid (0.928 s), which
 is moved back by that much. The bass comes in exactly on the bar lines of bars 40 and 88, out of a bar of
-nothing but hats and the voice, and stops dead on bar 72.
+nothing but hats and the voice, and stops dead on bar 72. Bar 56 briefly loses the bass on the bar line,
+then the kick returns one beat later. The gold star waits for that second beat.
 
 THE SECTIONS (whole bars; the song is UK garage: a sung song in two halves, each a verse, a long held goodbye, a
 pre-drop chant on its last word, then the drop):
@@ -25,7 +26,7 @@ pre-drop chant on its last word, then the drop):
 WHAT THE SHOW SCORES: a night running out. The lead object is a BATTERY: the verse sings of leaving at the top
 while the energy drains away, so the battery is the song's story from start to end. It is introduced full in the verse,
 drains through the held goodbye and the chant (a cell lost each time the last word is hammered), is empty and
-blinking red into each drop, and every drop lands on it FULL in a star of beams (the motif, escalating: green and
+blinking red into each drop. A star ignites, then the battery fills inside it (the motif, escalating: green and
 white at bar 40; gold at bar 56; charging with its bolt, cyan, white and gold at bar 88; every colour at the peak,
 bar 104, on the line the song is named for). At the end it runs down one last time, the sun has set, a hand waves,
 and the credits roll. Around it, the verse's own pictures, whole on their words: an hourglass for waiting, an
@@ -86,7 +87,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (112, "the battery runs down"), (114, "credits")]
 DROPS = (40, 56, 88, 104)                    # bars whose downbeat lands out of the dark
 PEAK = 104                                   # the rainbow waits for this bar
-BLACKOUT = 0.72
+BLACKOUT = 1.05
 SHORT_BLACKOUT = 0.36
 WORD = "GOODBYE"                             # the title's last word: our own, for when there is no lyrics page
 OWN_WORDS = (WORD, "LONG GOODBYE", "2027")   # plus CREDITS
@@ -433,21 +434,6 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The look on a downbeat the music drops into: a blackout cue and then the frame where there is time for
-        both, else one frame that is dark first (a dark lead before a single shape is fine on the projector)."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            cue = self.slam(n, label, points, motion_)
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
-
     def goodbye(self, n: float, beat: float, label: str, role: str | None, k: int, own: bool = True) -> show.Cue | None:
         """The returning line's last word, treatment k of `the_goodbye` (each used once). own=False: the word of
         that line brought back later, so the frame is not the line's own (it carries no role)."""
@@ -464,12 +450,16 @@ class Score(motion.Score):
         what = f"{label}: its hammered word, {how}" if said else f"{label}: {how}"
         return self.pic(n, beat, what, points, motion_, role=role, names=names, text=said)
 
-    def motif(self, n: int, label: str, step: int, colors: tuple, rays: tuple, count: int, spin: int, each: bool = False,
-              blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """THE MOTIF: the battery whole in a star of beams, on a drop's downbeat out of the dark."""
+    def motif(self, n: int, label: str, step: int, colors: tuple, rays: tuple, count: int, spin: int,
+              burst: list[tuple], each: bool = False, role: str | None = None) -> None:
+        """Light the star on the kick, then trace its battery after the burst has landed."""
+        beat = 1 if n == 56 else 0
+        self.dark(bar(n, beat) - BLACKOUT, f"blackout before bar {n}")
+        cue = self.beams(n, f"Bar {n}: the star ignites", burst[:4], 2, beat=beat)
+        cue.role, cue.names, cue.lands, cue.text = role, ("star",), [], None
         cell = P("battery", step, colors, 150, each=each)
         star = motion.radial(count, rays, 330, 215)
-        return self.hit(n, label, star + cell, {6: spin}, blackout, names=("battery", "star"), **tags)
+        self.pic(n, 3.5 if n == 56 else 3, label, star + cell, {6: spin}, names=("battery", "star"))
 
     def after(self, n: float, label: str, specs: list[tuple]) -> show.Cue | None:
         """The bar after a drawn look at bar n: its pattern lands on beat 3 (a Program list needs about three beats
@@ -596,9 +586,9 @@ def _drop1(s: Score) -> None:
     beat, its pictures back in the drop's colours; then gold from bar 56. Beams change every bar or half bar."""
     m = motion
     gw, wg = ("green", "white"), ("white", "green")
-    s.motif(40, "DROP 1, on the word sung into it: THE BATTERY, FULL, in a star of green and white beams, spinning", 0, gw, ("green", "white"), 24, 215,
-            role="build 1")
-    s.after(40, "Drop 1: the lattice chase, green and white", m.lattice(GREEN, WHITE, 0))
+    s.motif(40, "DROP 1, after the star: THE BATTERY, FULL, in a star of green and white beams, spinning", 0, gw, ("green", "white"), 24, 215,
+            m.star_chase(GREEN, WHITE, 1), role="build 1")
+    s.lit(41, "Drop 1: the lattice chase, green and white", m.lattice(GREEN, WHITE, 0), 2, beat=2)
     s.picture_bar(42, "Drop 1: a rocket, tumbling / sparkles, all round it", P("rocket", 1, gw, 230), P("sparkles", 0, wg, 270),
                   ({7: 160, 8: 230}, {6: 180}), "Drop 1: gates rushing past, green", busy(m.gate_rush(GREEN, WHITE, 0), "twist"), ("rocket", "sparkles"))
     s.lit(44, "Drop 1: four beams clicking round, pumping", busy(m.cross_click(GREEN, WHITE, 0))[:12], 3.3)
@@ -624,8 +614,7 @@ def _drop1(s: Score) -> None:
     # 56-71: gold
     gy = ("yellow", "white")
     s.motif(56, "DROP 1, GOLD: the battery full again, in a star of gold, white and red", 0, gy, ("yellow", "white", "yellow", "red"), 24, 225,
-            blackout=0.5)
-    s.after(56, "Drop 1 gold: the star strobes at a third of a beat", m.star_strobe(GOLD, WHITE, 0))
+            m.burst((GOLD, WHITE)))
     s.lit(57, "Drop 1 gold: the scissor, gold and red", m.scissor(GOLD, RED, 1)[:8], 2, beat=2)
     s.picture_bar(58, "Drop 1 gold: the clock, a quarter to / the minute hand jumps on", P("wall_clock", 0, gy, 250), P("wall_clock", 1, ("white", "yellow"), 260),
                   ({11: 60}, {11: 120}), "Drop 1 gold: the woven lattice", m.weave(GOLD, WHITE, 0), ("wall_clock",))
@@ -686,9 +675,8 @@ def _drop2(s: Score) -> None:
     peak."""
     m = motion
     cw, wc, gc = ("cyan", "white"), ("white", "cyan"), ("yellow", "cyan")
-    s.motif(88, "DROP 2, on the word sung into it: THE BATTERY CHARGING, its bolt in it, a thirty-beam star of cyan, white and gold", 5, cw,
-            ("cyan", "white", "yellow", "white"), 30, 230, role="breakdown 5")
-    s.after(88, "Drop 2: the lattice chase, cyan and gold", m.lattice(CYAN, GOLD, 0))
+    s.motif(88, "DROP 2, after the star: THE BATTERY CHARGING, its bolt in it, a thirty-beam star of cyan, white and gold", 5, cw,
+            ("cyan", "white", "yellow", "white"), 30, 230, m.pinwheel(CYAN, GOLD, 1), role="breakdown 5")
     s.lit(89, "Drop 2: four stars on the sixteenths, cyan and white", m.star_chase(CYAN, WHITE, 1)[:8], 2, beat=2)
     s.picture_bar(90, "Drop 2: the battery full / a rocket, tumbling", P("battery", 0, gc, 250), P("rocket", 1, cw, 250),
                   ({11: 60}, {7: 170, 8: 240}), "Drop 2: gates rushing past, cyan and gold", busy(m.gate_rush(CYAN, GOLD, 1), "twist"), ("battery", "rocket"))
@@ -715,8 +703,7 @@ def _peak(s: Score) -> None:
     m, r = motion, motion.rainbow
     R = lambda name, k, size, **how: P(name, k, SIX, size, each=True, **how)
     n, b, role = _line(s, "last", 0)
-    s.motif(104, "THE PEAK: THE BATTERY FULL IN EVERY COLOUR, in a thirty-beam rainbow star", 0, SIX, SIX, 30, 235, each=True, role=role)
-    s.after(104, "Peak: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8])
+    s.motif(104, "THE PEAK: THE BATTERY FULL IN EVERY COLOUR, in a thirty-beam rainbow star", 0, SIX, SIX, 30, 235, r(m.pinwheel, 0), each=True, role=role)
     s.lit(105, "Peak: rainbow curtains scanning", busy(r(m.curtain, 0), "flip")[:8], 2, beat=2)
     s.picture_bar(106, "Peak: a rocket in every colour / sparkles in every colour", R("rocket", 1, 240), R("sparkles", 0, 290),
                   ({7: 170, 8: 240}, {6: 200}), "Peak: rainbow rings rushing out", busy(r(m.tunnel, 0), "twist"), ("rocket", "sparkles"))

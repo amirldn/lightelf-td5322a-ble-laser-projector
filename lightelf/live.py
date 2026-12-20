@@ -52,6 +52,7 @@ CLOSING = 180.0              # the night's last minutes (thank you, end card, da
 STEP_ERROR_PAUSE = 1.0       # an unexpected error in the loop: log it, wait this long, carry on
 GOVEE_CLEAR = 300.0          # no hand-switched Govee run this close to a lock window (the countdown)
 OPEN_TIMEOUT = 35.0          # longest one connection attempt may take (connect + unlock + settings)
+RECONNECT_STATUS_TIMEOUT = 9.0  # after a drop, try a fresh connection if the first status query goes unanswered
 LINK_RETRY_MAX = 10.0        # backoff cap between reconnect attempts
 LINK_LOUD_EVERY = 5          # shout every N identical link failures
 MUSIC_POLL_CLEAR = 0.6       # no player read this close to a hard cue
@@ -228,6 +229,7 @@ class BleLink:
         self.address = address
         self.client = None
         self.direct_failures = 0   # direct (no-scan) connects that failed in a row
+        self._opened_once = False
         self.sized = False         # the display size is set once a night, not on every reconnect
         self.on_drop = None        # called (on the event loop) when macOS reports the link lost
 
@@ -248,15 +250,13 @@ class BleLink:
         client = LaserClient(self.address, device=device, on_disconnect=lambda: self._lost(client))
         try:
             await client.__aenter__()
-        except BaseException:
-            self.direct_failures = self.direct_failures + 1 if device is not None else 0
-            await _quietly(client.__aexit__(None, None, None))
-            raise
-        self.direct_failures = 0
-        try:
             if client.profile_name != "ff00":
                 raise ConnectionError(f"{self.address} is not the laser (profile={client.profile_name})")
-            reply = await client.unlock()
+            if self._opened_once:
+                async with asyncio.timeout(RECONNECT_STATUS_TIMEOUT):
+                    reply = await client.unlock()
+            else:
+                reply = await client.unlock()
             if reply.device_type != 0:
                 raise ConnectionError(f"device_type={reply.device_type}: only type 0 supported")
             await client.send(power_command(power_on, cmd_new_type=False))
@@ -266,8 +266,11 @@ class BleLink:
             if not client.ble.is_connected:   # dropped while opening: _lost ignored it (not the current client yet)
                 raise ConnectionError("Bluetooth link lost while connecting")
         except BaseException:
+            self.direct_failures = self.direct_failures + 1 if device is not None else 0
             await _quietly(client.__aexit__(None, None, None))
             raise
+        self.direct_failures = 0
+        self._opened_once = True
         self.client = client
 
     def _lost(self, client) -> None:
@@ -304,6 +307,8 @@ class LiveRunner:
         self.music_on = True                          # operator: follow Spotify (off: the set list plays over songs)
         self.clock = clock
         self.link = link
+        self.power_on_at = getattr(plan, "power_on_at", -math.inf)
+        self.waiting_for_power = False
         self.draw_mode_switch = draw_mode_switch
         self.pre_lock_check = pre_lock_check          # async callable (real clock check) or None
         self.hard = show.build([c for c in plan.hard_cues()], draw_mode_switch=draw_mode_switch,
@@ -328,12 +333,14 @@ class LiveRunner:
         self.link_up = False
         self.held = False
         self.panicked = False
+        self.panic_delivery: str | None = None  # intent is separate from an OFF write; never proof of a dark wall
         self.soft_enabled = True
         self.soft_rest_until = -math.inf
         self.soft_due = -math.inf
         self.bias_until = -math.inf
         self.recent: list[str] = []
         self.last_kind = BUILTIN
+        self._loaded_program = None
         self.last_traffic = -math.inf
         self.last_hard_at = -math.inf
         self.next_resync = -math.inf
@@ -394,6 +401,11 @@ class LiveRunner:
         if not self.link_up:
             await self._connect()
             return
+        if self.waiting_for_power and now >= self.power_on_at and not self.panicked:
+            if await self._send([power_command(True, cmd_new_type=False), *show.standalone(show.blackout(now))]):
+                self.waiting_for_power = False
+                self.log("scheduled opening: power ON and blackout sent")
+            return
         if nh is not None and now >= nh.send_start - 1e-6:
             if self._song_owns(nh):
                 self.hi += 1
@@ -448,7 +460,7 @@ class LiveRunner:
 
     def _fits(self, cue: Cue, now: float) -> bool:
         """The invariant, for soft and operator cues."""
-        if self._lock_at(now) is not None:
+        if now < self.power_on_at or self._lock_at(now) is not None:
             return False
         if not show.fits_before(cue, now, self._next_hard()):
             return False
@@ -472,10 +484,13 @@ class LiveRunner:
     def _soft_active(self) -> bool:
         if not self.soft_enabled and self.clock.now() >= self.soft_rest_until:
             self.soft_enabled, self._plan_error = True, ("", 0)   # rested: try the plan again
-        return self.soft_enabled and not self.held and not self.panicked and not self._music_active
+        return (self.clock.now() >= self.power_on_at and not self.waiting_for_power
+                and self.soft_enabled and not self.held and not self.panicked and not self._music_active)
 
     def _wake(self, now: float, nh: Cue | None, lock) -> float:
         times = [self.end]
+        if self.waiting_for_power and now < self.power_on_at:
+            times.append(self.power_on_at)
         if nh is not None:
             times.append(nh.send_start)
         if self._prelock:
@@ -510,6 +525,8 @@ class LiveRunner:
         now = self.clock.now()
         self.timeline.append(Sent(now, cue, source, late, self._phase_name(now)))
         self.last_kind = cue.kind
+        if cue.load_program or show.is_program(cue):
+            self._loaded_program = cue.load_program
         self.recent.append(cue.key)
         del self.recent[:-50]
         if self.music is not None and not source.startswith("song"):
@@ -531,10 +548,12 @@ class LiveRunner:
             self.log(f"hard     {cue.label}: suppressed (panic is on; 'r' to resume)")
             return
         start = self._ready(self.clock.now())
-        if start + cue.seconds > cue.at + show.LATE_TOLERANCE_SECONDS:
-            self.log(f"hard     {cue.label}: SKIPPED, would land {start + cue.seconds - cue.at:+.2f}s late")
+        commands = cue.playback_commands(self._loaded_program)
+        late = start + show.cue_seconds(commands) - cue.at
+        if late > show.LATE_TOLERANCE_SECONDS:
+            self.log(f"hard     {cue.label}: SKIPPED, would land {late:+.2f}s late")
             return
-        if await self._send(cue.commands):
+        if await self._send(commands):
             self.landed.add(id(cue))
             self.last_hard_at = cue.at
             self._record(cue, "hard", self.clock.now() - cue.at)
@@ -543,7 +562,7 @@ class LiveRunner:
     async def _catch_up(self, resend: bool = False) -> None:
         """After a reconnect or resume: put back the most recent hard look if it was missed (resend: even if it had
         landed, since the projector may have rebooted)."""
-        if self.panicked:
+        if self.panicked or self.waiting_for_power or self.clock.now() < self.power_on_at:
             return
         now = self.clock.now()
         while (nh := self._next_hard()) is not None and self._ready(now) + nh.seconds > nh.at + show.LATE_TOLERANCE_SECONDS:
@@ -649,7 +668,8 @@ class LiveRunner:
         attempt = 0
         while self.clock.now() < self.end:
             try:
-                await self.link.open(power_on=not self.panicked)
+                standby = self.clock.now() < self.power_on_at
+                await self.link.open(power_on=not self.panicked and not standby)
             except Exception as error:
                 self._link_failed(error)
                 delay = min(2.0 ** attempt, LINK_RETRY_MAX)
@@ -666,8 +686,13 @@ class LiveRunner:
             self.last_traffic = self.clock.now()
             self.next_heartbeat = self.last_traffic + HEARTBEAT_EVERY
             self.opens += 1
+            self.waiting_for_power = standby
             if self.panicked:
+                self.panic_delivery = "sent"  # open(power_on=False) completed the OFF write
                 self.log("link up (unlocked, kept OFF: panic is on, 'r' to resume)")
+                return
+            if standby:
+                self.log("link up (unlocked, kept OFF until the scheduled opening)")
                 return
             self.log("link up (unlocked, power on)")
             if self.opens == 1:
@@ -682,6 +707,7 @@ class LiveRunner:
         """The projector may have rebooted into its own mode, or lost what was sent while the link was deaf: put the
         night's look back (the current hard look, or the song's, or a fresh fill look)."""
         self.last_kind = BUILTIN
+        self._loaded_program = None
         self.soft_due = min(self.soft_due, self.clock.now())
         if self.music is not None:
             self.music.dirty = True
@@ -696,6 +722,9 @@ class LiveRunner:
 
     def _link_failed(self, error: Exception) -> None:
         self.link_up = False
+        self._loaded_program = None
+        if self.panicked:
+            self.panic_delivery = "failed"  # it may have rebooted lit; reconnect must send OFF again
         text = repr(error)
         same = self._link_error[1] + 1 if self._link_error[0] == text else 1
         self._link_error = (text, same)
@@ -791,15 +820,21 @@ class LiveRunner:
             return
         if key == "!":
             self.panicked = True
-            if await self._send([power_command(False, cmd_new_type=False)]):
+            self.panic_delivery = "pending"
+            if await self._send([power_command(False, cmd_new_type=False)]) and self.link_up:
+                self.panic_delivery = "sent"
                 self.log("  PANIC: laser powered off; hard cues suppressed until 'r'")
             else:
+                self.panic_delivery = "failed"
                 self.log("!!!!! PANIC NOT DELIVERED: the link is down. The laser may still be on: switch it off at "
                          "the wall. It is sent OFF as soon as the link is back.")
         elif key == "r":
             if self.panicked:
                 self.panicked = False
-                if await self._send([power_command(True, cmd_new_type=False)]):
+                self.panic_delivery = None
+                if now >= self.power_on_at and not self.waiting_for_power and await self._send(
+                    [power_command(True, cmd_new_type=False)]
+                ):
                     self.log("  power back on")
                 await self._catch_up()
             self.held = False
@@ -897,6 +932,7 @@ class LiveRunner:
         out = {
             "t": now, "wall": self.clock.midnight_epoch + now, "midnight": self.clock.midnight_epoch,
             "phase": self._phase_name(now), "link_up": self.link_up, "held": self.held, "panicked": self.panicked,
+            "panic_delivery": (self.panic_delivery or "unknown") if self.panicked else None,
             "soft_enabled": self.soft_enabled, "end": self.end,
             "lock": {"until": lock[1]} if lock else None, "next_lock": (lambda nl: nl if math.isfinite(nl) else None)(self._next_lock_start(now)),
             "next_hard": {"label": nh.label, "at": nh.at} if nh else None,

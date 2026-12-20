@@ -32,7 +32,7 @@ THE STORY the pictures tell: the come-up. A runner on the road to the money; a m
 phone dark, struck through), now the dough is in and the phone will not stop ringing, and the road applauds.
   * The intro (0-3) is THE HAZE SECTION: no picture, only beams in the air over a night road, blue and white: a
     rolling swell, a harp swept across the room, a corridor of light, a vortex, the riser.
-  * Hook 1 (4-11), money green and gold: the A-Knot draws itself in inside thirty beams as the beat lands; THE RUNNER
+  * Hook 1 (4-11), money green and gold: the dial flashes on the kick, the A-Knot answers in rays. THE RUNNER
     sprints for a stack of notes; four comic-book shouts on the four held shouts; the phone dark and struck through
     for the line that says nobody wanted to know, the title word on a road sign; the notes fanned out, THE PHONE
     ringing; hands clapping on the road.
@@ -40,14 +40,14 @@ phone dark, struck through), now the dough is in and the phone will not stop rin
     sign; arrows chasing round (it comes back round); a head nodding, the word for the mind; an ear (our own) that
     hears everything; a handshake (our own) for trust; a boxing ring (our own) for the wrestling line; the road
     (our own) for the streets.
-  * Hook 2 (20-27), gold and red: the runner and the notes inside thirty gold beams; the projector's own galloping
+  * Hook 2 (20-27), gold and red: a gold dial and the sung word, then the runner and the notes; the projector's own galloping
     horse for the line of held shouts (that is what you shout at a horse); THE PHONE ringing harder in a ring of
     rays; the A-Knot in a frame of corner beams.
   * Verse 2 (28-34), cold: cyan, white and blue: a handshake inside rays (the bro); speech bubbles, low; three
     friends waving; the boxing ring with the ropes bowed; a map pin on the road; for the two lines about a fight, a
     comic-book burst and a bolt and beams, never the words; a zip-up jacket (our own) and a snowflake (our own) for
     looking cold; a laughing face, and the phone again for the title word.
-  * Hook 3 (36-43) is THE RAINBOW: the runner and the notes inside thirty beams in every colour; a stampede (the
+  * Hook 3 (36-43) is THE RAINBOW: the dial, the notes and the runner in every colour; a stampede (the
     runner became a horse and now a herd); THE PHONE in every colour, ringing in thirty beams; the A-Knot in a
     diamond, tumbling; the projector's own eagle soaring for the applause.
   * The outro (44-47), gold and white, answers the intro: the beams of the night road come back under the credits,
@@ -563,24 +563,33 @@ def _hook(s: Score, k: int) -> None:
     r = m.rainbow
     every = "" if k < 2 else ", every colour"
 
-    # line 1 (H): the drop lands on it
+    # The phone rings on the first syllable. Keep the word at 1.75 beats and the next stride on H+1.
+    s.dark(bar(H) - 1.24, f"blackout before bar {H}")
+    colors = ((WHITE, GREEN, GOLD, WHITE, GREEN), (GOLD, RED, WHITE, RED, GOLD), (WHITE, *RAINBOW[:-1]))[k]
+    dial = ((m.STAR_RING, "arcs"), (m.SAW_RING, "arcs"), (m.PETALS, "arcs"))[k]
+    shapes = [dial, (m.DASH_RING, "arcs"), (m.WEDGES,), (m.PINWHEEL,), (m.SUN, "arcs"),
+              (m.STAR12,), (m.IRIS, "arcs"), (m.PETALS, "arcs")]
+    steps = [spec(*shape, color=hue, rotate=206 + i * 7) for i, (shape, hue) in enumerate(zip(shapes, colors))]
+    scenes = G.fit(steps, 1.25)
+    s._add(show.program(bar(H), f"{name(0)}: the dial rings{every}", scenes),
+           scenes=scenes, role=role(0), names=("dial",), lands=[])
     if k == 0:
-        s.hit(H, "HOOK 1, line 1: the A-Knot draws itself in inside thirty beams, green and gold",
-              art.fit_point_budget(brand.knot_partial(0.75, "yellow"), 56) + m.radial(30, ("green", "yellow", "white", "green")), {6: 215},
-              role=role(0), names=("knot",))
         s.pic(H, 1.75, f"{name(0)}: THE RUNNER sprints for a stack of notes", P("runner", 0, ("white", "green"), 150, x=-120) +
               P("cash", 0, ("yellow", "green"), 110, x=150), {9: 150, 11: 40}, role=role(0), names=("runner", "cash"))
+        s.pic(H, 3, "Hook 1: the A-Knot draws itself in inside green rays",
+              art.fit_point_budget(brand.knot_partial(0.75, "yellow"), 30) + m.rays_round(8, "green", 260, 335),
+              {6: 215}, names=("knot",))
     else:
-        s.hit(H, f"HOOK {k + 1}, line 1: the runner and the notes inside thirty beams" + (", gold and red" if k == 1 else " in every colour: THE RAINBOW AT LAST"),
-              m.radial(30, ("yellow", "red", "yellow", "white") if k == 1 else SIX) + pic("runner", 0, 90, x=-90) + pic("cash", 0, 70, x=110),
-              {6: 215 + 15 * (k - 1)}, role=role(0), names=("runner", "cash"))
         if k == 1:
             s.say(H, 1.75, role(0), -1, name(0), "gold",
                   (f"{name(0)}: the notes fanned out", pic("cash", 1, 220), {11: 110}, ("cash",)), {11: 200},
                   beside=pic("cash", 0, 70, y=200), beside_names=("cash",))
-        else:                                    # the rainbow: no word here, the notes in a wheel of beams turning
+        else:
             s.pic(H, 1.75, f"{name(0)}: the notes fanned out in a wheel of beams of every colour, turning",
                   pic("cash", 1, 160) + m.radial(12, SIX, 335, 210), {6: 175}, role=role(0), names=("cash",))
+        s.pic(H, 3, f"{name(0)}: the runner lunges for the notes{every}",
+              pic("runner", 0, 165, x=-110) + pic("cash", 0, 100, x=140), {9: 175, 11: 40},
+              role=role(0), names=("runner", "cash"))
 
     # line 2 (H+1): running, four sung notes
     tones = hue or SIX[::2]

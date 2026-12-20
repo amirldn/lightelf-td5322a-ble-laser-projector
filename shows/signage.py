@@ -17,6 +17,7 @@ SCENES maps name -> (builder, energy, family); shows/night.py decides when each 
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import dataclass
 
 from lightelf import art
@@ -331,16 +332,29 @@ def chip_lettered(color: str = GOLD):
             return art.combine(*parts, budget=158)
 
 
-def chip_back(color: str = GOLD):
-    """The other side: a band of shark-fin teeth round the year it's for."""
+def _chip_rim():
+    """The band of shark-fin teeth on the back of the chip."""
     teeth = []
     for i in range(14):
         a = math.radians(90 + 360 * i / 14)
         half = math.radians(9)
         root = lambda da: [(R_IN + 8) * math.cos(a + da), (R_IN + 8) * math.sin(a + da)]
         teeth.append([root(-half), [(R_OUT - 12) * math.cos(a + half * 1.5), (R_OUT - 12) * math.sin(a + half * 1.5)], root(half)])
-    return art.combine(pts([art.circle(R_OUT, segments=24)], CHIP), pts(teeth, CHIP, steps=2),
-                       words("2027", color, 105, budget=60, y=0))
+    return art.combine(pts([art.circle(R_OUT, segments=24)], CHIP), pts(teeth, CHIP, steps=2))
+
+
+def chip_back(color: str = GOLD):
+    return art.combine(_chip_rim(), words("2027", color, 105, budget=60, y=0))
+
+
+def guest_chip(name: str):
+    """Fit the inscription inside the circular disc, including the corners of two-line names."""
+    rim = art.combine(_chip_rim(), pts([art.circle(R_IN, segments=20)], CHIP))
+    lines = name.upper().splitlines()
+    budget = art.DRAW_POINT_BUDGET - len(rim)
+    letters = stack(lines, (GOLD,), top=95, gap=190, height=140, budget=budget)
+    radius = max(math.hypot(x, y) for x, y, *_ in letters)
+    return art.combine(rim, art.shift(letters, scale=min(1, (R_IN - 24) / radius)))
 
 
 def chip_small(cx: float = 0, cy: float = 0, r: float = 70, turn: float = 0, color: str = CHIP, mark: str = GOLD):
@@ -389,6 +403,7 @@ def walker(cx: float, stride: int, sign: int = 1, color: str = WAY, s: float = 1
 M = {
     "still": None,
     "coin": {8: 160}, "coin_slow": {8: 138}, "coin_fast": {8: 215},
+    "disc_flip": {7: 175},
     "zoom": {7: 170, 8: 170},
     "wave": {11: 75}, "shake": {11: 230},     # shake: short words only; it tears a long line apart
     "shiver": {11: 140},
@@ -420,7 +435,7 @@ def _march(sign: int, lines: list[str], colors, label: str, hold: float = 5.0, a
     if not sign:
         return [_s(label, stack(lines, colors), "still", hold)]
     run = [_s(f"{label}: chevrons march ({lit}/3)",
-              chevrons(sign, lit, h=165, spacing=200, color=arrows_color[0], lead=arrows_color[1]), hold=0.3)
+              chevrons(sign, lit, h=165, spacing=200, color=arrows_color[0], lead=arrows_color[1]), hold=0.4)
            for lit in (1, 2, 3)]
     words_ = pointed(lines, sign, colors, chevrons(sign, y=-225, h=62, color=arrows_color[0], lead=arrows_color[1]))
     return [*run, _s(f"{label}, over the chevrons", words_, hold=hold)]
@@ -457,49 +472,101 @@ def _where(key: str, sign: int, colors, ctx: Ctx, label: str, arrows_color=(BOAR
 
 # --- the board: scenes ---------------------------------------------------------------------------
 
-def draw_ask(ctx: Ctx) -> list[Step]:
-    """The question, a line a beat, the last one shaking; then the answer with chevrons marching to the board."""
+def _board_end(ctx: Ctx, key: str = "draw_title", march: bool = False) -> list[Step]:
+    """Hold the invitation above a fixed direction, then give each part of the address time to read."""
     sign = board_sign()
+    colors = (BOARD_HI, BOARD)
+    lines = say(key, ctx)
+    label = f"Board: {' '.join(lines)}"
+    if march:
+        steps = _march(sign, lines, colors, label)
+    else:
+        suffix = ", marching chevrons held still" if sign else ""
+        steps = [_s(label + suffix, pointed(lines, sign, colors), hold=6)]
+    for group in pairs(say("draw_where", ctx)):
+        steps.append(_s(f"Board: {' '.join(group)}", pointed(group, sign, colors), hold=4))
+    return steps
+
+
+def draw_still(ctx: Ctx) -> list[Step]:
+    """A quiet opening sign. The portrait and invitation stay still, even the direction is held."""
+    smile = portrait_strokes()[3][1][-1]
+    return [dark(1.5), _s("Board: a pencil finishes the smile", art.combine(portrait(4), pencil(*smile)), hold=4),
+            _s("Board: a finished portrait", portrait(cy=-40), hold=4), *_board_end(ctx)]
+
+
+def draw_trail(ctx: Ctx) -> list[Step]:
+    """A pencil loops back over its own line and finishes the stroke with an arrowhead."""
+    sign = board_sign()
+    path = [[-220 * (sign or 1), -85]]
+    steps = [dark(1.5)]
+    for i in range(1, 41):
+        u = i / 40
+        angle = 2 * math.pi * u
+        x = (sign or 1) * (440 * u - 220 + 132 * math.sin(angle))
+        y = -85 * math.cos(angle)
+        path.append([x, y])
+        if i % 8 == 0:
+            drawing = art.combine(pts([path], BOARD), pencil(x, y, sign or 1))
+            steps.append(_s(f"Board: pencil loop {i // 8}/5", drawing, hold=0.8))
+    if sign:
+        path_tip = pts([chevron(x, y, sign, 100)], BOARD_HI)
+        steps.append(_s("Board: the pencil line points the way", art.combine(pts([path], BOARD), path_tip), hold=2))
+    return [*steps, *_board_end(ctx)]
+
+
+def draw_gallery(ctx: Ctx) -> list[Step]:
+    """Two self-portraits flank a space left for the next guest."""
+    left = portrait(5, -210, 0, 0.58, budget=55)
+    right = portrait(6, 210, 0, 0.58, wink=True, budget=55)
+    question = say("draw_you", ctx)[0]
+    centre = art.shift(line(question, PENCIL, 180, 0, 50), scale=0.28)
+    invite = say("draw_join", ctx)
+    return [dark(1.5), _s("Board: the first sketch", left, hold=1.4),
+            _s("Board: room for one more", art.combine(left, right), hold=1.6),
+            _s(f"Board: {question}", art.combine(left, right, centre), hold=3),
+            _s(f"Board: {' '.join(invite)}", stack(invite, (BOARD_HI, PENCIL)), hold=3),
+            *_board_end(ctx, march=True)]
+
+
+def draw_ask(ctx: Ctx) -> list[Step]:
+    """The question, a line a beat, the last one in yellow; then the answer with chevrons marching to the board."""
     ask = say("draw_ask", ctx)
     beats = _beats(ask[:-1], (BOARD_HI, BOARD), 1.0, label="Board: ")
-    return [dark(1.5), *beats, _s(f"Board: {ask[-1]} (shaking)", big(ask[-1], PENCIL), "shake", 2.6),
-            *_march(sign, say("draw_go", ctx), (BOARD_HI, BOARD), "Board: try it out"),
-            *_where("draw_where", sign, (BOARD_HI, BOARD), ctx, "Board")]
+    return [dark(1.5), *beats, _s(f"Board: {ask[-1]}", big(ask[-1], PENCIL), hold=2.6),
+            *_board_end(ctx, "draw_go", march=True)]
 
 
 def draw_portrait(ctx: Ctx) -> list[Step]:
     """A face draws itself, the pencil on the end of the line; it winks; then it is your turn."""
-    sign = board_sign()
     names = ["a head", "an eye", "two eyes", "a smile", "hair", "a party hat"]
     build = [_s(f"Portrait: the pencil draws {names[n - 1]}", portrait(n, cy=-40, with_pencil=True), hold=0.95)
              for n in (1, 3, 4, 5, 6)]
     return [dark(1.5), *build,
             _s("Portrait: finished, pencil down", portrait(cy=-40), hold=1.6),
             _s("Portrait: it winks", portrait(cy=-40, wink=True), hold=0.6),
-            _s("Portrait: a slow wave through it", portrait(cy=-40), "wave", 5),
-            *_march(sign, say("draw_turn", ctx), (BOARD_HI, BOARD), "Board: your turn"),
-            *_where("draw_where", sign, (BOARD_HI, BOARD), ctx, "Board")]
+            _s("Portrait: your turn", stack(say("draw_turn", ctx)), hold=2.5),
+            *_board_end(ctx, march=True)]
 
 
 def draw_beam(ctx: Ctx) -> list[Step]:
     """For the haze: a sheet of light walks across the room to the board's side and lands on it."""
-    sign = board_sign() or 1
+    sign = board_sign()
+    if not sign:
+        return [dark(1.5), _s("Board: an empty easel", easel(1, x=0, face=False), hold=2),
+                _s("Board: a doodle on it", easel(1, x=0), hold=3), *_board_end(ctx)]
     xs = [-300, -200, -90, 30, 150, 250, 310]
     sweep = [_s(f"Board: a sheet of light steps across ({n + 1}/{len(xs)})", sheet(sign * x), hold=0.42)
              for n, x in enumerate(xs)]
-    title = art.shift(stack(say("draw_title", ctx), (BOARD_HI, BOARD), budget=78), dx=-sign * 105, scale=0.66)
     return [dark(1.5), *sweep,
             _s("Board: the sheet lands and flashes white", sheet(sign * 310, BOARD_HI), hold=0.5),
             _s("Board: the board appears where it landed", easel(sign, face=False), hold=1.0),
             _s("Board: a doodle appears on it", easel(sign), hold=1.6),
-            _s("Board: DRAW YOURSELF beside it", art.combine(title, easel(sign)), hold=6),
-            *(_where("draw_where", board_sign(), (BOARD_HI, BOARD), ctx, "Board")
-              or _march(board_sign(), say("draw_go", ctx), (BOARD_HI, BOARD), "Board: try it out"))]
+            *_board_end(ctx)]
 
 
 def draw_frame(ctx: Ctx) -> list[Step]:
     """An empty picture frame asks YOU?; a scribble fills it and turns into a face; the frame points the way."""
-    sign = board_sign()
     box = lambda: pts([[[-215, -285], [-215, 285], [215, 285], [215, -285], [-215, -285]]], BOARD_HI, steps=4)
     you = art.shift(words(say("draw_you", ctx)[0], PENCIL, 150, budget=60), scale=0.5)
     face = lambda **kw: art.combine(box(), portrait(cy=-45, s=0.78, budget=120, **kw))
@@ -509,8 +576,7 @@ def draw_frame(ctx: Ctx) -> list[Step]:
             _s("Board: the scribble is a face", face(), hold=1.8),
             _s("Board: it winks", face(wink=True), hold=0.6),
             _s("Board: the framed face, turning like a sign", face(), "coin_slow", 4.5),
-            *_march(sign, say("draw_title", ctx), (BOARD_HI, BOARD), "Board: draw yourself"),
-            *_where("draw_where", sign, (BOARD_HI, BOARD), ctx, "Board")]
+            *_board_end(ctx, march=True)]
 
 
 # --- the chip: scenes ------------------------------------------------------------------------------
@@ -552,6 +618,28 @@ def chip_flip(ctx: Ctx) -> list[Step]:
     """The chip itself, front and back, then whose it is and where it waits."""
     return [dark(1.5), *_flip(), *_beats(say("chip_name", ctx), CHIP_TEXT, 1.2, label="Chip: "),
             *_roll(_chip_sign()), *_chip_way(ctx)]
+
+
+CHIPS_PER_ROUND = 6
+
+
+def chip_names() -> list[str]:
+    """Keep printed line breaks, ignoring blank labels and duplicate print runs."""
+    labels = ("\n".join(line.strip() for line in name.splitlines() if line.strip()) for name in settings.CHIP_NAMES)
+    return list(dict.fromkeys(label for label in labels if label))
+
+
+def chip_spinner(ctx: Ctx, names=None) -> list[Step]:
+    """Flip the palm face between still, upright name reveals. Only the points carry guest names."""
+    if names is None:  # standalone preview or library call
+        roster = chip_names()
+        names = random.sample(roster, min(len(roster), CHIPS_PER_ROUND))
+    face = chip_front()
+    steps = [dark(1.5), _s("Chip: palm face", face, hold=1.6)]
+    for name in names or ("2027",):
+        steps.append(_s("Chip: disc flips", face, "disc_flip", 2.0))
+        steps.append(_s("Chip: disc settles", guest_chip(name), hold=3.2))
+    return [*steps, *_chip_way(ctx)]
 
 
 def chip_door(ctx: Ctx) -> list[Step]:
@@ -605,7 +693,11 @@ SCENES = {  # name -> (builder, energy, family)
     "draw_portrait": (draw_portrait, 2, "draw"),
     "draw_beam": (draw_beam, 2, "draw"),
     "draw_frame": (draw_frame, 2, "draw"),
+    "draw_still": (draw_still, 1, "draw"),
+    "draw_trail": (draw_trail, 2, "draw"),
+    "draw_gallery": (draw_gallery, 2, "draw"),
     "chip_flip": (chip_flip, 2, "chip"),
+    "chip_spinner": (chip_spinner, 2, "chip"),
     "chip_door": (chip_door, 2, "chip"),
     "chip_forgot": (chip_forgot, 3, "chip"),
     "chip_exit": (chip_exit, 2, "chip"),

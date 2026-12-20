@@ -40,7 +40,7 @@ track is named for the producer's tag: the drums. The words are Spanish, so (the
 English) no lyric words go on the wall: the story is told in pictures, beams and the motif, and the only words are
 the title's, DRUMS, which the tag says, and the credits.
   * THE MOTIF is a KICK DRUM with the A-Knot on its front skin, like a band's name on a bass drum. The intro's one
-    beam becomes the A-Knot, which becomes the drum's skin (bar 6). Every drop lands on it, bigger each time: the
+    beam becomes the A-Knot, which becomes the drum's skin (bar 6). A full-size beam kick opens each drop, then the drum returns bigger each time: the
     kick drum in twelve beams, gold and blue (drop 1); the whole kit in sixteen, red and gold (drop 2); the kick
     throwing rings of sound in sixteen, blue and red (drop 3); the whole kit in the three colours of the flag in
     twenty (drop 4); at the peak the kick drum in every colour, the A-Knot on its skin, in twenty-four beams. At
@@ -139,7 +139,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (154, "credits")]
 DROPS = (32, 48, 104, 120, 136)              # bars whose downbeat lands out of the dark
 PEAK = 136                                   # the rainbow waits for this bar
-BLACKOUT = 0.72
+BLACKOUT = 1.05  # leaves room for the mode switch and a four-step Program after the blackout
 HAZE_ODDS = 1 / 3                            # each drop gets a haze sweep between its pictures on this chance
 HAZE_BARS = (80, 88)                         # the haze section: beams in the haze, no picture
 
@@ -378,8 +378,8 @@ SLACK = 13                                   # points: a tenth of a second spare
 class Score(motion.Score):
     """The cue list being written (motion.Score), plus Famous's four moves: every picture is ONE frame, whole on its
     moment (`pic`), thinned to the room the wire has since the cue before; beams (`lit`) and risers (`rise`) only
-    if they can be sent in time; a drop's downbeat (`hit`) out of a blackout cue, or a frame dark first when there
-    is no room for one. Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
+    if they can be sent in time; a drop's downbeat (`hit`) as a Program burst out of a blackout cue.
+    Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
 
     def __init__(self, table: list[Slot]) -> None:
         super().__init__(G, bar, BLACKOUT)
@@ -443,7 +443,7 @@ class Score(motion.Score):
         """Beams on bar n + beat: `specs` a beam pattern (motion's), ("points", points, motion) for drawn beams, or
         (look id, colours[, motion]) for a library look."""
         if isinstance(specs, tuple) and specs[0] == "points":
-            return self.pic(n, beat, label, specs[1], specs[2])
+            return self.pic(n, beat, label, specs[1], specs[2], names=specs[3] if len(specs) > 3 else ())
         if isinstance(specs, tuple) and isinstance(specs[0], str):
             return self.look(n, beat, specs[0], label, beats, motion_=specs[2] if len(specs) > 2 else None, colors=specs[1])
         return self.lit(n, label, specs, beats, beat)
@@ -457,19 +457,10 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:                                       # dark lead inside the frame, keeping a tenth of a second spare
-            points = motion.hard_fit(points, self.room(at) - 5)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (self.room(at) - 5 - len(points)) / motion.WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int, label: str, specs: list[tuple]) -> None:
+        """Punch on the kick with four eighths. A drawn drum here would start tracing up to 1.25 s early."""
+        self.dark(bar(n) - BLACKOUT, f"blackout before bar {n}")
+        self.beams(n, label, specs[:4], 2)
 
     def chop(self, role: str, what: str, points, motion_, names: tuple, beams: tuple | None) -> None:
         """A chop of the tag: its picture whole on the chop, then `beams` (label, a drawn look) two beats later, which
@@ -700,14 +691,14 @@ def _spun(pic: tuple, hue: tuple) -> tuple:
 
 
 def _drop1(s: Score) -> None:
-    """Bars 32-47: DROP 1, the hook, gold and blue. THE KICK DRUM, the A-Knot on its skin, in twelve beams on the
-    downbeat; two pictures a line; the kick's punching beams and library looks between; the A-Knot down a tunnel of
+    """Bars 32-47: DROP 1, the hook, gold and blue. THE KICK DRUM, the A-Knot on its skin, in twelve beams after the
+    first vocal pictures; two pictures a line; the kick's punching beams and library looks between; the A-Knot down a tunnel of
     rings (a drum seen down its shell); DRUMS on a drum's rim; the roll into drop 2."""
     m = motion
     hue = ("yellow", "blue")
-    s.hit(32, "DROP 1: THE KICK DRUM, the A-Knot on its skin, in twelve beams, gold and blue",
-          branded(1, hue, 170, "white") + m.radial(12, hue, 335, 235), {6: 170}, names=("kick_drum", "knot"))
-    beams = [("Drop 1: THE KICK, a twelve-point star punching on every beat, gold and blue", kick(m.STAR12, GOLD, BLUE, 1)),
+    s.hit(32, "Drop 1: THE KICK, a twelve-point star punching on every beat, gold and blue", kick(m.STAR12, GOLD, BLUE, 1))
+    beams = [("DROP 1: THE KICK DRUM, the A-Knot on its skin, in twelve beams, gold and blue",
+              ("points", branded(1, hue, 170, "white") + m.radial(12, hue, 335, 235), {6: 170}, ("kick_drum", "knot"))),
              ("Drop 1: a star exploding from a point, then clicking round", ("reel:star_burst", hue)),
              ("Drop 1: a cross turning into a star, gold and blue", ("seq:cross_to_star", hue))]
     more = [("Drop 1: a spirograph of light tumbling, gold", ("geo:spirograph_7_2", ("yellow", "blue"))),
@@ -729,10 +720,10 @@ def _drop2(s: Score) -> None:
     room between the pictures; flat out from bar 64 in red and white; the tail as the bass goes."""
     m = motion
     hue = ("red", "yellow")
-    s.hit(48, "DROP 2: THE KIT, the snare and crash hit, in sixteen beams, red and gold",
+    s.hit(48, "Drop 2: THE KICK, a seven-point star punching on every beat, red and gold", kick(m.STAR7, RED, GOLD, 0))
+    s.pic(48, 3, "DROP 2: THE KIT, the snare and crash hit, in sixteen beams, red and gold",
           P("drum_kit", 1, hue, 260) + m.radial(16, hue, 335, 250), {8: 170}, names=("drum_kit",))
-    s.run(48, "Drop 2: THE KICK, a seven-point star punching on every beat, red and gold", kick(m.STAR7, RED, GOLD, 0), 2.0, beat=3)
-    s.run(49, "Drop 2: a starburst rushing at you, hyperspace", ("seq:warp", hue), 3.0, beat=1)
+    s.run(49, "Drop 2: a starburst rushing at you, hyperspace", ("seq:warp", hue), 2.5, beat=1.5)
     s.groove(50, ("Drop 2: the sticks strike, the marks of the hit, in a ring of rays", halo(P("drumsticks", 2, hue, 190), "yellow"), {6: 175}, ("drumsticks",)),
              ("Drop 2: rings rushing outwards, two a beat", ("reel:tunnel", hue)),
              ("Drop 2: THE KICK, a pentagon punching, gold and red", kick(m.PENTAGON, GOLD, RED, 1)))
@@ -852,9 +843,9 @@ def _drop3(s: Score) -> None:
     skin, in sixteen beams; the hook's pictures a step on; the roll into drop 4."""
     m = motion
     hue = ("blue", "red")
-    s.hit(104, "DROP 3: THE KICK DRUM throwing rings of sound, the A-Knot on its skin, in sixteen beams, blue and red",
-          branded(3, hue, 150, "white") + m.radial(16, hue, 335, 255), {6: 180}, names=("kick_drum", "knot"))
-    beams = [("Drop 3: THE KICK, a star punching on every beat, blue and red", kick(m.STAR12, BLUE, RED, 2)),
+    s.hit(104, "Drop 3: THE KICK, a star punching on every beat, blue and red", kick(m.STAR12, BLUE, RED, 2))
+    beams = [("DROP 3: THE KICK DRUM throwing rings of sound, the A-Knot on its skin, in sixteen beams, blue and red",
+              ("points", branded(3, hue, 150, "white") + m.radial(16, hue, 335, 255), {6: 180}, ("kick_drum", "knot"))),
              ("Drop 3: the roll, the stars rattling on the sixteenths, blue and red", roll(m.STAR12, BLUE, RED, 1)),
              ("Drop 3: THE KICK, a seven-point star punching, red and blue", kick(m.STAR7, RED, BLUE, 1))]
     more = [("Drop 3: a rose of light, tumbling, blue", ("geo:rose_3", ("blue", "red"), {7: 160, 8: 205})),
@@ -873,10 +864,10 @@ def _drop4(s: Score) -> None:
     into the peak."""
     m = motion
     flag = ("yellow", "blue", "red")
-    s.hit(120, "DROP 4: THE KIT in twenty beams, the flag's gold, blue and red",
+    s.hit(120, "Drop 4: THE KICK, a twelve-point star punching, gold and blue", kick(m.STAR12, GOLD, BLUE, 0))
+    s.pic(120, 3, "DROP 4: THE KIT in twenty beams, the flag's gold, blue and red",
           P("drum_kit", 1, ("yellow", "red"), 260) + m.radial(20, flag, 335, 255), {8: 175}, names=("drum_kit",))
-    s.run(120, "Drop 4: THE KICK, a twelve-point star punching, gold and blue", kick(m.STAR12, GOLD, BLUE, 0), 2.0, beat=3)
-    s.run(121, "Drop 4: a starburst rushing at you, gold", ("seq:warp", ("yellow", "red")), 3.0, beat=1)
+    s.run(121, "Drop 4: a starburst rushing at you, gold", ("seq:warp", ("yellow", "red")), 2.5, beat=1.5)
     s.groove(122, ("Drop 4: the A-Knot in a gradient, a wave through it, spinning", ("logo:knot_gradient", ("yellow", "red"), {11: 120, 6: 175})),
              ("Drop 4: octagons rushing at you, blue and red", ("reel:gate_rush", ("blue", "red"))),
              ("Drop 4: THE KICK, a pentagon punching, red and gold", kick(m.PENTAGON, RED, GOLD, 2)))
@@ -907,10 +898,10 @@ def _peak(s: Score) -> None:
     rainbow crosses, fans and curtains; DRUMS in every colour; the A-Knot in every colour; the kit, the sticks and
     the dancer in every colour; then it thins."""
     m = motion
-    s.hit(136, "THE RAINBOW AT LAST: THE KICK DRUM in every colour, the A-Knot on its skin, in twenty-four beams",
+    s.hit(136, "Peak: rainbow kick, colour chase", m.rainbow(lambda a, b, k: kick(m.STAR12, a, b, k), 1))
+    s.run(136, "Peak: a cross in a new colour every beat", ("reel:rainbow_cross", SIX), 2.0, beat=2)
+    s.pic(137, 2, "THE RAINBOW AT LAST: THE KICK DRUM in every colour, the A-Knot on its skin, in twenty-four beams",
           branded(1, SIX, 150, "white", each=True) + m.radial(24, SIX, 335, 250), {6: 200}, names=("kick_drum", "knot"))
-    s.run(136, "Peak: a cross in a new colour every beat", ("reel:rainbow_cross", SIX), 2.0, beat=3)
-    s.run(137, "Peak: THE KICK, every colour, the colour chase running", m.rainbow(lambda a, b, k: kick(m.STAR12, a, b, k), 1), 3.0, beat=1)
     pts, mo, how = the_word(4, s.room(bar(138)) - SLACK)
     cue = s.groove(138, (f"Peak: '{WORD}' {how}", pts, mo, ()),
                    ("Peak: the fan thrown over on the beat, every colour", ("reel:rainbow_fan", SIX)),

@@ -186,11 +186,12 @@ class Drops(unittest.TestCase):
         for n in song.DROPS:
             i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
             drop, before = SUNG[i], SUNG[i - 1]
-            self.assertEqual(drop.kind, show.FRAME, f"bar {n}")
-            if n in (32, 80):
-                self.assertEqual(before.kind, show.BLACKOUT, f"bar {n}")
-                self.assertGreaterEqual(drop.at - drop.seconds - before.at, song.BLACKOUT - 0.05, f"bar {n}")
-            else:
+            self.assertTrue(show.is_program(drop))
+            self.assertEqual(before.kind, show.BLACKOUT)
+            self.assertAlmostEqual(drop.at - before.at, 1.05)
+            if n in (48, 96):
+                before = SUNG[i - 2]
+                self.assertGreater(SUNG[i - 1].send_start - before.at, 0.65)
                 self.assertEqual(getattr(before, "role", None), {48: "c0", 96: "r0"}[n], f"bar {n}")
                 self.assertEqual(before.text, song.WORD, f"bar {n}")
                 self.assertAlmostEqual(before.at, bar(n - 1), places=6)
@@ -202,7 +203,7 @@ class Drops(unittest.TestCase):
 
     def test_the_motif_comes_back_every_time_and_escalates_to_the_rainbow(self):
         crest = lambda c: c.kind == show.FRAME and "hero_crest" in getattr(c, "names", ())
-        hits = [next(c for c in SUNG if crest(c) and bar(n) - 0.01 <= c.at < bar(n + 1)) for n in song.MOTIF]
+        hits = [next(c for c in SUNG if crest(c) and bar(n) - 0.01 <= c.at < bar(n + (1.5 if n == 80 else 1))) for n in song.MOTIF]
         looks = [(tuple(sorted(colours(c))), len(c.points) // 8, c.label) for c in hits]
         self.assertEqual(len(set(looks)), len(looks))
         drops = [hits[song.MOTIF.index(n)] for n in (32, 80, 96)]           # in the drops, in beams, the rainbow last
@@ -258,7 +259,8 @@ class Sung(unittest.TestCase):
                     self.assertAlmostEqual(mine[0].at, bar(int(slot.bar)), places=6, msg=role)
                     self.assertLessEqual(onset - mine[0].at, 1.5 * BEAT, role)
                     nxt = cues[cues.index(mine[0]) + 1]
-                    self.assertGreater(nxt.at, onset + 0.25, role)                  # still up while the call starts
+                    self.assertGreater(nxt.at, onset + 0.25, role)
+                    self.assertGreater(nxt.send_start, onset, role)                  # still up while the call starts
                     continue
                 self.assertTrue(any(abs(c.at - onset) < 0.01 and (c.names or getattr(c, "text", None)) for c in mine), role)
                 for cue in mine:

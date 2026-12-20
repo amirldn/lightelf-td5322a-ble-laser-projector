@@ -1,8 +1,15 @@
-# All-night set list (18:00 → 05:00): agreed design
+# All-night laser set (21:30–05:00)
 
 Co-designed by two Claude agents (plan/curation + engine/runtime) after a critique round.
 This file is the contract between `shows/night.py` (the plan) and `lightelf/live.py`
 (the runtime). Change it before changing either side.
+
+## Opening and ramp
+
+- The connected projector stays off until 21:30. The wake-up opens with EPILEPSY WARNING and one blink, then a dark beat, a sparse line and a breathing cone. The wall-only version assembles the knot in place of those two haze looks.
+- The welcome opens with YOU HAVE FOUND YOURSELF, the configured party title and year, then a thank-you. A dark beat leads into the large A-Knot and the host's explanation. The party messages and optional parrot card lead into the later shows and countdown teaser. A small A-Knot hands back to quiet ambience at 21:32.
+- Until 22:30, long blue and cyan haze cues alternate with a small still or gently animated A-Knot. Draw Yourself signs lead this hour. Spotify audio can play throughout, with the first poll for synced visuals at 22:30.
+- From 22:30 the ambient rotation starts at energy 2–3. The 23:00 phase opens the full pre-midnight range of 3–5. A Line title card can appear on the first Line effect if the projector was last left in another family.
 
 ## Decisions
 
@@ -17,7 +24,7 @@ This file is the contract between `shows/night.py` (the plan) and `lightelf/live
 | Determinism | Dry run walks the same seeded generator with no overrides ⇒ identical to an un-overridden night. After the first live override the night diverges by design. | Previewable, yet live. |
 | Reserved looks | The countdown's signature effects (christmas 2/3/41/43, line 19/48, animation 23/35) are tagged `reserved`: excluded from 23:00 until after the countdown; HNY (christmas 43) is `not_before 00:00`. | Midnight must feel new; HNY at 22:00 would be a disaster. |
 | Transitions | Phase change = 2–3 s blackout beat → logo sting → new phase's opening set piece. | "Blackout, hit, expand" at night scale. |
-| Countdown fit | New "gather" phase 23:50–23:57 (low energy, cool) with anchors at 23:50 "10 MIN" and 23:55 "5 MIN". Countdown block locked from 15 s before its first send to +120 s after its last cue (the sparkles run on). | A peak → warm-static jump reads as a fault. |
+| Countdown fit | New "gather" phase 23:50–23:57 (low energy, cool) with anchors at 23:50 "10 MIN" and 23:55 "5 MIN". Countdown locked from 15 s before its first send through 00:04:23. The optional Eagle Rock handover shares the clock and runs independently of the laser link. | A peak → warm-static jump reads as a fault. |
 | Clock | `time.monotonic()` on macOS stops during sleep and isn't NTP-disciplined. Resync wall clock before every soft cue / every 60 s idle; warn on jumps > 0.5 s; final sntp + resync at T-4:00; never resync inside a lock window. Run under `caffeinate -dims -w <pid>`, on AC power, lid open, Do Not Disturb on. | ±0.2–1 s drift over 6 h, unbounded if the Mac sleeps. |
 | Link health | Heartbeat `laser.query()` every ~60 s in idle gaps (never within 3 s of a hard cue), plus one at T-3:45. Reconnect with backoff; after ~5 identical tracebacks stop looping and say so loudly. | Unacked writes hide a dead link until the next send. |
 | Hardware rest | Dark rests during dinner/speeches; cap heavy-motion frames per hour. | 11 h of galvo motion on a consumer unit. |
@@ -81,7 +88,7 @@ def fits_before(cue, now, next_hard) -> bool
   and our own beam frames in `shows/beams.py` (light sheets, fans, cones, tunnels, dot-beams).
 * Every :30 moment is a haze showcase (`haze_calm` / `haze_sweep` / `beam_storm`); "go big" injects `beam_storm`.
 * Brand looks live in `shows/brand.py` (logo sting, signature reveal, viewfinder, offset-print echo, badge,
-  ticker, NYE/FLAT/PARTY stack, year lockups). No static tree/safari drawings and no Christmas-themed effects (user).
+  ticker, NYE/PARTY stack, year lockups). No static tree/safari drawings and no Christmas-themed effects (user).
 * **Safety:** beams must pass above head height. Tilt the projector up at the ceiling or a high wall; never let
   sheets, fans or dot beams cross faces.
 * Hard cues carry `hold`; the countdown's cues are marked hard with holds = gap to their next cue (last: 120 s).
@@ -154,7 +161,7 @@ Deviations from / additions to the interface above, as built in `lightelf/live.p
 * Webcam stills of all 65 animated graphics (picker/program/, not published). Names in shows/program_picks.json.
 * **Night rehearsal (tools.night --send --at 21:27, 5.5 min):** Line effects, Program looks and our frames mixed
   freely with no title card at any change. Dots group dropped (too faint).
-* Night plan now: Line effects + 63 Program looks + our frames; the only family change is the 17:58 prime.
+* Line effects, Program looks and drawn frames share the night. The quiet opening uses drawn frames.
 
 ## Version 2: scenes, energy waves, the ring (2026-12-18)
 
@@ -195,20 +202,26 @@ The host wants wayfinding "every now and then": to the **draw-yourself board** a
 * **Soft, scheduled, never hard.** `night.SIGNS` is a list of (time, scene). When a slot comes due and the queue is
   empty, the plan queues that scene, provided the whole of it fits before the next hard cue (otherwise it waits;
   after 8 minutes it is dropped). So signage cannot displace an anchor and cannot enter the countdown's lock
-  (23:49:45 → 00:05:52). Signage scenes are registered in `scenes.SCENES` with kind `sign`, which no phase lists,
+  (23:49:45 → 00:04:23). Signage scenes are registered in `scenes.SCENES` with kind `sign`, which no phase lists,
   so they are validated and previewed with everything else but only ever play at their own times.
 * **Where in the wave.** Slots sit at :07, :22, :37, :52: the trough between two quarter-hour moments, so a sign
   never competes with a crest, and the energy wave carries on as if it had not happened.
-* **Cadence** (23 scenes of 30–40 s in 11 hours, about one every 30 minutes, no scene twice within ~90 minutes):
+* **Cadence** (20 regular signs after 21:30, plus six guest rounds when a chip roster is set)
 
   | When | What |
   |---|---|
-  | 18:37 → 23:37 | The board, seven times. |
-  | 20:37, 22:37 | The chip is introduced twice while everyone is still here. |
+  | 21:37, 21:52, 22:07, 22:52, 23:37 | Draw Yourself, starting with the still sign and a pencil portrait. Later versions include the pencil trail and sweeping beam. |
+  | 22:37 | A chip rolls out of a doorway. |
+  | 22:22, 23:22, 00:37, 01:52, 02:52, 03:22 | Guest chip spinner, up to six names per round. |
   | 00:22 | The chip again, once the celebration is over. |
   | 01:07 → 04:22 | Chips every half hour as people start to leave; the board three more times (01:22, 02:22, 03:07). |
   | 04:37, 04:47, 04:54 | Last calls: "DON'T LEAVE WITHOUT YOUR CHIP", the exit sign, the last call again. |
 
+* **Guest chip spinner.** Set `CHIP_NAMES` in the ignored `shows/settings_local.py` to the labels on the discs.
+  Use `\n` for a two-line label. After a dark beat the palm chip flips about its horizontal axis and stops
+  on each gold name, then the collection directions appear. The night seed shuffles the names separately
+  from other scenes. Scheduled plays and `s chip_spinner` share the same order and finish the roster before
+  starting a new shuffle. With no names, manual playback shows the year and the extra slots are omitted.
 * **Two visual languages**, because both places may be on the same side. The board is cyan and white, drawn by
   a yellow pencil (a face that draws itself and winks, a scribble, an empty frame asking "YOU?", an easel).
   The chip is a green disc with gold lettering, and its way out is a door (exit-sign green, a walking figure). Signage keeps these colours in

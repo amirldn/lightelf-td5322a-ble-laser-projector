@@ -6,6 +6,7 @@ lyrics page at music/dayjob-lyrics.txt, also ignored: see shows/lyrics.py). What
 THE GRID. 134.0 BPM, the first downbeat at 0.472 s, so bar n starts at 0.472 + 1.79104 n seconds. The kick grid
 (tools.beatgrid, told ~134: it guessed 89, two thirds of it) puts the first beat at 0.024 s and the tempo at 134.002;
 the analyser agrees (133.996) and starts its bars a beat later, at 0.471. That beat is right: both drops land on it.
+The later club and peak returns have a distinct pickup kick one beat BEFORE bars 56 and 64.
 The sub bass of drop 1 comes in at 13.01 s and the sub of drop 2 at 88.23 s, exactly on bars 7 and 49 of this grid,
 and the bar before drop 2 is silent after its first beat; the outro's sub goes out on bar 71, beat 3. The beat is a
 two-step (a kick on beat 4 and the "and" of 2, the clap on 1 and 3 of these bars), so the kick alone would have put
@@ -32,7 +33,7 @@ THE SONG, as whole bars (a bass-house track built on a rap sample: the hook chop
 THE STORY the pictures tell: a working day, clocking off, the night out, and the alarm at dawn.
   * Intro: the office at nine (the motif reads 09:00 in strip-light white), the hook a knowing look, a light bulb
     coming on, the mask of someone acting; the A-Knot drawing itself in as the clock runs down.
-  * Drop 1 is clocking off: the clock hits 17:00 on the first beat of the drop, gold; the verse scored literally (the
+  * Drop 1 is clocking off: the dial flashes first, then 17:00 on the verse pickup; the verse scored literally (the
     clock for the time, a dizzy head, a turbine spinning, a crowd of people, the mask of tragedy).
   * The groove is rush hour and the cubicle: the projector's own 3D cube, a car in the traffic, the turbine again,
     the clock spinning in red rays, a pay packet, an hourglass running out.
@@ -40,7 +41,7 @@ THE STORY the pictures tell: a working day, clocking off, the night out, and the
     the clock at midnight, a dancer, the mirror ball.
   * The breakdown and drop 2's stutter are the night bus through the haze: TEN BARS (46-55) with no picture at all,
     only beams in the air (a harp sweeping, a cone breathing, a portal turning, a riser into a dark gap, then on
-    the drop fans from both corners, the haze sweep (a storm of helices), a corridor, searchlights, a corkscrew, a
+    the drop a windmill splits into blue planes, the haze sweep (a storm of helices), a corridor, searchlights, a corkscrew, a
     gate).
   * Drop 2 is the club: the motif at midnight with the A-Knot at its heart, a star of beams spinning, dancers, the
     A-Knot in a hexagon, the MC on the mic; from bar 64 THE RAINBOW: the motif in every colour in thirty beams, the turbine, the A-Knot.
@@ -119,7 +120,7 @@ PEAK = 64                                    # the rainbow waits for this bar
 HAZE_BARS = (46, 56)                         # the breakdown and the stutter, given over to beams in the haze
 HAZE_ODDS = 1 / 3                            # the chance that a drop gets a haze sweep between its pictures
 BLACKOUT = 0.72
-DROP_DARK = 0.32                             # the dark at the head of a drop's first frame
+DROP_BEAT = {7: 0, 49: 0, 56: -1, 64: -1}    # the repeated bass pickup precedes the clap
 WORD = TITLE                                 # the title, our own word
 OWN_WORDS = (WORD,)                          # plus CREDITS
 FONT = "Futural"                             # every word of the page: the plain sans of a time card
@@ -320,7 +321,7 @@ SWEEPS = {7: ("haze:beam_sweep", ("yellow", "white")), 49: ("haze:helix_storm", 
 HAZE_SECTION = (
     (46, 0, "haze:harp_sweep", "a harp of beams sweeping side to side", ("blue", "cyan"), 4),
     (47, 0, "haze:breathing_cone", "a cone of light breathing", ("blue", "white"), 3),
-    (47, 3, "haze:portal", "a portal turning, the bar falling silent", ("white", "blue"), 3),
+    (47, 1.5, "haze:portal", "a portal turning, the bar falling silent", ("white", "blue"), 3),
     (49, 3, "haze:helix_storm", "THE HAZE SWEEP: a storm of helices, the stutter", ("blue", "white"), 5),
     (51, 0, "haze:triangle_corridor", "a corridor of light swinging", ("blue", "white", "cyan"), 4),
     (52, 0, "haze:searchlights", "searchlights crossing through the gap", ("white", "cyan"), 4),
@@ -486,15 +487,12 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, names: tuple = ()) -> show.Cue:
-        """The downbeat a drop lands on: the frame is dark first (up to DROP_DARK) and whole exactly on the
-        downbeat. A look too big for the room it has is noted in `missed`."""
-        room = self.room(bar(n))
-        if room < 0.8 * len(points):
-            self.missed.append(f"{where(bar(n))}: {label} ({len(points)} points, room for {room})")
-        cue = self.slam(n, label, points, motion_, dark=DROP_DARK)
-        cue.lands, cue.names = [(bar(n), len(cue.points) - 1, "whole")], names
-        return cue
+    def hit(self, n: int, label: str, steps: list[tuple], beats: float) -> None:
+        """Load the clockwork in darkness, then switch on at the kick. Keep the rap on its own grid."""
+        at = bar(n, DROP_BEAT[n])
+        self.dark(at - (1.06 if n == 7 else 1.16), f"Blackout before bar {n}")
+        scenes = G.fit(steps, beats)
+        self._add(show.program(at, label, scenes), scenes=scenes)
 
     def say(self, role: str, index: int, what: str, treat, fallback) -> show.Cue | None:
         """Word `index` of the line sung at `role`, on its measured onset, dressed by `treat(word, room)` ->
@@ -631,10 +629,12 @@ def beams_after(s: Score, n: int, at: float, beats: float, label: str, specs, co
 
 
 def _drop1(s: Score) -> None:
-    """Bars 7-15: drop 1, clocking off: gold and white. The motif hits 17:00 on the downbeat; each verse line gets
+    """Bars 7-15: drop 1, clocking off: gold and white. The dial opens on the downbeat; each verse line gets
     its picture (and its word) on its onset, six beats apart, beams in the three beats between."""
     m = motion
-    s.hit(7, "DROP 1: sixteen beams, gold and white, spinning", m.radial(16, ("yellow", "white")), {6: 220})
+    s.hit(7, "DROP 1: clock face to spinning hands, gold and white",
+          [spec(m.STAR_RING, "arcs", color=WHITE, rotate=204), spec(m.CROSS, color=GOLD, rotate=232),
+           spec(m.STAR12, color=WHITE, rotate=215), spec(m.PINWHEEL, color=GOLD, rotate=227)], 1.5)
     beams = (
         ("Drop 1: an eight-point star flipping over, gold and white", "geo:star_8_3", ("yellow", "white")),
         ("Drop 1: the clock's hands: a cross clicking round, gold and white", busy(m.cross_click(GOLD, WHITE, 1))[:12]),
@@ -707,17 +707,19 @@ def _city(s: Score) -> None:
 
 def _haze(s: Score) -> None:
     """Bars 46-55: the night bus through the haze, blue and white: no picture for ten bars, only beams in the air:
-    the breakdown slow, a riser into a dark gap, drop 2 landing as a fan of beams from both corners, the stutter."""
+    the breakdown slow, a riser into a dark gap, drop 2 landing as a windmill of white blades, the stutter."""
     for n, beat, look_id, what, hue, beats in HAZE_SECTION[:3]:
         s.look(n, beat, look_id, f"The haze: {what}", beats, colors=hue)
     s.rise(48, "Riser: four beams strobing faster and faster, blue and white",
-           lambda i: spec(motion.STAR4, color=(BLUE, WHITE)[i % 2], rotate=200, zoom=200), 1.8, 0.2, 0.1, beat=1.5)
-    s.hit(49, "DROP 2, in the haze: fans of beams from both bottom corners, crossing, blue and white",
-          motion.corner_fans(5, ("blue", "white", "cyan"), 1.0), {11: 120, 9: 140}, names=())
+           lambda i: spec(motion.STAR4, color=(BLUE, WHITE)[i % 2], rotate=200, zoom=200), 1.8, 0.2, 0.1, beat=0.3)
+    s.hit(49, "DROP 2: white blades into crossing blue planes",
+          [spec(pic, color=hue, rotate=210 + k * 6) for k, (pic, hue) in enumerate(
+              ((motion.WEDGES, WHITE), (motion.FAN5, BLUE), (motion.X, CYAN),
+               (motion.RAILS, WHITE), (motion.FAN5, CYAN), (motion.BLADES, BLUE)))], 2)
     for n, beat, look_id, what, hue, beats in HAZE_SECTION[3:]:
         s.look(n, beat, look_id, f"The haze, the stutter: {what}", beats, colors=hue)
     s.rise(55, "Riser: the star strobing, faster, violet and white",
-           lambda i: spec(motion.STAR8, color=(VIOLET, WHITE)[i % 2], rotate=(64 - 6 * i) % 65, zoom=225), 3, 0.25, 0.1)
+           lambda i: spec(motion.STAR8, color=(VIOLET, WHITE)[i % 2], rotate=(64 - 6 * i) % 65, zoom=225), 3, 0.25, 0.1, beat=-1)
 
 
 def knot_in_clock(colours=("purple", "white", "red")) -> list[list[int]]:
@@ -730,9 +732,13 @@ def _club(s: Score) -> None:
     """Bars 56-63: drop 2 in the club, violet, red and white: the motif at midnight round the A-Knot, a flower
     clock, dancers, the A-Knot in a hexagon, the MC on the mic; a riser into the peak."""
     m = motion
-    s.hit(56, "DROP 2: THE MOTIF at midnight round the A-Knot, violet and red", knot_in_clock(), {6: 190},
+    s.hit(56, "Club pickup: the dial fractures into violet and red",
+          [spec(pic, group, color=hue, rotate=225) for pic, group, hue in (
+              (m.SAW_RING, "arcs", WHITE), (m.CROSS, "lines", VIOLET), (m.IRIS, "arcs", RED),
+              (m.SHARDS, "lines", WHITE), (m.BLADES, "lines", RED), (m.STAR12, "lines", VIOLET))], 1.5)
+    s.pic(56, 2.5, "DROP 2: THE MOTIF at midnight round the A-Knot, violet and red", knot_in_clock(), {6: 190},
           names=("digital_clock", "knot"))
-    s.look(56, 3, "reel:radial_star", "The club: a star of beams spinning", 4, colors=("purple", "red"))
+    s.look(56, 5, "reel:radial_star", "The club: a star of beams spinning", 4, colors=("purple", "red"))
     s.pic(58, 0, "The club: two dancers, side by side",
           P("dancer", 1, ("purple", "white"), 200, x=-150) + P("dancer", 2, ("red", "white"), 200, x=150), {11: 180}, names=("dancer",))
     s.between(58, "The club: the cross clicking round, violet and red", busy(m.cross_click(VIOLET, RED, 1))[:12],
@@ -743,16 +749,20 @@ def _club(s: Score) -> None:
     s.pic(62, 0, "The club: the MC on the mic, rings of sound", P("microphone", 1, ("white", "purple"), 240), {11: 170},
           names=("microphone",))
     s.rise(63, "Riser: the star strobing, faster and faster, violet and white",
-           lambda i: spec(motion.STAR12, color=(VIOLET, WHITE)[i % 2], rotate=(64 - 6 * i) % 65, zoom=225), 3, 0.25, 0.1, beat=0)
+           lambda i: spec(motion.STAR12, color=(VIOLET, WHITE)[i % 2], rotate=(64 - 6 * i) % 65, zoom=225), 3, 0.25, 0.1, beat=-1)
 
 
 def _peak(s: Score) -> None:
     """Bars 64-71: THE RAINBOW: the motif in every colour in thirty beams, the turbine, the A-Knot in every colour,
     the mirror ball, the dancers; colour cuts into the outro."""
     m, r = motion, motion.rainbow
-    s.hit(64, "THE PEAK: THE MOTIF in every colour, midnight, in thirty beams", R("digital_clock", 2, 150) + m.radial(30, SIX, 335, 240),
+    s.hit(64, "Peak pickup: white turbine to a violet and red countdown",
+          [spec(pic, group, color=hue, rotate=246) for pic, group, hue in (
+              (m.PETALS, "arcs", WHITE), (m.PINWHEEL, "lines", RED), (m.SUN, "arcs", VIOLET),
+              (m.STAR12, "lines", WHITE), (m.WEDGES, "lines", VIOLET), (m.SAW_RING, "arcs", RED))], 1.5)
+    s.pic(64, 2.5, "THE PEAK: THE MOTIF in every colour, midnight, in thirty beams", R("digital_clock", 2, 150) + m.radial(30, SIX, 335, 240),
           {6: 220}, names=("digital_clock",))
-    s.lit(64, "Rainbow: four stars chasing in every colour", busy(r(m.star_chase, 1), "twist")[:12], 5, beat=3)
+    s.lit(64, "Rainbow: four stars chasing in every colour", busy(r(m.star_chase, 1), "twist")[:12], 3, beat=5.3)
     s.pic(66, 0, "Rainbow: the turbine in every colour, spinning", R("turbine", 0, 260), {6: 235}, names=("turbine",))
     s.between(66, "Rainbow: pinwheels in every colour", busy(r(m.pinwheel, 1))[:12],
               "Rainbow: a gem of light turning", "geo:gem", sweep=SWEEPS[64] if 64 in HAZE_DROPS else None)

@@ -185,6 +185,14 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
+    def test_the_love_lock_stays_on_the_word_and_beams_answer_the_kick(self):
+        for n, picture in zip(song.DROPS, (motion.CROSS, motion.SUN)):
+            lock = next(c for c in SUNG if abs(c.at - bar(n)) < 0.01)
+            self.assertIn("padlock", lock.names)
+            answer = next(c for c in SUNG if abs(c.at - bar(n, song.DROP_ANSWER_BEAT)) < 0.01)
+            self.assertTrue(show.is_program(answer))
+            self.assertEqual(answer.scenes[1].picture, picture)
+
     def test_every_drop_lands_out_of_the_dark(self):
         for n in song.DROPS:
             i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)

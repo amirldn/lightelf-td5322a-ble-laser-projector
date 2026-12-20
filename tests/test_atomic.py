@@ -170,15 +170,14 @@ class Moves(unittest.TestCase):
 
 class Drops(unittest.TestCase):
     def test_every_drop_lands_out_of_the_dark(self):
-        """A blackout cue before the downbeat, or (where a riser runs right up to it) a frame that is dark first."""
+        """The big change appears on the beat, rather than tracing before it."""
         for n in atomic.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if c.kind == show.FRAME and abs(c.at - bar(n)) < 1e-6)
+            i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
             drop, before = SUNG[i], SUNG[i - 1]
-            if before.kind == show.BLACKOUT:
-                self.assertGreaterEqual(drop.at - drop.seconds - before.at, atomic.BLACKOUT - 0.05, f"bar {n}")
-            else:
-                dark = next(k for k, p in enumerate(drop.points) if p[2]) - 1
-                self.assertGreaterEqual(dark / motion.WIRE, 0.3, f"bar {n}")
+            self.assertTrue(show.is_program(drop), f"bar {n}")
+            self.assertEqual(before.kind, show.BLACKOUT, f"bar {n}")
+            self.assertGreaterEqual(drop.at - before.at, 0.9, f"bar {n}")
+            self.assertTrue(all(scene.channels.get("size", 0) == 0 for scene in drop.scenes))
 
     def test_a_riser_runs_into_every_drop(self):
         for n in atomic.DROPS:
@@ -186,13 +185,13 @@ class Drops(unittest.TestCase):
             self.assertEqual(len(risers), 1, f"bar {n}")
 
     def test_the_atom_comes_back_on_every_chorus_drop_and_bigger_each_time(self):
-        """Drop 1 is light in the haze (no picture); the three chorus drops land on the atom."""
-        hits = [next(c for c in at(SUNG, n) if c.kind == show.FRAME) for n in atomic.DROPS[1:]]
+        """The atom resolves after the chorus impacts and the title's vocal cue."""
+        hits = [at(SUNG, n, 4.8)[0] for n in atomic.DROPS[1:]]
         for cue in hits:
             self.assertIn("atom", cue.names, cue.label)
         self.assertEqual(len(colours(hits[-1]) - {art.COLORS["white"]}), 6)           # the whole rainbow, at last
         self.assertLessEqual(max(len(colours(c)) for c in hits[:2]), 3)
-        sizes = [sum(1 for p in c.points if p[2]) for c in hits]
+        sizes = [art.frame_bounds(c.points) for c in hits]
         self.assertGreater(sizes[2], sizes[0])
         self.assertIn("atom", at(SUNG, 0, 2.0)[0].names)                               # a spark in the intro
         self.assertTrue(any("heart" in c.label and "atom" in c.names for c in SUNG if c.at > bar(100)))   # round a heart at the end
@@ -312,7 +311,7 @@ class Sung(unittest.TestCase):
             return [(round((c.at - atomic.BAR0) / BEAT % 4, 2), c.names) for c in cues if getattr(c, "role", None) == role]
         self.assertEqual(lands("a0"), [(2.6, ("person",)), (1.6, ("people",))])
         self.assertEqual(lands("a2"), [(2.75, ("eye",)), (1.75, ("sparkles",))])
-        self.assertEqual(lands("c0")[0], (0.0, ("atom",)))
+        self.assertEqual(lands("c0"), [(2.5, ()), (0.8, ("atom",))])
         self.assertEqual(lands("c2")[0], (2.75, ("praying",)))
         self.assertEqual(lands("e2")[0], (2.25, ("rings",)))
         self.assertEqual(lands("e7"), [(2.25, ("lips",))])

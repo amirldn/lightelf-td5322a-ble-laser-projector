@@ -181,12 +181,24 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_whole_on_its_downbeat_out_of_the_dark(self):
-        for n in song.DROPS:
-            cue = at(SUNG, n)[0]
-            dark = next(i for i, p in enumerate(cue.points) if p[2])
-            self.assertGreaterEqual(dark / motion.WIRE, 0.12, f"bar {n}")             # it goes dark first
-            self.assertEqual(cue.lands[0][2], "whole", f"bar {n}")
+    def test_first_light_on_the_kick_after_the_count_or_chant(self):
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                i = next(i for i, c in enumerate(cues) if abs(c.at - bar(n)) < 0.08)
+                cue = cues[i]
+                if n in (27, 71):
+                    self.assertEqual(cues[i - 1].text, "3")
+                    self.assertAlmostEqual(cues[i - 1].at, bar(n, -2))
+                    first = next(k for k, p in enumerate(cue.points) if p[2])
+                    lit = cue.send_start + cue.seconds * (first + 1) / len(cue.points)
+                    self.assertAlmostEqual(lit, bar(n))
+                    self.assertGreaterEqual(lit - cue.send_start, 0.3)
+                    self.assertLess(cue.at - lit, 0.06)
+                else:
+                    self.assertTrue(show.is_program(cue))
+                    self.assertAlmostEqual(cue.at, bar(n))
+                    self.assertEqual(cues[i - 1].kind, show.BLACKOUT)
+                    self.assertAlmostEqual(cue.at - cues[i - 1].at, 1.05)
 
     def test_the_count_lands_a_number_on_each_counted_word_never_late(self):
         for n, role in zip(song.COUNTS, ("n0", "n1")):
@@ -217,7 +229,10 @@ class Drops(unittest.TestCase):
             for c in frames:
                 if c.at < peak:
                     self.assertLessEqual(len(colours(c)), 3, c.label)
-            self.assertGreaterEqual(sum(len(colours(c)) >= 4 for c in frames if c.at >= peak), 6)
+            # The two rainbow openings run as Programs, leaving the four original picture changes intact.
+            self.assertGreaterEqual(sum(len(colours(c)) >= 4 for c in frames if c.at >= peak), 4)
+            for n in (79, 87):
+                self.assertTrue(any(abs(c.at - bar(n)) < 1e-6 and flowing(c) for c in lists))
 
 
 class Literal(unittest.TestCase):

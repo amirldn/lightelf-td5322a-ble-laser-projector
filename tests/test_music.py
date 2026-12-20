@@ -48,6 +48,37 @@ def lands(anchor, cue, latency=0.0):
 
 
 class SongFollowingTests(unittest.TestCase):
+    def test_night_waits_until_2230_then_joins_a_track_on_its_clock(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from shows import night
+        from tools.night import music_layer
+
+        gate = night.SONG_SHOWS_START
+        clock = VirtualClock(gate - 65)
+        anchor = gate - 60
+        player = FakePlayer(clock, [play(anchor)])
+        args = SimpleNamespace(spotify=True, play=None, audio_latency=0)
+        with (patch("lightelf.spotify.crossfade_warning", return_value=None),
+              patch("lightelf.spotify.SpotifyApp", return_value=player)):
+            layer = music_layer(args, clock, lambda _: None, night)
+        runner = LiveRunner(night.NightPlan(), clock, SimLink(clock, connect_seconds=0),
+                            music=layer, end=gate + 25, log=lambda _: None)
+        asyncio.run(runner.run())
+        sent = [s for s in runner.timeline if s.source.startswith("song")]
+        self.assertTrue(any(s.source == "soft" and s.t < gate for s in runner.timeline))
+        self.assertTrue(sent)
+        self.assertTrue(all(s.t >= gate for s in sent))
+        timed = song_sends(runner)
+        self.assertTrue(any(s.t >= gate + 2 for s in timed))
+        for s in timed:
+            if s.t < gate + 2:
+                # Polling discovers the already-playing song at the gate. The first
+                # packet may use the runner's bounded join tolerance; later cues must sync.
+                self.assertLessEqual(abs(s.late), show.LATE_TOLERANCE_SECONDS + 1e-6)
+            else:
+                self.assertAlmostEqual(s.t, anchor + s.cue.at, delta=0.02)
+
     def test_parse_reads_the_apple_script_answer(self):
         s = parse("playing\x1fspotify:track:abc\x1fRun\x1fMPH\x1f193840\x1f12,5\n", 7.0)
         self.assertEqual((s.playing, s.track_id, s.duration, s.position, s.sampled), (True, "abc", 193.84, 12.5, 7.0))

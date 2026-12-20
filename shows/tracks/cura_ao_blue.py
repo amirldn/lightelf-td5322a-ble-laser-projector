@@ -135,7 +135,7 @@ DROPS = (32, 72)                             # bars the music drops into, out of
 PEAK = 72                                    # the rainbow waits for this bar
 MOTIF = (10, 32, 36, 46, 57, 72, 74, 90, 102)   # where THE GLASS comes back
 HAZE_BARS = (0, 8)                           # the haze section: beams in the air, no picture
-BLACKOUT = 0.72
+BLACKOUT = 1.02
 WORD = TITLE.split()[-1].upper()             # the title word
 OWN_WORDS = (WORD, CREDIT_TITLE)             # plus CREDITS
 FONT = "Cursive"                             # this song's lettering: a neon bar sign (the plain font for long words)
@@ -447,23 +447,6 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The look on a downbeat that the music drops into: a blackout cue and then the frame where there is time
-        for both, else one frame that is dark first (a dark lead before a single shape is fine on the projector)."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            room = self.room(at) - SLACK
-            points = motion.hard_fit(points, room)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (room - len(points)) / WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
-
     def say(self, n: float, beat: float, role: str, index: int, what: str, scheme: str, fallback, motion_=None,
             beside=None, height: float = 180, beside_names: tuple = (), extra=None, font: str = FONT) -> show.Cue | None:
         """Word `index` of the line sung at `role`, big and one colour, with `beside` (a picture, points) above it, or
@@ -615,9 +598,11 @@ def _drop1(s: Score) -> None:
     second verse and the title word; then a haze sweep straight after the drop hits; then the chopped riff: the A-Knot in echo, the glass half drunk."""
     m = motion
     cb, bw = ("cyan", "blue"), ("blue", "white")
-    s.hit(32, "DROP 1: THE MOTIF: the glass full, inside thirty beams, white, cyan and blue",
+    s.dark(bar(32) - BLACKOUT, "blackout before bar 32")
+    s.lit(32, "Drop 1: white glint through a cyan lattice",
+          [spec(m.STAR8, color=WHITE, rotate=224, zoom=220)] + busy(m.lattice(CYAN, WHITE, 1))[:2], 1)
+    s.pic(32, 2.5, "DROP 1: THE MOTIF: the glass full, inside thirty beams, white, cyan and blue",
           m.radial(30, ("white", "cyan", "white", "blue")) + P("cocktail", 0, ("white", "cyan"), 130), {6: 215}, names=("cocktail",))
-    s.lit(32, "Drop 1: the lattice chase, cyan and white", busy(m.lattice(CYAN, WHITE, 1))[:12], 2, beat=2.5)
     s.pic(*s.on("d0"), "Drop 1, line 1: a mask smiling: the lie", P("mask", 0, ("white", "cyan"), 230), {11: 120}, role="d0", names=("mask",))
     s.lit(33, "Drop 1: gates rushing past, blue and cyan", busy(m.gate_rush(BLUE, CYAN, 0), "twist")[:12], 2, beat=3.0)
     sweep(s, 32, 34, 1, "haze:scanning_wall", "Drop 1: a wall of light scanning the room, cyan", ("cyan", "white"),
@@ -709,9 +694,12 @@ def _drop2(s: Score) -> None:
     """Bars 72-87: drop 2, the peak, in every colour: the motif in thirty beams of every colour, a toast, the
     television, the title word, the projector's hexagon tunnel, the A-Knot in a roundel, a twirl, a rose, the sun."""
     m, r = motion, motion.rainbow
-    s.hit(72, "DROP 2, THE RAINBOW AT LAST: THE MOTIF: the glass full inside thirty beams in every colour",
+    s.dark(bar(72) - 1.2, "blackout before bar 72")
+    s.lit(72, "Rainbow: a glint breaks into a prism",
+          r(m.star_chase, 1)[:4] + r(m.pinwheel, 0)[:4], 2)
+    s.pic(72, 3, "DROP 2, THE RAINBOW AT LAST: THE MOTIF: the glass full inside thirty beams in every colour",
           m.radial(30, SIX) + R("cocktail", 0, 130), {6: 230}, names=("cocktail",))
-    s.lit(72, "Rainbow: the lattice in every colour", busy(r(m.lattice, 0))[:12], 2.5, beat=3)
+    s.lit(73, "Rainbow: the lattice in every colour", busy(r(m.lattice, 0))[:6], 1.5, beat=1.5)
     s.pic(74, 0, "Rainbow: THE MOTIF in a toast: the glass and a pint leaning together, every colour",
           R("cocktail", 0, 140, x=-110, turn=-14) + R("pint", 0, 130, x=120, turn=14), {11: 150}, names=("cocktail", "pint"))
     s.lit(74, "Rainbow: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8], 2.5, beat=2.5)

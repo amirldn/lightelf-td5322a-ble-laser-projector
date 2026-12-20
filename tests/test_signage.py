@@ -10,11 +10,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from lightelf import show
+from lightelf import art, show
 from shows import night, settings, signage
 
 DEFAULTS = dict(SIGNAGE=True, MIRROR_X=False, DRAW_BOARD_SIDE="right", DRAW_BOARD_LOCATION="", CHIP_SIDE="none",
-                CHIP_LOCATION="", CHIP_BAND="NYE '26", PARTY_NAME="NYE PARTY",
+                CHIP_LOCATION="", CHIP_BAND="NYE '26", CHIP_NAMES=(), PARTY_NAME="NYE PARTY",
                 LOGO_DIR=Path("/nonexistent/logo/dir"))
 
 
@@ -149,14 +149,81 @@ class LibraryTests(SignageCase):
             self.assertNotIn(green if family == "draw" else cyan, colours, name)
 
 
+class SpinnerTests(SignageCase):
+    def test_empty_roster_keeps_the_normal_schedule_and_a_generic_preview(self):
+        self.use()
+        self.assertEqual(load_settings(None).CHIP_NAMES, ())
+        self.assertEqual(len(night.sign_slots()), len(night.SIGNS))
+        self.assertEqual(self.frames("chip_spinner")[-1].points, signage.guest_chip("2027"))
+
+    def test_numbered_and_split_labels_land_still_inside_the_rim(self):
+        names = ("SAM1", "SAM2", "DJ\nALEX", "CHARLOTTE")
+        self.use(CHIP_NAMES=(*names, " SAM1 ", "   "), CHIP_SIDE="right")
+        steps = self.frames("chip_spinner")
+        reveals = [s for s in steps if "disc settles" in s.label]
+        self.assertCountEqual([s.points for s in reveals], [signage.guest_chip(n) for n in names])
+        self.assertEqual(sum(s.motion == {7: 175} for s in steps), len(names))
+        for step in reveals:
+            self.assertIsNone(step.motion)
+            self.assertGreaterEqual(step.hold, 3)
+            self.assertLessEqual(len(step.points), art.DRAW_POINT_BUDGET)
+            self.assertLessEqual(art.frame_bounds(step.points), art.PROJECTOR_LIMIT)
+            ink = [(x, y) for x, y, c, _ in step.points if c == art.COLORS["yellow"]]
+            self.assertTrue(ink)
+            self.assertTrue(all(x*x + y*y < signage.R_IN**2 for x, y in ink))
+        self.assertFalse(any(name in s.label for name in names for s in steps))
+        self.assertIn("chevrons", steps[-1].label)
+        # Live holds start after each transmission. Even the marching arrows need command slack.
+        at = 0.0
+        cues = night.NightPlan()._steps(steps, "spinner")
+        for cue in cues:
+            cue.at = at + show.encode(cue).seconds
+            at = cue.at + cue.hold
+        show.build(cues)
+
+    def test_scheduled_rounds_reveal_all_forty_printed_labels(self):
+        names = tuple(f"G{i:02}" for i in range(40))
+        self.use(CHIP_NAMES=names)
+        plan = night.NightPlan(seed=17)
+        revealed = []
+        for slot in night.SPINNER_TIMES:
+            plan.play_scene("chip_spinner", night.clock(slot))
+            revealed.extend(c.points for c in plan.queue if "disc settles" in c.label)
+        self.assertCountEqual(revealed, [signage.guest_chip(name) for name in names])
+
+    def test_scheduled_and_manual_rounds_share_a_seeded_shuffle(self):
+        names = tuple(f"GUEST{i}" for i in range(8))
+        self.use(CHIP_NAMES=names)
+        t = night.clock(night.SPINNER_TIMES[0])
+        plan = night.NightPlan(seed=17)
+        phase = plan.phase_at(t)
+        self.assertTrue(plan._sign_due(t))
+        plan._queue_sign(phase, t, 20)
+        self.assertFalse(plan.queue)
+        self.assertEqual(plan.signs[0], (t, "chip_spinner"))
+        plan._queue_sign(phase, t, 120)
+
+        def reveals(p):
+            return [c.points for c in p.queue if "disc settles" in c.label]
+
+        first = reveals(plan)
+        self.assertEqual(len(first), 6)
+        plan.play_scene("chip_spinner", t)
+        self.assertCountEqual(first + reveals(plan), [signage.guest_chip(n) for n in names])
+        for seed in (17, 18):
+            other = night.NightPlan(seed=seed)
+            other.play_scene("chip_spinner", t)
+            self.assertEqual(first == reveals(other), seed == 17)
+
+
 class NightTests(SignageCase):
     def test_slots_are_safe(self):
-        self.use()
+        self.use(CHIP_NAMES=("SAM",))
         plan = night.NightPlan()
         (lock_start, lock_end), = plan.lock_windows()
         anchors = [c.at for c in night.anchors()]
         slots = night.sign_slots()
-        self.assertEqual(len(slots), len(night.SIGNS))
+        self.assertEqual(len(slots), len(night.SIGNS) + len(night.SPINNER_TIMES))
         for t, name in slots:
             self.assertIn(name, signage.SCENES)
             self.assertIsNotNone(plan.phase_at(t), name)
@@ -175,27 +242,27 @@ class NightTests(SignageCase):
         from lightelf.live import SoftContext
         self.use()
         plan = night.NightPlan()
-        t = night.clock("19:22") + 5
-        plan.next_soft(night.clock("19:10"), SoftContext(900, 0, [], 900))     # enter the phase
+        t = night.clock("21:52") + 5
+        plan.next_soft(night.clock("21:51"), SoftContext(900, 0, [], 900))     # enter the phase
         plan.queue.clear()
         cue = plan.next_soft(t, SoftContext(900, 0, [], 900))
-        self.assertTrue(cue.id.startswith("scene:draw_ask:") or cue.kind == show.BLACKOUT, cue.id)
-        self.assertTrue(any(c.id.startswith("scene:draw_ask:") for c in plan.queue))
-        self.assertNotIn(night.clock("19:22"), [s[0] for s in plan.signs])
+        self.assertTrue(cue.id.startswith("scene:draw_portrait:") or cue.kind == show.BLACKOUT, cue.id)
+        self.assertTrue(any(c.id.startswith("scene:draw_portrait:") for c in plan.queue))
+        self.assertNotIn(night.clock("21:52"), [s[0] for s in plan.signs])
         self.assertTrue(all(s[0] > t - night.SIGN_LATE_SECONDS for s in plan.signs))   # stale slots were dropped
 
     def test_a_sign_waits_for_room_before_a_hard_cue(self):
         from lightelf.live import SoftContext
         self.use()
         plan = night.NightPlan()
-        plan.next_soft(night.clock("19:10"), SoftContext(900, 0, [], 900))
+        plan.next_soft(night.clock("21:51"), SoftContext(900, 0, [], 900))
         plan.queue.clear()
-        cue = plan.next_soft(night.clock("19:22") + 5, SoftContext(20, 0, [], 900))
-        self.assertFalse(cue is not None and cue.id.startswith("scene:draw_ask"))
-        self.assertEqual(plan.signs[0][1], "draw_ask")                        # still waiting, not lost
+        cue = plan.next_soft(night.clock("21:52") + 5, SoftContext(20, 0, [], 900))
+        self.assertFalse(cue is not None and cue.id.startswith("scene:draw_portrait"))
+        self.assertEqual(plan.signs[0][1], "draw_portrait")                        # still waiting, not lost
 
     def test_signage_off(self):
-        self.use(SIGNAGE=False)
+        self.use(SIGNAGE=False, CHIP_NAMES=("SAM",))
         self.assertEqual(night.NightPlan().signs, [])
 
 

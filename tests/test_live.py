@@ -41,6 +41,38 @@ def texts(logs, needle):
 
 
 class EngineTests(unittest.TestCase):
+    def test_party_projector_stays_off_until_opening_even_after_panic_resume(self):
+        from lightelf.protocol import power_command
+        from shows import night
+
+        start = night.LASER_START
+        runner, link, _ = simulate(night.NightPlan(), start - 30, end=start + 155,
+                                   script=[(start - 20, "!"), (start - 10, "r")])
+        power_on = power_command(True, cmd_new_type=False)
+        power_off = power_command(False, cmd_new_type=False)
+        self.assertEqual(link.sent[0][2], power_off)
+        self.assertEqual([t for t, _, cmd in link.sent if cmd == power_on], [start])
+        self.assertTrue(all(cmd == power_off for t, _, cmd in link.sent if t < start))
+        opening = [s for s in runner.timeline if s.source == "hard"]
+        self.assertEqual([s.cue.label for s in opening], [c.label for c in night.opening(night.HAZE)])
+        self.assertEqual(opening[0].cue.label, "EPILEPSY WARNING")
+        self.assertTrue(all(abs(s.late) < 0.02 for s in opening))
+
+    def test_welcome_cards_have_time_to_read_and_the_parrot_is_optional(self):
+        from unittest.mock import patch
+        from shows import night, settings
+
+        for haze, guest in ((True, "GUEST"), (False, "")):
+            with self.subTest(haze=haze), patch.object(settings, "NYE_PARROT_GUEST", guest):
+                opening = show.build(night.opening(haze), assume_builtin_before=True)
+                labels = [c.label for c in opening]
+                self.assertLess(labels.index("Welcome: YOU HAVE FOUND YOURSELF"), labels.index("Welcome: A-Knot reveal"))
+                self.assertLess(labels.index("Welcome: A-Knot reveal"), labels.index("Welcome: < THAT WAS MY LOGO"))
+                self.assertEqual("Welcome: " + settings.NYE_PARROT_MESSAGE[1] in labels, bool(guest))
+                for cue, after in zip(opening, opening[1:]):
+                    if cue.kind == show.FRAME and cue.label.startswith("Welcome:"):
+                        self.assertGreaterEqual(after.send_start - cue.at, 4.5, cue.label)
+
     def test_cue_identity_semantics(self):
         a, b = blackout(0, "x"), blackout(0, "x")
         self.assertNotEqual(a, b)
@@ -148,6 +180,24 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertIn("+3.00s", warnings[1][1])
         self.assertGreaterEqual(warnings[1][0], 260.0)  # applied only after the lock window
         self.assertFalse([s for s in runner.timeline if s.source == "soft" and 200 <= s.t < 260])
+
+    def test_midnight_list_is_stored_under_two_and_activated_after_black(self):
+        from shows import night
+        from lightelf.program import enter_command
+
+        runner, link, _ = simulate(night.NightPlan(), -4, end=2)
+        zero = next(c for c in runner.hard if c.at == 0)
+        one = next(c for c in runner.hard if c.at == -1)
+        sends = [(a, b, cmd) for a, b, cmd in link.sent if -1.9 < a < 0]
+        self.assertEqual([cmd for _, _, cmd in sends],
+                         [zero.loaded_program, one.commands[-1], show.encode(blackout(0)).commands[-1], enter_command()])
+        self.assertAlmostEqual(sends[-1][1], 0, places=5)
+        self.assertTrue(all(b[0] - a[1] >= .3 - 1e-6 for a, b in zip(sends, sends[1:])))
+
+        # If the run joins after the upload, it must never enter an unknown Program.
+        _, link, _ = simulate(night.NightPlan(), -.87, end=2)
+        cmds = [cmd for _, _, cmd in link.sent]
+        self.assertEqual(cmds[cmds.index(enter_command()) - 1], zero.loaded_program)
 
     def test_link_drop_at_t_minus_10_still_lands_midnight(self):
         plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)])

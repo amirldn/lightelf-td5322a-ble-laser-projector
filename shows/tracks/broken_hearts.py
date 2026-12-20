@@ -30,11 +30,11 @@ THE SONG, in its own terms, as whole bars:
 
 WHAT THE SHOW SCORES, and why. Hip-hop, so no risers into drops except the one the song makes itself (bar 97).
 
-  * THE MOTIF: the heart of the title. It is drawn alone in the silence before a word is sung; it cracks in a ring
-    of icy rays when the beat comes in (bar 18); on every pass of the hook its title line breaks it, a new way each
+  * THE MOTIF: the heart of the title. It is drawn alone in the silence before a word is sung; when the beat comes
+    in (bar 18), icy shards give way to a cracked heart over praying hands. On every pass of the hook its title line breaks it, a new way each
     time (cracked under the first word of the title and fallen in two under the second, in white and red; in gold
     and red, seen double, in a burst of rays; in every colour, inside a ring of rays); it is whole again in
-    every colour when the beat comes back for the last hook (bar 98, the peak); on Jorja's last goodbye its halves
+    every colour above the dance floor after the last hook's first burst (bar 98, the peak); on Jorja's last goodbye its halves
     drift apart; and at the very end it mends, gold, under the title: the end answers the start.
   * THE HOOK is a small story of making it, told in pictures, and every pass dresses it differently (white and red
     in the dark; gold and red over the beat; every colour at the peak): the party jumping (a dancer, then a whole
@@ -109,6 +109,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
 HOOKS = (2, 42, 98)                          # the hook's first bar, each time
 JORJA = (58, 114)
 DROPS = (18, 98)                             # bars whose downbeat lands out of a blackout cue
+DROP_BEAT = 0.1                              # the measured kick rises about 25–50 ms after each bar line
 PEAK = 98                                    # the rainbow waits for this bar
 BLACKOUT = 0.72
 WORDS = ("BROKEN", "HEARTS")                 # the title, the two words the title line breaks the heart under
@@ -418,18 +419,9 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            cue = self.slam(n, label, points, motion_)
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int, label: str, specs: list[tuple]) -> None:
+        self.dark(bar(n, -2.5), f"blackout before bar {n}")
+        self.lit(n, label, specs, 2, beat=DROP_BEAT)
 
     def line(self, role: str, what: str, points, motion_, names: tuple, beat: float = 0.0, text: str | None = None,
              least: float = 0.7) -> show.Cue | None:
@@ -578,8 +570,9 @@ def _hook(s: Score, h: int) -> None:
 
     # lines 1-3: short
     if peak:
-        s.line(r + "0", f"{name(0)}: the party jumping: a whole dance floor in every colour", R("dancefloor", (0, 1)[0], 250), {11: 40}, ("dancefloor",),
-               beat=1.25)
+        s.line(r + "0", f"{name(0)}: the rainbow heart whole over the dance floor",
+               art.fit_point_budget(R("heart", 1, 125, y=118), 22) + art.fit_point_budget(R("dancefloor", 0, 150, y=-92), 22),
+               {11: 40}, ("heart", "dancefloor"), beat=1.25)
     else:
         s.line(r + "0", f"{name(0)}: the party jumping: a dancer, {('an arm thrown up', 'crouched to jump')[h]}", C("dancer", 2 * h, 240), {11: 60},
                ("dancer",))
@@ -624,12 +617,12 @@ def _hook(s: Score, h: int) -> None:
 
 
 def _verse1(s: Score) -> None:
-    """Bars 18-41: Central Cee, in ice (cyan, blue, white). The beat comes in on the cracked heart; then a picture on
+    """Bars 18-41: Central Cee, in ice (cyan, blue, white). The beat cracks into shards; then a picture on
     every line, his punchline words beside some, and beams wherever a line leaves room."""
     m = motion
     ice, cold = ("cyan", "white"), ("white", "blue")
-    s.hit(18, "THE BEAT COMES IN: THE MOTIF: the heart cracked, in a ring of icy rays, turning",
-          P("heart", 2, ("white", "cyan"), 150) + m.radial(14, ("cyan", "white"), 330, 225), {6: 150}, role="cc0", names=("heart",))
+    s.hit(18, "THE BEAT COMES IN: white shards split into icy beams",
+          [spec(m.SHARDS, color=WHITE, zoom=230), *m.scissor(CYAN, BLUE, 0)[:3]])
     s.step = 0.25                                  # the drop: the beams change on the sixteenths
     W = lambda role, what, pic, scheme, mo, names, **how: (lambda t: s.worded(role, t, what, pic, s.key(role), scheme, mo, names, None, **how))
     spare = [("Verse 1: a cross of light clicking round, cyan and white", busy(m.cross_click(CYAN, WHITE, 0))[:8]),
@@ -637,7 +630,8 @@ def _verse1(s: Score) -> None:
              ("Verse 1: a rotor blade, cyan and blue", busy(m.sweep(CYAN, BLUE, 1))[:8]),
              ("Verse 1: rails of light, white and cyan", busy(m.rails(WHITE, CYAN, 1), "twist")[:8])]
     plan = [
-        ("cc0", ("Verse 1, line 1: praying hands", P("hands", 0, cold, 260), {11: 90}, ("hands",)), None,
+        ("cc0", ("Verse 1, line 1: praying hands beneath the cracked heart",
+                 P("heart", 2, ice, 125, y=115) + P("hands", 0, cold, 155, y=-90), {11: 90}, ("heart", "hands")), None,
          ("Verse 1: the lattice chase, cyan and white", busy(m.lattice(CYAN, WHITE, 0), "twist")[:8])),
         ("cc1", ("Verse 1, line 2: an eye: a witness", P("eye", 0, ice, 250), {11: 150}, ("eye",)), None,
          ("Verse 1: gates rush past, blue and cyan", busy(m.gate_rush(BLUE, CYAN, 0), "twist")[:8])),
@@ -826,9 +820,9 @@ def _verse2(s: Score) -> None:
 
 
 def _peak(s: Score) -> None:
-    """Bar 98: the beat comes back for the last hook: THE MOTIF whole again, in every colour, in a ring of rays."""
-    s.hit(98, "THE PEAK: THE MOTIF: the heart whole again in every colour, in a ring of twenty-four rays in every colour, spinning",
-          R("heart", 1, 150) + motion.radial(24, SIX, 335, 205), {6: 180}, names=("heart",))
+    """Bar 98: the rainbow opens on the kick and the heart mends over the dancers."""
+    s.hit(98, "THE PEAK: a white sun bursts into rainbow rings",
+          [spec(motion.SUN, "arcs", color=WHITE, zoom=230), *motion.burst(RAINBOW, 2)[:3]])
     _hook(s, 2)
 
 

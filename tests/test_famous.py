@@ -150,13 +150,36 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_a_blackout_cue_precedes_the_downbeats_the_music_drops_into(self):
-        for n in famous.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
-            drop, dark = SUNG[i], SUNG[i - 1]
-            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
-            want = famous.SHORT_BLACKOUT if n in (14, 46) else famous.BLACKOUT      # a shout runs up to those two
-            self.assertAlmostEqual(drop.at - drop.seconds - dark.at, want, delta=0.05, msg=f"bar {n}")
+    def test_the_kick_opens_a_whole_graphic_after_darkness(self):
+        for cues in (SUNG, OURS):
+            shapes = set()
+            for n, kick in zip(famous.DROPS, (38.649, 77.269, 110.373, 126.925, 143.476), strict=True):
+                i = next(i for i, c in enumerate(cues) if abs(c.at - kick) < .005)
+                dark, drop, picture = cues[i - 1:i + 2]
+                self.assertEqual(dark.kind, show.BLACKOUT)
+                self.assertTrue(show.is_program(drop))
+                self.assertEqual(len(drop.commands), 2)
+                self.assertAlmostEqual(drop.at - dark.at, famous.SHORT_BLACKOUT if n == 46 else 1.14)
+                # Only two beats separate the comic burst and the return of the loop.
+                self.assertGreaterEqual(min(dark.slack, drop.slack), .079 if n == 46 else .1)
+                self.assertGreaterEqual(picture.send_start - drop.at, .4)
+                first = drop.scenes[1] if len(drop.scenes) > 1 else drop.scenes[0]
+                self.assertNotEqual(first.group, "dots")
+                self.assertFalse(any(first.channels.get(k) for k in ("draw", "zoom", "size")))
+                shapes.add((first.group, first.picture))
+            self.assertEqual(len(shapes), len(famous.DROPS))
+
+    def test_the_kicks_leave_the_vocal_answers_in_place(self):
+        self.assertEqual(at(SUNG, 14, 1.2)[0].names, ("crown",))
+        self.assertEqual(at(SUNG, 28, 2)[0].names, ("balloons",))
+        self.assertEqual(at(SUNG, 45, 2)[0].role, "hype 1")
+        self.assertEqual(at(SUNG, 52, 2)[0].role, "loop 2.0")
+        word = at(SUNG, 40, 1.1)[0]
+        self.assertEqual(word.role, "loop 0.0")
+        self.assertEqual(word.text, famous.key_word(TABLE["loop 0.0"].text, 0))
+        self.assertGreaterEqual(word.send_start, bar(40, .1))
+        self.assertLessEqual(word.at, bar(40, .1) + BEAT + 1e-6)
+        self.assertGreaterEqual(SUNG[SUNG.index(word) + 1].send_start - word.at, .45)
 
     def test_the_beat_comes_in_out_of_a_frame_that_is_dark_first(self):
         for n in famous.SLAMS:
@@ -179,9 +202,9 @@ class Drops(unittest.TestCase):
 
     def test_the_first_turns_of_the_loop_are_red_gold_and_green_then_white(self):
         C = art.COLORS
-        hit = at(SUNG, 40)[0]
+        hit = at(SUNG, 40, 1.1)[0]
         self.assertEqual(colours(hit), {C["red"], C["yellow"], C["green"]})
-        self.assertIn(C["white"], colours(at(SUNG, 46)[0]))
+        self.assertIn(C["white"], colours(at(SUNG, 46, 1.1)[0]))
 
 
 class Sung(unittest.TestCase):

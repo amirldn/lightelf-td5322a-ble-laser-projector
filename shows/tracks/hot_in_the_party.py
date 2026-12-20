@@ -34,7 +34,7 @@ never the same picture:
 
 THE STORY the pictures tell: a cool night that gets hotter and hotter until the sun comes up.
   * THE MOTIF is A FLAME. A candle is lit in the dark of the intro (bar 4) and the A-Knot draws itself in; every
-    drop lands on the flame, bigger each time, with the A-Knot in its heart: kindled, in twelve beams, blue and
+    drop opens with a beam burst then the flame, bigger each time, with the A-Knot in its heart: kindled, in twelve beams, blue and
     violet (drop 1); a blaze, in sixteen gold and red beams (drop 2); two flames leaning together in twenty beams,
     violet and gold (drop 3); a blaze in every colour in twenty-four beams (the peak). Between drops it grows on the
     first line of every phrase A (the mind on fire): kindled, tall, leaning, a blaze.
@@ -139,7 +139,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (105, "THE PEAK: RAINBOW, the chant"), (113, "the sun comes up"), (115, "credits")]
 DROPS = (9, 41, 73, 105)                     # bars whose downbeat lands out of the dark
 PEAK = 105                                   # the rainbow waits for this bar
-BLACKOUT = 0.72
+BLACKOUT = 1.05  # leaves room for the mode switch and a four-step Program after the blackout
 HAZE_ODDS = 1 / 3                            # each drop gets a haze sweep between its pictures on this chance
 HAZE_BARS = (64, 72)                         # the haze section: beams in the haze, no picture
 A_BARS = (9, 25, 73, 89)                     # phrase A, each pass
@@ -437,8 +437,8 @@ SLACK = 13                                   # points: a tenth of a second spare
 class Score(motion.Score):
     """The cue list being written (motion.Score), plus Famous's four moves: every picture is ONE frame, whole on its
     moment (`pic`), thinned to the room the wire has since the cue before; beams (`lit`) and risers (`rise`) only
-    if they can be sent in time; a drop's downbeat (`hit`) out of a blackout cue, or a frame dark first when there
-    is no room for one. Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
+    if they can be sent in time; a drop's downbeat (`hit`) as a Program burst out of a blackout cue.
+    Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
 
     def __init__(self, table: list[Slot]) -> None:
         super().__init__(G, bar, BLACKOUT)
@@ -519,19 +519,10 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:                                       # dark lead inside the frame, keeping a tenth of a second spare
-            points = motion.hard_fit(points, self.room(at) - 5)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (self.room(at) - 5 - len(points)) / motion.WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int, label: str, specs: list[tuple]) -> show.Cue:
+        """A burst on the bass. Save the flame drawing for the answer so its trace never leaks into the rest."""
+        self.dark(bar(n) - BLACKOUT, f"blackout before bar {n}")
+        return self.beams(n, label, specs[:4], 2)
 
     def say(self, n: float, beat: float, role: str, index: int, what: str, scheme: str, fallback: tuple, motion_: dict,
             above: list | None = None, above_names: tuple = (), extra: list | None = None) -> show.Cue | None:
@@ -639,14 +630,10 @@ def _a(s: Score, p: int) -> None:
     named = ("blue and violet", "red and blue", "violet and gold", "gold and white")[p]
     r = f"a{p}."
     # line 1: the mind on fire: THE FLAME
-    if p == 0:
-        s.hit(n, "DROP 1: THE FLAME kindled, the A-Knot in its heart, in twelve beams, blue and violet",
-              lit_flame(0, hue, 230, "white") + m.radial(12, hue, 335, 235), {6: 170, 11: 60}, role=r + "0", names=("flame", "knot"))
-    elif p == 2:
-        twin = P("flame", 1, hue, 170, x=-95) + P("flame", 2, hue, 170, x=95)
-        s.hit(n, "DROP 3: TWO FLAMES leaning together, the A-Knot between them, in twenty beams, violet and gold",
-              twin + art.shift(knot(("white",)), dy=-40, scale=0.22) + m.radial(20, hue, 335, 250), {6: 175, 11: 70},
-              role=r + "0", names=("flame", "knot"))
+    if p in (0, 2):
+        heat = s.hit(n, f"Phrase A{p + 1}: HEAT SHIMMER, a star rising and rippling, {named}",
+                     shimmer(m.STAR8 if p == 0 else m.STAR12, A, B, p))
+        heat.role, heat.names, heat.text = r + "0", ("heat_shimmer",), None
     else:
         how = ("tall, licking out, in a ring of ten red rays", "a blaze throwing sparks, in sixteen beams, gold and white")[p // 2]
         pts = halo(P("flame", 1, hue, 220), "red", 10) if p == 1 else beams_round(P("flame", 3, hue, 190), hue, 16)
@@ -662,7 +649,16 @@ def _a(s: Score, p: int) -> None:
              ("the thermometer boiling over, in a ring of gold rays", halo(P("thermometer", 3, ("white", "red"), 200), "yellow", 8), ("thermometer",)),
              ("the heart becoming the sun, in a ring of gold rays", halo(P("heart_to_sun", 4, hue, 190), "yellow", 12), ("heart_to_sun",))][p]
     s.pic(*s.on(r + "1"), f"Phrase A{p + 1}, the soul on fire: {therm[0]}", therm[1], {11: 80, 6: 165}, role=r + "1", names=therm[2])
-    s.run(n + 1, f"Phrase A{p + 1}: HEAT SHIMMER, a star rising and rippling, {named}", shimmer(m.STAR8, A, B, p), 3.0, beat=3.0)
+    if p == 0:
+        s.pic(n + 2, 0, "DROP 1: THE FLAME kindled, the A-Knot in its heart, in twelve beams, blue and violet",
+              lit_flame(0, hue, 230, "white") + m.radial(12, hue, 335, 235), {6: 170, 11: 60}, names=("flame", "knot"))
+    elif p == 2:
+        twin = P("flame", 1, hue, 170, x=-95) + P("flame", 2, hue, 170, x=95)
+        s.pic(n + 2, 0, "DROP 3: TWO FLAMES leaning together, the A-Knot between them, in twenty beams, violet and gold",
+              twin + art.shift(knot(("white",)), dy=-40, scale=0.22) + m.radial(20, hue, 335, 250), {6: 175, 11: 70},
+              names=("flame", "knot"))
+    else:
+        s.run(n + 1, f"Phrase A{p + 1}: HEAT SHIMMER, a star rising and rippling, {named}", shimmer(m.STAR8, A, B, p), 3.0, beat=3.0)
     if p == 3:
         pts, mo, how, names = the_word(3, s.room(bar(n + 2, 2.5)) - SLACK)
         s.pic(n + 2, 2.5, f"Phrase A4, the three hots: '{WORD}' {how}", pts, mo, role=r + "1", names=names, text=WORD)
@@ -821,9 +817,9 @@ def _chant(s: Score) -> None:
     projector's own dancer, the A-Knot echoing), beams between."""
     m = motion
     hue = ("yellow", "red", "white")
-    s.hit(41, "DROP 2: THE FLAME A BLAZE, the A-Knot in its heart, in sixteen beams, gold, red and white",
+    s.hit(41, "Drop 2: a star pumping on the beat, gold and red", shimmer(m.STAR12, GOLD, RED, 1))
+    s.pic(41, 4, "DROP 2: THE FLAME A BLAZE, the A-Knot in its heart, in sixteen beams, gold, red and white",
           lit_flame(3, ("yellow", "red"), 200, "white") + m.radial(16, hue, 335, 250), {6: 180, 11: 60}, names=("flame", "knot"))
-    s.run(41, "Drop 2: a star pumping on the beat, gold and red", m.busy(shimmer(m.STAR12, GOLD, RED, 0)[:8], "twist")[:16], 2.0, beat=2.5)
     calls = [("the thermometer climbing, in a ring of gold rays", halo(P("thermometer", 2, ("white", "red"), 200), "yellow", 12), ("thermometer",), None),
              ("word", 1), ("say", None),
              ("word", 2),
@@ -894,9 +890,9 @@ def _peak(s: Score) -> None:
     the Spanish calls get no words: a question in every colour, the answer in every colour, the A-Knot in every
     colour, carnival dancers; the drop's haze draw; then the sun comes up over the sea, the answer to the intro."""
     m = motion
-    s.hit(105, "THE RAINBOW AT LAST: THE FLAME in every colour, the A-Knot in its heart, in twenty-four beams",
+    s.hit(105, "Peak: a rainbow star, every colour", m.rainbow(lambda a, b, k: shimmer(m.STAR12, a, b, k), 3))
+    s.pic(105, 4, "THE RAINBOW AT LAST: THE FLAME in every colour, the A-Knot in its heart, in twenty-four beams",
           lit_flame(3, SIX, 190, "white", each=True) + m.radial(24, SIX, 335, 250), {6: 200, 11: 60}, names=("flame", "knot"))
-    s.run(105, "Peak: a rainbow star, every colour", ("reel:rainbow_star", SIX), 2.0, beat=2.5)
     s.pic(*s.on("c.0"), "Peak, call 1 (no words: Spanish): a question mark in every colour, in a burst of beams",
           R("question", 1, 200) + m.radial(12, SIX, 335, 250), {6: 185}, role="c.0", names=("question",))
     if hazy(105):

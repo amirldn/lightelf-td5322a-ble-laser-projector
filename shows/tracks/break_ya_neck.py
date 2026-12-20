@@ -29,7 +29,7 @@ round, a chant, a verse):
 THE STORY the pictures tell. A night at the decks: the record goes on, the crowd breaks its neck to it, the DJ
 pulls it up and rewinds it (the selector spinning the record back), a bad DJ is shown up by a two-step. So:
   * THE MOTIF is the record. In the intro the A-Knot draws itself in and becomes the label of a record that starts
-    to turn. Every drop lands on it, bigger each time: one record in sixteen beams, green and pink (drop 1); two
+    to turn. A beam scratch opens each drop, then the record returns bigger each time: one record in sixteen beams, green and pink (drop 1); two
     records side by side, a pair of decks, gold and red in sixteen beams (drop 2); the record seen double, red and
     white, rewinding (drop 3); at the peak the whole rainbow, the A-Knot for its label, in twenty beams. At the end
     the record slows and the arm lifts off it (the answer to the intro), and then the credits.
@@ -43,7 +43,7 @@ pulls it up and rewinds it (the selector spinning the record back), a bad DJ is 
   * The neck word comes back on five passes and never looks the same twice (`the_word`): in green Cursive under a
     nodding head; pink in a ring of green rays; gold and bent over at an angle; white under a turning record; in
     every colour in a burst of rainbow beams at the peak.
-  * The chant scored literally: a dancefloor (a cappella; the riser under its second line); drop 2 lands on two
+  * The chant scored literally: a dancefloor (a cappella; the riser under its second line); drop 2 scratches into two
     records and a figure jumping; shades (the badman); the projector's own dancer for two bars; the jump again in
     rays; a stopwatch. The verse: a warning sign; a door opening onto the house; a speaker throwing rings; a face
     that bends; feet stepping; a lightning bolt for the drop, with its word; shades; and the record rewinding.
@@ -123,7 +123,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (88, "THE LAST DROP: RAINBOW"), (96, "the record stops"), (98, "credits")]
 DROPS = (24, 42, 72, 88)                     # bars whose downbeat lands out of the dark
 PEAK = 88                                    # the rainbow waits for this bar
-BLACKOUT = 0.72
+BLACKOUT = 1.05  # leaves room for the mode switch and a four-step Program after the blackout
 HAZE_ODDS = 1 / 3                            # each drop gets a haze sweep between its pictures on this chance
 HAZE_BARS = (56, 64)                         # the haze section: beams in the haze, no picture
 
@@ -414,8 +414,8 @@ SLACK = 13                                   # points: a tenth of a second spare
 class Score(motion.Score):
     """The cue list being written (motion.Score), plus Famous's four moves: every picture is ONE frame, whole on its
     moment (`pic`), thinned to the room the wire has since the cue before; beams (`lit`) and risers (`rise`) only
-    if they can be sent in time; a drop's downbeat (`hit`) out of a blackout cue, or a frame dark first when there
-    is no room for one. Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
+    if they can be sent in time; a drop's downbeat (`hit`) as a Program scratch out of the dark.
+    Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
 
     def __init__(self, table: list[Slot]) -> None:
         super().__init__(G, bar, BLACKOUT)
@@ -496,19 +496,11 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:                                       # dark lead inside the frame, keeping a tenth of a second spare
-            points = motion.hard_fit(points, self.room(at) - 5)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (self.room(at) - 5 - len(points)) / motion.WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int, specs: list[tuple], role: str | None = None) -> None:
+        """Scratch on the bass, then draw the record within the phrase, clear of the blackout."""
+        self.dark(bar(n) - BLACKOUT, f"blackout before bar {n}")
+        cue = self.beams(n, f"Drop at bar {n}: turntable scratch", specs[:4], 2)
+        cue.role, cue.names, cue.text = role, ("scratch",), None
 
     def unit(self, role: str, first: tuple, beams: tuple | None, after: float = 2.0) -> None:
         """One sung line a bar long: `first` (what, points, motion, names[, text]) whole on its onset, then `beams`
@@ -708,17 +700,17 @@ def _riser(s: Score, n: int, colours: tuple, named: str, beats: float = 4.4, bea
 
 
 def _drop1(s: Score) -> None:
-    """Bars 24-39: the hook twice, a line every two bars. Green and pink. THE RECORD in sixteen beams on the
-    downbeat; then each line's picture spinning in rays, beams between; the neck word in a ring of rays."""
+    """Bars 24-39: the hook twice, a line every two bars. Green and pink. THE RECORD in sixteen beams after
+    the first title hit; then each line's picture spinning in rays, beams between; the neck word in a ring of rays."""
     m = motion
     hue = ("green", "purple")
-    s.hit(24, "DROP 1: THE RECORD, its arm down, turning in sixteen beams, green and pink",
-          P("record", 1, hue, 190) + m.radial(16, ("green", "purple"), 335, 230), {6: 175}, role="b0", names=("record",))
+    s.hit(24, scratch(m.STAR8, GREEN, MAGENTA), "b0")
     s.seen[NECK] = s.seen.get(NECK, 0) + 1
     n, b = s.on("b0", 3)
     pts, mo, how = the_word(1, s.room(bar(n, b)) - SLACK)
     s.pic(n, b, f"Drop 1, neck line: '{WORD}' {how}", pts, mo, role="b0", names=(), text=WORD)
-    s.run(n + 1, "Drop 1: squares dancing, green and pink", ("seq:square_dance", ("green", "purple")), 2.2, beat=1.8)
+    s.pic(24, 6, "DROP 1: THE RECORD, its arm down, turning in sixteen beams, green and pink",
+          P("record", 1, hue, 190) + m.radial(16, ("green", "purple"), 335, 230), {6: 175}, names=("record",))
     s.dense("b1", s.hook("b1", hue, 200, "green", 10),
             ("Drop 1: the beams scratch, green and pink", scratch(m.STAR8, GREEN, MAGENTA)),
             ("Drop 1: sixteen beams spinning BACKWARDS, pink and green", spin_star(16, ("purple", "green"), "ccw")))
@@ -744,7 +736,7 @@ def _drop1(s: Score) -> None:
 
 
 def _chant(s: Score) -> None:
-    """Bars 40-55: the chant starts a cappella (a dancefloor; the riser), DROP 2 lands on two records (the decks) in
+    """Bars 40-55: the chant starts a cappella (a dancefloor; the riser), DROP 2 scratches into two records (the decks) in
     twenty beams, gold and red, and the jump; shades; the projector's own dancer; the jump again; a stopwatch; then
     the hook twice in gold and red, the A-Knot twice as the two decks, the neck word bent over."""
     m = motion
@@ -753,11 +745,11 @@ def _chant(s: Score) -> None:
            None)
     _riser(s, 40, (GOLD, RED, WHITE), "gold, red and white", 5.0, 3.0, k=1)
     two = P("record", 1, hue, 120, x=-150) + P("record", 2, ("red", "yellow"), 120, x=150)
-    s.hit(42, "DROP 2: TWO RECORDS, a pair of decks, gold and red, in sixteen beams, spinning",
+    s.hit(42, scratch(m.STAR12, GOLD, RED), "c2")
+    s.pic(42, 2.75, "DROP 2: TWO RECORDS, a pair of decks, gold and red, in sixteen beams, spinning",
           two + m.radial(16, hue, 335, 250), {6: 185}, role="c2", names=("record",))
-    s.pic(42, 2, "Chant, line 3: a figure jumping, gold", P("dancer", 3, hue, 240), {6: 170}, role="c2", names=("dancer",))
-    s.unit("c3", ("Chant, line 4: the badman's shades, glinting, turning like a coin", P("sunglasses", 1, hue, 230), {8: 170}, ("sunglasses",)),
-           ("Drop 2: two shells, gold then red", ("seq:volley_gold", ("yellow", "red"))), after=2.5)
+    s.pic(43, 0.5, "Chant, line 4: the badman's shades, glinting, turning like a coin",
+          P("sunglasses", 1, hue, 230), {8: 170}, role="c3", names=("sunglasses",))
     s.look(44, 0, "prog:animation_b:2", "Chant, lines 5 and 6: the projector's own dancer, full size", 8, role="c4", names=("dancer",),
            colors=("yellow", "red"))
     s.unit("c6", ("Chant, line 7: the jump again, in a ring of rays, spinning", halo(P("dancer", 2, ("red", "yellow"), 200), "yellow"), {6: 175}, ("dancer",)),
@@ -827,18 +819,19 @@ def _rebuild(s: Score) -> None:
 
 
 def _verse(s: Score) -> None:
-    """Bars 72-87: DROP 3 lands on the record seen double, rewinding, red and white; the verse a line a bar, scored
+    """Bars 72-87: DROP 3 scratches into the record seen double, rewinding, red and white; the verse a line a bar, scored
     literally (danger, the house, the bass, the face, the two-step, the drop, the track, the rewind); then the hook
     twice in red and white, the A-Knot in a viewfinder on the decks; the longest riser over its last two lines."""
     m = motion
     hue = ("red", "white")
     rec = P("record", 3, ("white",), 175)
-    s.hit(72, "DROP 3: THE RECORD seen double, red and white, rewinding (anticlockwise) in twelve beams",
-          icons.double_vision(rec, 24, ("red", "white"), rise=8, back=rec[::2]) + m.radial(12, ("red", "white"), 335, 250),
-          {6: 225}, role="g0", names=("record",))
+    s.hit(72, scratch(m.STAR7, RED, WHITE), "g0")
     s.pic(72, 2, "Verse, line 1: danger: a warning sign, flashing, red", P("warning", 1, hue, 220), {6: 160, 11: 40}, role="g0", names=("warning",))
     s.unit("g1", ("Verse, line 2: a door opening onto the house, light in it, turning like a coin", P("door", 2, hue, 230), {8: 165}, ("door",)),
-           ("Drop 3: a star of beams spinning BACKWARDS, red and white", spin_star(12, ("red", "white"), "ccw")))
+           None)
+    s.pic(72, 6.5, "DROP 3: THE RECORD seen double, red and white, rewinding (anticlockwise) in twelve beams",
+          icons.double_vision(rec, 24, ("red", "white"), rise=8, back=rec[::2]) + m.radial(12, ("red", "white"), 335, 250),
+          {6: 225}, names=("record",))
     s.unit("g2", ("Verse, line 3: the bass: a speaker throwing rings, spinning", P("speaker", 3, hue, 230), {6: 190}, ("speaker",)),
            ("Drop 3: a moire of lines flipping, red and white", ("geo:moire_flip", ("red", "white"), {7: 175, 6: 150})))
     s.unit("g3", ("Verse, line 4: a face that bends, tipping, spinning", P("dizzy", 2, hue, 230), {6: 200}, ("dizzy",)),
@@ -870,11 +863,11 @@ def _peak(s: Score) -> None:
     feet, every colour; a haze sweep in the bass's dip (this drop's draw); then the record slows and its arm lifts
     off (the answer to the intro)."""
     m, r = motion, motion.rainbow
-    s.hit(88, "THE RAINBOW AT LAST: THE RECORD in every colour, the A-Knot its label, inside twenty beams",
+    s.hit(88, r(lambda a, b, k: scratch(m.STAR12, a, b)))
+    s.pic(88, 3.5, "THE RAINBOW AT LAST: THE RECORD in every colour, the A-Knot its label, inside twenty beams",
           labelled(0, SIX, 200, each=True) + m.radial(20, SIX, 335, 235), {6: 210}, names=("record", "knot"))
-    s.run(88, "Peak: stars taking turns on the eighths, every colour", ("reel:rainbow_star_chase", SIX), 2.5, beat=2.5)
-    pts, mo, how = the_word(4, s.room(bar(89, 1)) - SLACK)
-    s.pic(89, 1, f"Peak: '{WORD}' {how}", pts, mo, names=(), text=WORD)
+    pts, mo, how = the_word(4, s.room(bar(89, 2)) - SLACK)
+    s.pic(89, 2, f"Peak: '{WORD}' {how}", pts, mo, names=(), text=WORD)
     s.look(90, 0, "logo:knot_rainbow", "Peak: the A-Knot in every colour, turning", 2, colors=SIX)
     s.run(90, "Peak: sixteen beams spinning, every colour", spin_star(16, SIX), 2.0, beat=2)
     s.run(91, "Peak: fireworks, every colour", ("seq:firework", SIX), 4.0, beat=1)

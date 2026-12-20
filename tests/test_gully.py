@@ -186,10 +186,17 @@ class Drops(unittest.TestCase):
         for n in song.DROPS:
             i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
             drop, before = SUNG[i], SUNG[i - 1]
-            self.assertEqual(drop.kind, show.FRAME, f"bar {n}")
+            self.assertTrue(show.is_program(drop))
+            self.assertEqual(len(drop.commands), 2)
+            self.assertGreaterEqual(drop.slack, .1)
+            self.assertGreaterEqual(len(drop.scenes), 4)
+            self.assertNotEqual(drop.scenes[1].group, "dots")
+            self.assertGreaterEqual(SUNG[i + 1].send_start - drop.at, .4)
+            self.assertAlmostEqual(SUNG[i + 2].at, bar(n + 1))
+            self.assertIn("infinity", SUNG[i + 2].names)
             self.assertEqual(before.kind, show.BLACKOUT, f"bar {n}")
             dark = song.PEAK_BLACKOUT if n == song.PEAK else song.BLACKOUT
-            self.assertGreaterEqual(drop.at - drop.seconds - before.at, dark - 0.05, f"bar {n}")
+            self.assertAlmostEqual(drop.at - before.at, dark)
 
     def test_a_riser_climbs_into_every_drop(self):
         for n in song.DROPS:
@@ -201,10 +208,10 @@ class Drops(unittest.TestCase):
         hits = [next(c for c in SUNG if infinity(c) and bar(n) - 0.01 <= c.at < bar(n + 1)) for n in song.MOTIF]
         looks = [(tuple(sorted(colours(c))), len(c.points) // 8, c.label) for c in hits]
         self.assertEqual(len(set(looks)), len(looks))
-        drops = [hits[song.MOTIF.index(n)] for n in (52, 84, 100)]          # in the drops, in beams, the rainbow last
+        drops = [hits[song.MOTIF.index(n)] for n in (53, 85, 101)]          # in the drops, in beams, the rainbow last
         self.assertEqual(len(colours(drops[2])), 6)
         self.assertLess(len(hits[0].points), len(drops[2].points))
-        self.assertIn("knot", hits[song.MOTIF.index(52)].names)
+        self.assertIn("knot", hits[song.MOTIF.index(53)].names)
         self.assertIn("knot", hits[-1].names)                               # the bookend: drawn in beside the knot
 
     def test_the_rainbow_waits_for_the_peak(self):
@@ -272,7 +279,7 @@ class Sung(unittest.TestCase):
         self.assertEqual(first("m10"), (31, 0.0, ("race_car",)))
         self.assertEqual(first("m11"), (32, 1.5, ("infinity",)))
         self.assertEqual(first("s0"), (48, 1.0, ("infinity",)))
-        self.assertEqual(first("d0"), (52, 0.0, ("knot", "infinity")))
+        self.assertEqual(first("d0"), (52, 0.0, ("sprint",)))
         self.assertEqual(first("b0"), (68, 0.0, ("infinity", "pin")))
         self.assertEqual(first("o0"), (120, 1.25, ("infinity", "knot", "pin")))
 

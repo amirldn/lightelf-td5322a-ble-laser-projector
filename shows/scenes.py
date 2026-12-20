@@ -11,9 +11,11 @@ and sign (wayfinding, shows/signage.py: no phase lists that kind, so the night o
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import partial
+from itertools import cycle
 from typing import Callable
 
-from shows import beams, brand, cherry, geometry, safari, signage
+from shows import ambience, ambience_haze, ambience_knots, ambience_titles, beams, brand, cherry, geometry, safari, signage
 from shows.brand import Step, dark, seq
 
 
@@ -26,6 +28,12 @@ class SceneDef:
     tags: set = field(default_factory=set)
     after_midnight: bool = False
     only: tuple = ()                        # phase names; empty = any phase whose energy range fits
+    without_haze: Callable[[str], list[Step]] | None = None
+
+    def for_room(self, palette: str, *, haze: bool) -> list[Step]:
+        """Use a wall variation when this scene has an optional aerial passage."""
+        build = self.without_haze if not haze and self.without_haze is not None else self.build
+        return build(palette)
 
 
 def fireworks_show(palette="neon"):
@@ -51,6 +59,16 @@ def last_orders(palette="ice"):
             seq("tick_tock", 10)]
 
 
+def _ambience_rotation():
+    """Spread each pack across compatible phases so no one stretch gets every variation."""
+    return {
+        1: cycle((("sunrise",),)),
+        2: cycle((("build",), ("build", "deep_night"), ("build", "sunrise"), ("deep_night", "sunrise"))),
+        3: cycle((("build",), ("build", "peak"), ("peak", "new_year"),
+                  ("new_year", "deep_night"), ("build", "deep_night"))),
+    }
+
+
 def _build() -> dict[str, SceneDef]:
     out: dict[str, SceneDef] = {}
 
@@ -66,19 +84,27 @@ def _build() -> dict[str, SceneDef]:
             continue                         # the phase-change transition, not a scene
         kind = "type" if tags & {"type", "party"} and "knot" not in tags else "knot"
         add(name, factory, energy, kind, tags, after_midnight="reserved" in tags)
+    for name, (factory, energy, kind, tags) in ambience.SET_PIECES.items():
+        add(name, factory, energy, kind, tags | {"ambience"}, without_haze=partial(factory, haze=False))
+    for pack in (ambience_titles, ambience_knots, ambience_haze):
+        rotation = _ambience_rotation()
+        for name, (factory, energy, kind, tags) in pack.SET_PIECES.items():
+            phases = tuple(phase for phase in next(rotation[energy]) if kind != "type" or phase != "deep_night")
+            add(name, factory, energy, kind, tags | {"ambience"},
+                only=phases, without_haze=partial(factory, haze=False))
     for name, (factory, energy, tags) in safari.SET_PIECES.items():
-        only = ("sunrise",) if "dawn" in tags else ("sundowner",) if "dusk" in tags else ()
+        only = ("sunrise",) if tags & {"dawn", "dusk"} else ()
         add(name, (lambda palette, f=factory: f()), energy, "safari", tags, only=only)
-    # the cherry pair tying itself into the A-Knot, once or twice in the evening's warm-up (the night shares plays
+    # the cherry pair tying itself into the A-Knot, once or twice during the build (the night shares plays
     # evenly among the scenes that fit, so any wider and it would come round every half hour). The orchard and the
     # bomb stay library-only (scene:cherry_orchard, scene:cherry_bomb); their looks reach the night as fill and stings.
     factory, energy, tags = cherry.SET_PIECES["cherry_knot"]
-    add("cherry_knot", (lambda palette: factory()), energy, "knot", tags | {"cherry", "festive"}, only=("into_the_wild",))
+    add("cherry_knot", (lambda palette: factory()), energy, "knot", tags | {"cherry", "festive"}, only=("build",))
     for name, (_, energy, family) in signage.SCENES.items():
         add(name, (lambda palette, n=name: signage.build(n, palette)), energy, "sign", {"signage", family})
     add("fireworks_show", fireworks_show, 5, "fire", {"festive"}, after_midnight=True)
     add("year_one", year_one, 4, "type", {"festive", "brand"}, after_midnight=True)
-    add("last_orders", last_orders, 2, "type", {"time", "brand"}, only=("sundowner", "into_the_wild", "build"))
+    add("last_orders", last_orders, 2, "type", {"time", "brand"}, only=("build",))
     return out
 
 

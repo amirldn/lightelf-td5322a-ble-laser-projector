@@ -32,3 +32,6 @@ renders/
 # private: purchased songs and local backups
 music/
 backups/
+
+# Private party planning, rehearsal notes and guest/print records
+tasks/

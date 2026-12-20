@@ -176,12 +176,22 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_a_blackout_cue_precedes_the_downbeats_the_music_drops_into(self):
-        for n in song.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
-            drop, dark = SUNG[i], SUNG[i - 1]
-            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
-            self.assertGreaterEqual(drop.at - drop.seconds - dark.at, song.BLACKOUT - 0.05, f"bar {n}")
+    def test_both_bass_hits_precede_the_breaker(self):
+        for cues in (SUNG, OURS):
+            for n, answer in ((13, .03), (53, .25)):
+                i = next(i for i, c in enumerate(cues) if abs(c.at - bar(n, -.5)) < .001)
+                dark, flash, wave = cues[i - 1:i + 2]
+                self.assertEqual(dark.kind, show.BLACKOUT)
+                self.assertAlmostEqual(flash.at - dark.at, song.BLACKOUT)
+                self.assertTrue(show.is_program(flash))
+                steps = flash.scenes[1:] + flash.scenes[:1]
+                self.assertEqual(steps[0].picture, motion.STAR8)
+                strike = next(j for j, sc in enumerate(steps) if sc.group == "dots") + 1
+                self.assertEqual(steps[strike].picture, motion.STAR12)
+                second = flash.at + sum(sc.seconds for sc in steps[:strike])
+                self.assertAlmostEqual(second, bar(n) + answer, delta=.05)
+                self.assertGreater(wave.send_start, second + .15)
+                self.assertIn("breaker", wave.names)
 
     def test_a_riser_climbs_into_every_drop(self):
         for n in song.DROPS:

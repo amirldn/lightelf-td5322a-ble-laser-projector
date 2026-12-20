@@ -43,10 +43,10 @@ READER and the BOOK OF LEGENDS, which opens at the start and shuts at the end.
     hand, then lips (an ordinary love); THE MOTIF with a heart on it instead of a star, and the title for the first
     time; a riser into the dark.
   * Drop 1 (32-47), red, blue and white, a comic book: the A-Knot draws itself in inside the crest in twenty beams;
-    the hero flying flat out with speed lines; POW; a bat; the knot in a diamond; the web; the helmet; a cube; the
+    speed lines burst into POW; a bat; the knot in a diamond; the web; the helmet; a cube; the
     crest with its star; the line sung in the gap gets the title.
-  * The chorus (48-55), cyan and gold, led in by the title on the line sung in the gap (no blackout: the voice
-    leads straight into the hit): THE MOTIF with wings, in rays, a note either side; the wordless hook as call and
+  * The chorus (48-55), cyan and gold, led in by the title on the line sung in the gap, then darkness and
+    a burst on the beat. THE MOTIF with wings, in rays, a note either side; the wordless hook as call and
     response, a picture on each call (the couple, sparkles, the title, a note, the couple twirling, the dancer,
     the crest) and a frame of beams two beats later for the answer; then (56-63) the projector's own WORLD MAP
     for two bars (travel), a horizon grid with the hero flying over it, the A-Knot in crossed
@@ -145,7 +145,7 @@ PEAK = 96                                      # the rainbow waits for this bar
 MOTIF = (12, 23, 30, 32, 48, 71, 80, 96, 110)  # where THE CREST comes back
 HAZE_BARS = (-1, 8)                            # the haze section: beams in the air, no picture
 BUILTINS = ((56, 58), (67.75, 70), (90, 92.3125))   # the projector's own animations (bars): not judged by video
-BLACKOUT = 0.72
+BLACKOUT = 1.05
 WORD = TITLE.upper()                           # the title
 OWN_WORDS = (WORD, CREDIT_TITLE)               # plus CREDITS
 FONT = "Times Italic"                          # the line's words: a chapter title in an old book (`storybook`)
@@ -605,22 +605,11 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The look on a downbeat that the music drops into: a blackout cue and then the frame where there is time
-        for both, else one frame that is dark first (a dark lead before a single shape is fine on the projector)."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            room = self.room(at) - SLACK
-            points = motion.hard_fit(points, room)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (room - len(points)) / WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int, label: str, specs: list[tuple], role: str | None = None) -> None:
+        """An opening burst out of darkness. The drawn crest answers it inside the phrase."""
+        self.dark(bar(n) - BLACKOUT, f"blackout before bar {n}")
+        cue = self.beams(n, label, specs[:4], 2)
+        cue.role, cue.names, cue.text = role, ("burst",), None
 
     def say(self, n: float, beat: float, role: str, index: int, what: str, color: str, fallback, motion_=None,
             beside=None, beside_names: tuple = (), height: float = 140, rule: str | None = None) -> show.Cue | None:
@@ -807,12 +796,11 @@ def _drop1(s: Score) -> None:
     the gap gets the title."""
     m = motion
     rb, br, wr = ("red", "blue"), ("blue", "red"), ("white", "red")
-    s.hit(32, "DROP 1: THE MOTIF: the A-Knot draws itself in inside the crest, twenty beams, red, blue and white",
+    s.hit(32, "Drop 1: speed lines flare, blue and red", m.star_chase(BLUE, RED, 1))
+    s.pic(32, 3, "DROP 1: THE MOTIF: the A-Knot draws itself in inside the crest, twenty beams, red, blue and white",
           art.fit_point_budget(brand.knot_partial(0.75, "white"), 36) + P("hero_crest", 2, ("red", "white"), 300) +
           m.radial(20, ("red", "blue")), {6: 215}, names=("hero_crest", "knot"))
-    s.pic(32, 2.0, "Drop 1: the hero flying flat out, speed lines", P("caped_hero", 1, ("white", "red"), 210) + SPEED(("blue", "white")),
-          {9: 200, 11: 50}, names=("caped_hero",))
-    s.lit(33, "Drop 1: a ladder of beams climbing, red and white", busy(m.ladder(RED, WHITE, 1), "twist")[:8], 3.25, beat=0.75)
+    s.lit(33, "Drop 1: a ladder of beams climbing, red and white", busy(m.ladder(RED, WHITE, 1), "twist")[:8], 2.25, beat=1.75)
     _pair(s, 34, ("Drop 1: POW, a comic burst", P("shock", 1, ("yellow", "red"), 230), {5: 30}, ("shock",), None),
           ("Drop 1: a bat, its wings beating", P("bat_flight", 1, wr, 220), {11: 90}, ("bat_flight",), None),
           ("Drop 1: scissors of light strobing, blue and red", m.strobe(m.scissor(BLUE, RED, 1)[:8])))
@@ -869,7 +857,7 @@ def _chorus(s: Score, first: int, roles: str, colors: tuple, rainbow: bool, word
         role = f"{roles}{k + 1}"
         n, beat = s.on(role)
         if k == 0:
-            pass
+            continue  # the opening burst and crest already score both call and answer
         elif DOO[k] is None:
             t = words[0] if k == 3 else words[1]
             if t is not None:
@@ -904,13 +892,14 @@ ICON_MOTION = {"note": {11: 110}, "couple": {8: 160}, "sparkles": {11: 60}, "dan
 
 
 def _drop1b(s: Score) -> None:
-    """Bars 48-63: THE MOTIF winged in cyan rays on the downbeat; the hook a line a bar in cyan and gold; then the
+    """Bars 48-63: A cyan burst answered by THE MOTIF winged in rays; the hook a line a bar in cyan and gold; then the
     riff: the projector's own world map, a horizon grid, the knot in crossed beams."""
     m = motion
     cg = ("cyan", "yellow")
-    s.hit(48, "THE CHORUS: THE MOTIF: the crest with wings, in long cyan and gold rays, a note either side (the first call)",
+    s.hit(48, "Chorus: wings unfurl, cyan and gold", m.bloom(CYAN, GOLD, 1), "c1")
+    s.pic(48, 3.25, "THE CHORUS: THE MOTIF: the crest with wings, in long cyan and gold rays, a note either side (the first call)",
           P("hero_crest", 3, ("white", "yellow"), 230) + P("note", 0, cg, 55, x=-250, y=-150) + P("note", 0, cg[::-1], 55, x=250, y=-150) +
-          m.rays_round(14, "cyan", 250, 335), {6: 200}, names=("hero_crest", "note"), role="c1")
+          m.rays_round(14, "cyan", 250, 335), {6: 200}, names=("hero_crest", "note"))
     _chorus(s, 48, "c", cg, False, (2, None))
     s.lib(56, 0, "prog:animation_a:1", "Riff: the world map (the projector's own animation)", beats=8,
           recolor=(CYAN,), names=("world_map",))
@@ -980,11 +969,11 @@ def _drop2(s: Score) -> None:
     tunnel; the couple; a haze sweep; the line in the gap gets the title."""
     m = motion
     gw, wg = ("green", "white"), ("white", "green")
-    s.hit(80, "DROP 2: THE MOTIF: the crest with its heart in thirty beams, green, gold and white",
-          P("hero_crest", 2, ("white", "green"), 260) + m.radial(30, ("green", "yellow", "white")), {6: 220}, names=("hero_crest",))
+    s.hit(80, "Drop 2: blades spin out, green and gold", m.pinwheel(GREEN, GOLD, 1))
     s.pic(*s.on("e0"), "Drop 2, call 1: a heart beating", P("heart", 1, ("green", "white"), 200), {11: 120},
           role="e0", names=("heart",))
-    s.lit(81, "Drop 2: rails of beams thrown over, green and gold", busy(m.rails(GREEN, GOLD, 0), "flip")[:8], 3.0, beat=1.0)
+    s.pic(80, 5, "DROP 2: THE MOTIF: the crest with its heart in thirty beams, green, gold and white",
+          P("hero_crest", 2, ("white", "green"), 260) + m.radial(30, ("green", "yellow", "white")), {6: 220}, names=("hero_crest",))
     _pair(s, 82, ("geo:spirograph_5_2", "Drop 2: a spirograph turning, green and white", dict(colors=gw)),
           ("Drop 2: the hero flying flat out, gold speed lines", P("caped_hero", 1, wg, 210) + SPEED(("yellow", "white")),
            {9: 210, 11: 50}, ("caped_hero",), None),
@@ -1015,9 +1004,10 @@ def _peak(s: Score) -> None:
     """Bars 96-103: THE RAINBOW. The winged crest in every colour in a burst of thirty beams, the hook in every
     colour, a haze sweep, the title in every colour's rays."""
     m = motion
-    s.hit(96, "THE PEAK: THE MOTIF: the winged crest in every colour in a burst of thirty beams, notes either side: THE RAINBOW AT LAST",
+    s.hit(96, "Peak: wings unfold in every colour", m.rainbow(m.pinwheel, 0), "r1")
+    s.pic(96, 3.25, "THE PEAK: THE MOTIF: the winged crest in every colour in a burst of thirty beams, notes either side: THE RAINBOW AT LAST",
           R("hero_crest", 3, 230) + R("note", 0, 55, x=-250, y=-150) + R("note", 0, 55, x=250, y=-150) + m.radial(30, SIX),
-          {6: 235}, names=("hero_crest", "note"), role="r1")
+          {6: 235}, names=("hero_crest", "note"))
     _chorus(s, 96, "r", ("white", "yellow"), True, (7, None))
 
 

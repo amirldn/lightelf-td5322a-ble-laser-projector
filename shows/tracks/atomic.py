@@ -345,8 +345,8 @@ SLACK = 13                                   # points: a tenth of a second spare
 class Score(motion.Score):
     """The cue list being written (motion.Score), plus Famous's four moves: every picture is ONE frame, whole on its
     moment (`pic`), thinned to the room the wire has since the cue before; beams (`lit`) and risers (`rise`) only
-    if they can be sent in time; a drop's downbeat (`hit`) out of a blackout cue, or a frame dark first when there
-    is no room for one. Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
+    if they can be sent in time; a distinct Program strike on the drop's downbeat, out of a blackout.
+    Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
 
     def __init__(self, table: list[Slot]) -> None:
         super().__init__(G, bar, BLACKOUT)
@@ -424,19 +424,9 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:                                       # dark lead inside the frame, keeping a tenth of a second spare
-            points = motion.hard_fit(points, self.room(at) - 5)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (self.room(at) - 5 - len(points)) / motion.WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def strike(self, n: int, label: str, steps: list[tuple]) -> None:
+        self.dark(bar(n, -3), f"blackout before bar {n}")
+        self.lit(n, label, steps, 2.5)
 
     def line(self, role: str, first: tuple, second: tuple | None, beams: tuple | None, after: float = 3.0) -> None:
         """One sung line, two bars: `first` (what, points, motion, names[, text]) whole on its onset; `second` the
@@ -552,9 +542,10 @@ def _drop1(s: Score) -> None:
     bars. Few points, long lines: a sunburst of beams on the downbeat, a scissor of sheets, a vortex, a fan
     swinging, one sheet turning, the harp, two planes scissoring; cyan, blue and white; thinned out into the verse."""
     m = motion
-    pts, _ = haze("haze:sunburst_breathe", ("cyan", "white"))
-    s.hit(4, "DROP 1: the beat comes in as light: a sunburst of beams in the haze, wheeling (haze:sunburst_breathe)", pts, {6: 225},
-          look="haze:sunburst_breathe")
+    s.strike(4, "Drop 1 downbeat: cyan and white sunburst in the haze",
+             [spec(m.STAR12, color=WHITE, rotate=225, zoom=220),
+              spec(m.STAR8, color=CYAN, rotate=205),
+              spec(m.CROSS, color=WHITE, rotate=215)])
     s.run(4, "Drop 1, in the haze: an X of sheets opening and closing, cyan and blue", ("reel:scissor", ("cyan", "blue")), 2.4, beat=3)
     s.lit(5, "Drop 1, in the haze: the scissor of sheets, flipping faster", busy(m.scissor(CYAN, BLUE, 1), "flip")[:8], 2.6, beat=1.4)
     s.look(6, 0, "haze:beam_vortex", "Drop 1, in the haze: a vortex of beams, wheeling fast", motion_={6: 235}, colors=("cyan", "blue"))
@@ -644,20 +635,28 @@ def _chorus(s: Score, first: str, pass_: int) -> None:
     n0 = s.on(roles[0])[0] + 1                                         # the drop's bar
     if pass_ == 0:
         hue, A, B = ("red", "yellow"), RED, GOLD
-        s.hit(n0, "DROP 2: THE ATOM, three orbits, red and gold, inside twenty beams, spinning",
-              P("atom", 2, hue, 170) + m.radial(20, hue, 330, 215), {6: 210}, role=roles[0], names=("atom",))
+        s.strike(n0, "Drop 2 downbeat: gold orbit shatters into red and gold rays",
+                 [spec(m.STAR_RING, "arcs", color=GOLD, rotate=224, zoom=230),
+                  spec(m.STAR12, color=RED, rotate=208), spec(m.WEDGES, color=GOLD, rotate=220)])
+        atom = P("atom", 2, hue, 170) + m.radial(4, hue, 290, 205)
     elif pass_ == 1:
         hue, A, B = ("green", "white"), GREEN, CYAN
-        s.hit(n0, "DROP 3: THE ATOM throwing out electrons, green and white, seen double: splitting",
-              icons.double_vision(P("atom", 3, ("white",), 170), 30, ("green", "white"), rise=10, back=P("atom", 2, ("white",), 170)[::2]) +
-              m.radial(10, ("green", "cyan"), 335, 245),
-              {6: 220}, role=roles[0], names=("atom",))
+        s.strike(n0, "Drop 3 downbeat: a white nucleus splits into green orbits",
+                 [spec(m.FOUR_RINGS, "arcs", color=WHITE, rotate=208, zoom=224),
+                  spec(m.DASH_RING, "arcs", color=GREEN, rotate=226),
+                  spec(m.CROSS, color=WHITE, rotate=228, zoom=218)])
+        atom = P("atom", 3, hue, 200) + m.radial(5, hue, 335, 245)
     else:
         hue, A, B = ("yellow", "red"), RED, GOLD
-        s.hit(n0, "THE RAINBOW AT LAST: THE ATOM in every colour inside thirty beams, spinning flat out",
-              R("atom", 3, 170) + m.radial(30, SIX, 335, 225), {6: 230}, role=roles[0], names=("atom",))
+        s.strike(n0, "Peak downbeat: the atom breaks into a rainbow starstorm",
+                 [spec(m.STAR12, flow=220, rotate=225, zoom=220),
+                  spec(m.SUN, "arcs", flow=236, rotate=215, zoom=240),
+                  spec(m.STAR8, flow=248, rotate=228), spec(m.WEDGES, flow=243, rotate=239)])
+        atom = R("atom", 3, 245) + m.radial(6, SIX, 335, 225)
     pts, mo, how = the_word(pass_, s.room(bar(n0, 2.5)) - 5)
     s.pic(n0, 2.5, f"Chorus, line 1: '{WORD}' {how}", pts, mo, role=roles[0], names=(), text=WORD)
+    s.pic(n0, 4.8, "Chorus: the atom resolves in orbiting rays", atom, {6: 210 + 10 * pass_},
+          role=roles[0], names=("atom",), least=0.65)
     paint = (lambda name, k_, size: P(name, k_, hue, size)) if pass_ < 2 else (lambda name, k_, size: R(name, k_, size))
     ring = lambda count=8: m.rays_round(count, hue[1] if pass_ < 2 else "cyan", 255, 335)
     s.dense(roles[1], ("Chorus, line 2: praise: a figure with both arms up in a ring of rays, spinning",

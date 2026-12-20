@@ -1,4 +1,4 @@
-"""All-night laser set list (18:00 -> 05:00): dry run, simulation, rehearsal and the real night.
+"""All-night laser set list (21:30 -> 05:00): dry run, simulation, rehearsal and the real night.
 
   .venv/bin/python -u -m tools.night                          # dry run: timeline CSV, energy strip, phase sheets
   .venv/bin/python -u -m tools.night --simulate --speed 60    # watch the night at 60x on a fake laser (keys work)
@@ -9,8 +9,8 @@
 
 Follow the music (song shows play while Spotify on this Mac plays their track; the countdown still wins):
   .venv/bin/python -u -m tools.night --send --address <id> --spotify            # the night, following Spotify
-  .venv/bin/python -u -m tools.night --simulate --speed 1 --spotify --at 21:00  # fake laser, real Spotify: try it
-  .venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 21:00 # fake laser AND fake Spotify
+  .venv/bin/python -u -m tools.night --simulate --speed 1 --spotify --at 22:30  # fake laser, real Spotify: try it
+  .venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 22:30 # fake laser AND fake Spotify
   --audio-latency 0.2 if the sound reaches the room later than Spotify's position (Bluetooth speakers).
 
 Operator keys while running (type, then Enter):
@@ -177,7 +177,7 @@ def dry_run(args, module, plan_class) -> None:
           f"{len(timeline)} cues sent ({len(hard)} hard of {len(runner.hard)}, {len(soft)} soft), "
           f"{len(set(s.cue.key for s in soft))} distinct soft looks, {yields} soft yields, "
           f"worst hard-cue timing {late:.3f} s, lock windows {[(show.when(a), show.when(b)) for a, b in runner.locks]}.")
-    skipped = [line for line in log_lines if "SKIPPED" in line or "WARNING" in line or "!!!!!" in line]
+    skipped = [line for line in log_lines if "SKIPPED" in line or "WARNING:" in line or "!!!!!" in line]
     for line in skipped[:20]:
         print("  " + line)
     print(f"Timeline: {OUT_DIR / 'timeline.csv'}\nLog:      {OUT_DIR / 'night-log.txt'}\n"
@@ -207,7 +207,7 @@ async def simulate(args, module, plan_class) -> None:
     clock = live.VirtualClock(start, midnight_epoch, speed=args.speed)
     link = live.SimLink(clock, connect_seconds=1.0)
     runner = live.LiveRunner(plan, clock, link, log=lambda m: print(m, flush=True),
-                             draw_mode_switch=args.draw_mode_switch, music=music_layer(args, clock, print))
+                             draw_mode_switch=args.draw_mode_switch, music=music_layer(args, clock, print, module))
     print(f"SIMULATION at {args.speed:g}x from {args.at or 'the start'}: fake laser, nothing is sent.")
     start_operator_thread(asyncio.get_running_loop(), runner)
     start_govee(args, runner, real=args.govee == "on")
@@ -236,7 +236,9 @@ async def perform(args, module, plan_class) -> None:
         print(message, flush=True)
         log_file.write(message + "\n")
 
-    log(f"{mode}: midnight = {dt.datetime.fromtimestamp(midnight_epoch):%Y-%m-%d %H:%M:%S}; log {log_path}")
+    preroll = args.countdown_only and args.at and args.rehearse is None and not resume
+    if not preroll:
+        log(f"{mode}: midnight = {dt.datetime.fromtimestamp(midnight_epoch):%Y-%m-%d %H:%M:%S}; log {log_path}")
     CRASH["log"] = log
     CRASH["snapshot"] = lambda: {"midnight_epoch": midnight_epoch, "t": time.time() - midnight_epoch,
                                  "settings": (resume or {}).get("settings", {})}
@@ -251,7 +253,18 @@ async def perform(args, module, plan_class) -> None:
     clock = show.ShowClock(midnight_epoch)
     runner = live.LiveRunner(plan_class(), clock, live.BleLink(args.address), log=log,
                              draw_mode_switch=args.draw_mode_switch, pre_lock_check=pre_lock_check,
-                             music=music_layer(args, clock, log))
+                             music=music_layer(args, clock, log, module))
+    if args.countdown_only:
+        if preroll:
+            # The library takes several seconds to build. Allow another five seconds for
+            # BLE unlock and the first frame. Never shift a real deadline or a resumed run.
+            midnight_epoch = time.time() - offset_of(args.at) + 5.0
+            clock.midnight_epoch = midnight_epoch
+            clock.resync()
+            log(f"REHEARSAL: midnight = {dt.datetime.fromtimestamp(midnight_epoch):%Y-%m-%d %H:%M:%S}; "
+                f"log {log_path} (5 s to connect before {args.at})")
+        runner.end = module.COUNTDOWN_END  # finish via the normal power-off path
+        log(f"Rehearsal will switch off the projector at {show.when(runner.end)}.")
     runner.panicked = bool((resume or {}).get("panicked"))   # a relaunch after a crash keeps the laser off
     start_operator_thread(asyncio.get_running_loop(), runner)
     start_govee(args, runner, real=args.govee != "off")
@@ -259,10 +272,23 @@ async def perform(args, module, plan_class) -> None:
     CRASH["snapshot"] = lambda: {"midnight_epoch": midnight_epoch, "t": clock.now(), "panicked": runner.panicked,
                                  "settings": dict(console.settings) if console else (resume or {}).get("settings", {})}
     power = asyncio.get_running_loop().create_task(watch_power(log))
+    audio = None
+    source = countdown_source(args)
+    if source != "off":
+        from lightelf.nye_audio import PLAYLIST, handover
+        audio = asyncio.create_task(handover(clock, source, lambda: runner.music.latency, log, playlist=PLAYLIST))
     try:
         await runner.run()
+        # A normal rehearsal powers the laser off before the ten-second gap ends.
+        # Let the one-shot audio task finish without extending the projector run.
+        if args.countdown_only and audio is not None and not audio.done() and not runner.panicked:
+            log("Rehearsal visuals finished. Waiting for the Spotify handover.")
+            await audio
     finally:
         power.cancel()
+        if audio is not None:
+            audio.cancel()
+            await asyncio.gather(audio, return_exceptions=True)
         await runner.link.close()
 
 
@@ -297,11 +323,14 @@ def start_govee(args, runner: live.LiveRunner, real: bool) -> None:
     """The room's Govee lights (GOVEE_LIGHTS in shows/settings_local.py): `govee off|on` from the terminal or the
     phone, and off just before the countdown's lock window, on again just after it. A simulation only says what it
     would do, unless --govee on."""
-    from lightelf import govee
-
     lights = getattr(settings, "GOVEE_LIGHTS", None)
-    if not lights or (args.send and args.govee == "off"):
+    if not lights:
         return
+    if args.govee == "off" or (args.govee is None and not settings.GOVEE_AUTO):
+        runner.log("govee    disabled, room lights stay under app control")
+        return
+
+    from lightelf import govee
     runner.govee = govee.GoveeSwitch(runner.log, count=len(lights), dry=not real)
     countdown = next((w for w in runner.locks if w[0] <= 0 <= w[1]), None)
     if countdown is not None:
@@ -349,7 +378,7 @@ def start_console(args, runner: live.LiveRunner, log, resume: dict | None) -> No
     return phone
 
 
-def music_layer(args, clock, log):
+def music_layer(args, clock, log, module=None):
     """--spotify: follow the Spotify app on this Mac. --play NAME: a fake Spotify that plays that song show from
     10 s after the start (simulations only). Neither: no music layer."""
     if not (args.spotify or args.play):
@@ -359,16 +388,19 @@ def music_layer(args, clock, log):
 
     library = songs.Library(log=log)
     log(f"music: {len(library.shows)} song show(s) ready: {', '.join(s.title for s in library.shows.values())}")
+    song_start = getattr(module, "SONG_SHOWS_START", float("-inf"))
     if args.play:
         song = library.modules[args.play]
-        start = clock.now() + 10
+        start = max(clock.now() + 10, song_start)
         player = spotify.FakePlayer(clock, [(start, "play", f"fake-{args.play}", song.TITLE, song.ARTIST,
                                              song.DURATION, 0.0)])
     else:
         if (warning := spotify.crossfade_warning()):
             log("NOTE: " + warning)
         player = spotify.SpotifyApp(now=clock.now)
-    return music.MusicLayer(player, library.find, latency=args.audio_latency, log=log)
+    layer = music.MusicLayer(player, library.find, latency=args.audio_latency, log=log)
+    layer.next_poll = max(layer.next_poll, song_start)
+    return layer
 
 
 def keep_awake() -> None:
@@ -402,6 +434,17 @@ async def watch_power(log, every: float = 300.0) -> None:
         await asyncio.sleep(every)
 
 
+def countdown_source(args):
+    """The local party setting applies only to the real NYE run, never a test or other plan."""
+    if not (args.send and args.spotify and args.plan == "shows.night") or args.simulate or args.play:
+        return "off"
+    if args.nye_audio is not None:
+        return args.nye_audio
+    if args.rehearse is not None or args.at:
+        return "off"
+    return settings.NYE_AUDIO if settings.NYE_AUDIO in ("spotify", "local") else "off"
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--plan", default="shows.night", help="plan module (default shows.night)")
@@ -416,15 +459,24 @@ def main() -> None:
                    help="send draw-mode before frames (only if frames fail to replace a running built-in)")
     p.add_argument("--no-previews", action="store_true", help="dry run: skip the phase contact sheets")
     p.add_argument("--spotify", action="store_true", help="follow the Spotify app on this Mac: song shows play")
+    p.add_argument("--countdown-only", action="store_true",
+                   help="live NYE rehearsal only: switch off the laser when the countdown lock ends")
+    p.add_argument("--nye-audio", choices=("off", "spotify", "local"),
+                   help="with --send --spotify, fade into Eagle Rock at the countdown. Rehearsals default to off")
     p.add_argument("--play", metavar="SONG", help="simulate only: a fake Spotify plays this song show")
     p.add_argument("--audio-latency", type=float, default=0.0, metavar="SECONDS",
                    help="how much later the sound reaches the room than Spotify's position (default 0)")
     p.add_argument("--govee", choices=["on", "off"],
-                   help="the room's Govee lights: on (default with --send) switches them for real; off (default "
-                        "with --simulate) leaves them alone")
+                   help="on controls real lights, off leaves them to the app. Defaults to GOVEE_AUTO "
+                        "in settings, with simulated switches under --simulate unless explicitly on")
     p.add_argument("--console", type=int, nargs="?", const=8027, metavar="PORT",
                    help="serve the phone console (tools/console.py) on this port (default 8027)")
     args = p.parse_args()
+    if args.countdown_only and (not args.send or args.plan != "shows.night" or
+                                (args.rehearse is None and not args.at)):
+        p.error("--countdown-only needs --send with --at or --rehearse on shows.night")
+    if args.nye_audio in ("spotify", "local") and countdown_source(args) == "off":
+        p.error("--nye-audio needs the real shows.night runner with --send --spotify and no --play or --simulate")
     module, plan_class = load_plan(args.plan)
 
     try:

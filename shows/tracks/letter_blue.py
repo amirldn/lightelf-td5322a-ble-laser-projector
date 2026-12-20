@@ -36,6 +36,8 @@ looks into her face, sings farewell until Judgement Day and walks away). The sho
     30-beam star, blue and violet, when the hats double; red and white for drop 2; in every colour inside a rainbow
     star at the peak; and sealed with a heart and sent off as a paper plane at the end (the intro answered: a letter
     came, a letter goes back).
+  * The returns open from darkness with whole shapes on the kicks. Two beats of folds give way to a chase,
+    then the envelope five beats in. The last sealed letter leaves time for one spinning star at bar 92.
   * Paper planes are the chops: every vocal chop in the drops gets one (one, then two, then a flock), so the
     letter is in the air all through the drops.
   * The sung lines get the things they name, whole as their first word is sung (the letter, a stopwatch for the
@@ -86,10 +88,10 @@ SECTIONS = [
     (38, "drop 1 thins"), (40, "the break: the letter"), (48, "the break: grief"), (56, "the break: Judgement Day"),
     (64, "the bass goes"), (68, "the build"), (72, "drop 2"), (80, "THE PEAK: RAINBOW"), (88, "the chops alone"),
     (92, "the drop once more"), (95, "outro: the letter goes back"), (97, "credits"), (102, "the title")]
-DROPS = (16, 24, 72, 80, 92)                 # downbeats that land out of the dark (a blackout cue, or a dark-first frame)
+DROPS = (16, 24, 72, 80, 92)                 # downbeats that land out of the dark (a blackout followed by a native graphic)
 PEAK = 80                                    # the rainbow waits for this bar
-BLACKOUT = 0.72
-SHORT_BLACKOUT = 0.36
+BLACKOUT = 1.06
+SHORT_BLACKOUT = 0.96  # the seventh chop leaves room for one fast spinning star
 WORDS = ("LETTER", "BLUE")                   # the title's words: ours to show
 OWN_WORDS = WORDS + ("LETTER BLUE",)         # plus CREDITS
 SIZE = 5
@@ -315,20 +317,21 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The downbeat a drop lands on: a blackout cue then the frame when there is time for both, else one frame
-        that is dark first."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            cue = self.slam(n, label, points, motion_)
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int) -> None:
+        """Open from darkness with a folded shape, then unfurl the envelope after the chase."""
+        m = motion
+        looks = {
+            16: ("Blue folds", (m.STAR_RING, "arcs"), (WHITE, BLUE, CYAN, WHITE)),
+            24: ("Double hats: blades", (m.WEDGES,), (WHITE, VIOLET, BLUE, WHITE)),
+            72: ("Red return: break the seal", (m.SAW_RING, "arcs"), (WHITE, RED, BLUE, RED)),
+            80: ("Rainbow: burst open", (m.PETALS, "arcs"), (WHITE, CYAN, RED, GOLD, m.GREEN)),
+            92: ("Last chop: spinning star", (m.STAR12,), (WHITE,)),
+        }
+        label, first, colors = looks[n]
+        self.dark(bar(n) - (SHORT_BLACKOUT if n == 92 else BLACKOUT), f"Blackout before bar {n}")
+        shapes = [first, (m.DIAMOND,), (m.WEDGES,), (m.PINWHEEL,), (m.SUN, "arcs")]
+        steps = [spec(*shape, color=hue, rotate=210 + 10 * i) for i, (shape, hue) in enumerate(zip(shapes, colors))]
+        self.beams(n, label, steps, 2)
 
 
 def motif(k: int, room: int = 160) -> tuple[list[list[int]], dict, str]:
@@ -417,20 +420,22 @@ def _intro(s: Score) -> None:
 
 
 def _unit(s: Score, n: int, head, after: tuple, chop: tuple, second: tuple, close: tuple | None) -> None:
-    """Four bars of a drop: the head frame on the downbeat (a hit out of the dark if `head` is ("hit", ...)), beams
+    """Four bars. On a hit, play the folded shape then beams before the letter on beat five. Otherwise beams
     from beat 4, a paper plane on the chop (beat 4 of the second bar), a picture on beat 3 of the third bar, beams
     again from beat 2 of the fourth. Each is (label, points/specs, motion/beats, names...)."""
     kind, label, points, motion_, *extra = head
     if kind == "hit":
-        s.hit(n, label, points, motion_, **(extra[0] if extra else {}))
+        s.hit(n)
+        s.lit(n, after[0], after[1], 3, beat=2)
+        s.pic(n + 1, 1, label, points, motion_, names=("envelope",))
     else:
         s.pic(n, 0, label, points, motion_, names=extra[0] if extra else (), text=extra[1] if len(extra) > 1 else None)
-    s.lit(n, after[0], after[1], 4, beat=3)
+        s.lit(n, after[0], after[1], 4, beat=3)
     s.pic(n + 1, 3, chop[0], chop[1], chop[2], names=chop[3])
     s.pic(n + 2, 2, second[0], second[1], second[2], names=second[3], text=second[4] if len(second) > 4 else None)
     if close:
         if close[0] == "rise":
-            s.rise(n + 3, close[1], close[2], close[3], 0.3, 0.1, beat=1)
+            s.rise(n + 3, close[1], close[2], close[3], 0.3, 0.1, beat=0.5 if n + 4 in DROPS else 1)
         else:
             s.lit(n + 3, close[0], close[1], 3, beat=1)
 
@@ -442,7 +447,7 @@ def _drop1(s: Score) -> None:
     m = motion
     cb, bv = ("cyan", "white"), ("purple", "white")
     pts, mo, how = motif(0)
-    _unit(s, 16, ("hit", f"DROP 1: {how}", pts, mo, {"names": ("envelope",)}),
+    _unit(s, 16, ("hit", f"DROP 1: {how}", pts, mo),
           ("Drop 1: the lattice chase, blue and white", m.lattice(BLUE, WHITE, 0)),
           ("Drop 1, the chop: a paper plane darts across", P("paper_plane", 0, cb, 170), {9: 180, 11: 40}, ("paper_plane",)),
           ("Drop 1: the letter flips open, turning like a coin", P("envelope", 1, ("cyan", "white"), 220), {8: 180}, ("envelope",)),
@@ -454,7 +459,7 @@ def _drop1(s: Score) -> None:
           ("rise", "Riser: rings on and off, tightening", lambda i: spec(m.OCTAGON, color=(BLUE, WHITE)[i % 2],
                                                                         size=(0, 60, 120, 180)[i % 4], rotate=(64 - 6 * i) % 65), 2.4))
     pts, mo, how = motif(1)
-    _unit(s, 24, ("hit", f"DROP 1, THE HATS DOUBLE: {how}", pts, mo, {"names": ("envelope",), "blackout": SHORT_BLACKOUT}),
+    _unit(s, 24, ("hit", f"DROP 1, THE HATS DOUBLE: {how}", pts, mo),
           ("Drop 1: the woven lattice, blue and violet", busy(m.lattice(BLUE, VIOLET, 1), "twist")[:12]),
           ("Drop 1, the chop: two paper planes", flock(2, bv, 100), {9: 190, 11: 40}, ("paper_plane",)),
           *[(f"Drop 1: the title, {h}", p, mo2, (), "BLUE") for p, mo2, h in [the_title(1, s.room(bar(26, 2)))]],
@@ -572,7 +577,7 @@ def _drop2(s: Score) -> None:
     m, rb = motion, motion.rainbow
     rw = ("red", "white")
     pts, mo, how = motif(2)
-    _unit(s, 72, ("hit", f"DROP 2: {how}", pts, mo, {"names": ("envelope",)}),
+    _unit(s, 72, ("hit", f"DROP 2: {how}", pts, mo),
           ("Drop 2: the lattice chase, red and white", busy(m.lattice(RED, WHITE, 0))[:12]),
           ("Drop 2, the chop: hurry: a runner", P("runner", 0, rw, 220), {9: 190, 11: 60}, ("runner",)),
           ("Drop 2: the stopwatch, its hand flying round", P("stopwatch", 3, ("white", "red"), 240), {6: 220}, ("stopwatch",)),
@@ -584,7 +589,7 @@ def _drop2(s: Score) -> None:
           ("rise", "Riser: the star strobes faster and faster, every colour held back",
            lambda i: spec(m.STAR12, color=(RED, WHITE, BLUE)[i % 3], rotate=(64 - 7 * i) % 65, zoom=230), 2.4))
     pts, mo, how = motif(3)
-    _unit(s, PEAK, ("hit", f"THE PEAK, THE RAINBOW AT LAST: {how}", pts, mo, {"names": ("envelope",), "blackout": SHORT_BLACKOUT}),
+    _unit(s, PEAK, ("hit", f"THE PEAK, THE RAINBOW AT LAST: {how}", pts, mo),
           ("The peak: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8]),
           ("The peak, the chop: a flock of paper planes, every one a colour", flock(4, SIX, 80, each=True), {9: 210, 11: 40}, ("paper_plane",)),
           ("The peak: the heart whole again, every colour, beating", R("heart", 1, 250), {11: 60}, ("heart",)),
@@ -603,8 +608,9 @@ def _drop2(s: Score) -> None:
         s.pic(n, b, f"The chops alone ({k + 1} of 7): {what}, every colour", R(name, step, (220, 250)[k % 2], x=(-90, 90)[k % 2]), mo2,
               names=(name,))
     pts, mo, how = motif(4)
-    s.hit(92, f"THE DROP ONCE MORE: {how}", pts, mo)
-    s.lit(92, "The drop: pinwheels in every colour", busy(rb(m.pinwheel, 0)), 4, beat=3)
+    s.hit(92)
+    s.pic(92, 2, f"THE DROP ONCE MORE: {how}", pts, mo)
+    s.lit(92, "The drop: pinwheels in every colour", busy(rb(m.pinwheel, 0)), 2, beat=5)
     s.pic(93, 3, "The drop: a paper plane in every colour, flying off", R("paper_plane", 1, 230), {9: 210, 11: 40}, names=("paper_plane",))
     s.lit(94, "Taking away: the star, a cross, a V, one sheet, blue", busy(m.take_away(BLUE, WHITE), "twist")[:6], 2.5, beat=2)
 

@@ -182,20 +182,21 @@ class Moves(unittest.TestCase):
         self.assertGreaterEqual(len(rewinds), 8)
         for cue in rewinds:
             self.assertGreaterEqual(cue.cnf[6], 192, cue.label)
-        self.assertGreaterEqual(at(OURS, 72)[-1].cnf[6], 192)
+        self.assertGreaterEqual(at(OURS, 72, 6.5)[-1].cnf[6], 192)
 
 
 class Drops(unittest.TestCase):
     def test_every_drop_lands_out_of_the_dark(self):
-        """A blackout cue before the downbeat, or (where a riser runs right up to it) a frame that is dark first."""
-        for n in song.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if c.kind == show.FRAME and abs(c.at - bar(n)) < 1e-6)
-            drop, before = SUNG[i], SUNG[i - 1]
-            if before.kind == show.BLACKOUT:
-                self.assertGreaterEqual(drop.at - drop.seconds - before.at, song.BLACKOUT - 0.05, f"bar {n}")
-            else:
-                dark = next(k for k, p in enumerate(drop.points) if p[2]) - 1
-                self.assertGreaterEqual(dark / motion.WIRE, 0.3, f"bar {n}")
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                i = next(i for i, c in enumerate(cues) if abs(c.at - bar(n)) < 1e-6)
+                drop, before = cues[i], cues[i - 1]
+                self.assertEqual(before.kind, show.BLACKOUT)
+                self.assertAlmostEqual(drop.at - before.at, 1.05)
+                self.assertTrue(show.is_program(drop))
+                self.assertEqual(len(drop.scenes), 4)
+                self.assertEqual(drop.scenes[1].channels["rotate"], 175)
+                self.assertGreaterEqual(cues[i + 1].send_start - drop.at, 0.35)
 
     def test_a_riser_runs_into_every_drop(self):
         for n in song.DROPS:
@@ -203,7 +204,8 @@ class Drops(unittest.TestCase):
             self.assertEqual(len(risers), 1, f"bar {n}")
 
     def test_the_record_comes_back_on_every_drop_and_bigger_each_time(self):
-        hits = [next(c for c in at(SUNG, n) if c.kind == show.FRAME) for n in song.DROPS]
+        hits = [next(c for c in at(SUNG, n, beat) if c.kind == show.FRAME)
+                for n, beat in zip(song.DROPS, (6, 2.75, 6.5, 3.5))]
         for cue in hits:
             self.assertIn("record", cue.names, cue.label)
         self.assertEqual(len(colours(hits[-1]) - {art.COLORS["white"]}), 6)           # the whole rainbow, at last
@@ -339,9 +341,9 @@ class Sung(unittest.TestCase):
             return [(round((c.at - song.BAR0) / BEAT % 4, 2), c.names) for c in cues if getattr(c, "role", None) == role]
         self.assertEqual(lands("a0", OURS), [(3.0, ("head_nod",))])
         self.assertEqual(lands("a1", OURS), [(3.0, ("record",))])
-        self.assertEqual(lands("b0", OURS)[0], (0.0, ("record",)))
-        self.assertEqual(lands("c2", OURS), [(0.0, ("record",)), (2.0, ("dancer",))])
-        self.assertEqual(lands("g0", OURS), [(0.0, ("record",)), (2.0, ("warning",))])
+        self.assertEqual(lands("b0", OURS)[0], (0.0, ("scratch",)))
+        self.assertEqual(lands("c2", OURS), [(0.0, ("scratch",)), (2.75, ("record",))])
+        self.assertEqual(lands("g0", OURS), [(0.0, ("scratch",)), (2.0, ("warning",))])
         self.assertEqual(lands("g7", OURS), [(0.0, ("record",))])
         self.assertEqual(lands("d2", OURS), [(0.0, ("knot",))])
 

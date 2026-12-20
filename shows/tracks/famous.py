@@ -31,7 +31,10 @@ Hip-hop is not dance music, so there are no risers into drops here. What the sho
     in two, birds for the word about freedom; in the middle of the song a heart that beats, a family, a sunrise, a
     couple, birds; at the end the same in gold.
   * The chant is call and response: the picture on the downbeat, a sparkle on every whoop.
-  * The beat switch is the party: the loop's own word as the hit, a speaker, lighters held up when the hype man
+  * The crown follows a gold star, the balloons a fan of green light. Three turns of the dancehall loop open
+    on a sawtooth ring, then a white star and finally a white bloom that bursts into colour. Keep the opening
+    word inside its sung beat by switching to compact capitals. The last turn echoes it in the original double line.
+  * The beat switch is the party: the loop's own word, a speaker, lighters held up when the hype man
     asks for them, a dancer who moves on every beat, question marks for his three questions, a stopwatch when he
     says time is up, an arrow one way and then the other, a crowd with its hands up. Red, gold and green first (the sample is
     Jamaican), then white strobes, and the whole rainbow only for the third time round (bar 52) and after.
@@ -83,7 +86,7 @@ SLAMS = (6,)                                 # bars whose own frame is dark firs
 PEAK = 52                                    # the rainbow waits for this bar
 LOOPS = (40, 46, 52, 58)                     # the six-bar loop of the beat switch, each time it comes round
 BLACKOUT = 0.72                              # seconds of dark before a drop: about one beat of this song
-SHORT_BLACKOUT = 0.36
+SHORT_BLACKOUT = 0.936  # split the remaining wire slack equally after the comic burst on bar 45, beat 2
 WORD = TITLE.upper()                         # the title word, which every quatrain ends on
 OWN_WORDS = (WORD, "2027", "$")              # plus CREDITS
 SIZE = 5                                     # the frame channel of the size pulse
@@ -387,6 +390,11 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
+    def strike(self, n: int, label: str, steps, beats: float, dark: float = 1.14) -> None:
+        """Stage a complete graphic in the dark, then open on the drum rather than tracing the picture early."""
+        self.dark(bar(n) - dark, f"blackout before bar {n}")
+        self.beams(n, label, steps, beats)
+
     def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
         """The look on a downbeat that the music drops into: a blackout cue and then the frame where there is time
         for both, else one frame that is dark first (a dark lead before a single shape is fine on the projector)."""
@@ -495,9 +503,12 @@ def _quatrain(s: Score, q: int) -> None:
         s.pic(first + 1, 3.6, f"{name(2)}: a question mark, turning like a coin", P("question", 0, ("white", "cyan"), 230), {8: 170},
               role=role(2), names=("question",))
     elif q == 1:    # the drums are back: gold
-        s.hit(first, f"THE DRUMS COME BACK: {name(0)}: a crown in a ring of rays, turning", P("crown", 1, ("yellow", "white"), 150) +
-              m.radial(14, ("white", "yellow"), 325, 215), {8: 175}, blackout=SHORT_BLACKOUT, role=role(0), names=("crown",))
-        s.lit(first, "Verse 1: gates rush past, gold", busy(m.gate_rush(GOLD, WHITE, 0), "twist")[:8], 2, beat=2)
+        s.strike(first, "The drums come back: a star catches the flash and turns gold",
+                 [spec(m.STAR_RING, "arcs", color=WHITE, rotate=210), spec(m.STAR5, color=GOLD, rotate=226),
+                  spec(m.WEDGES, color=WHITE, rotate=232), spec(m.STAR12, color=GOLD, rotate=248)], .6)
+        s.pic(first, 1.2, f"THE DRUMS COME BACK: {name(0)}: a crown in a ring of rays, turning", P("crown", 1, ("yellow", "white"), 150) +
+              m.radial(14, ("white", "yellow"), 325, 215), {8: 175}, role=role(0), names=("crown",))
+        s.lit(first, "Verse 1: gates rush past, gold", busy(m.gate_rush(GOLD, WHITE, 0), "twist")[:8], 1.5, beat=3)
         s.pic(first + 1, 0.5, f"{name(1)}: a hand, waving", P("hand", 1, hue, 240), {11: 200}, role=role(1), names=("hand",))
         s.lit(first + 1, "Verse 1: a rotor blade on the sixteenths", m.sweep(GOLD, WHITE, 0)[:6], 1.5, beat=2.5)
     else:           # hotter: red and gold
@@ -576,7 +587,10 @@ def _verse2(s: Score) -> None:
     driving across, then riding a swell; a house, sold; the car again with a dollar sign."""
     m = motion
     g = ("green", "white")
-    s.hit(28, "VERSE 2: fans from both corners cross, green and white, tumbling", m.corner_fans(4, ("green", "white", "cyan")), {7: 190})
+    s.strike(28, "Verse 2: a white windmill opens into the green fans",
+             [spec(m.WEDGES, color=WHITE, rotate=196), spec(m.FAN5, color=GREEN, rotate=43),
+              spec(m.X, color=CYAN, rotate=203), spec(m.FAN5, color=WHITE, rotate=21)], .7)
+    s.pic(28, 1, "VERSE 2: fans from both corners cross, green and white, tumbling", m.corner_fans(4, ("green", "white", "cyan")), {7: 190})
     s.pic(28, 2.0, "Verse 2, line 1: two balloons, floating up the wall", P("balloons", 0, g, 240), {10: 150}, role="rap 0", names=("balloons",))
     last = s.key("rap 0")
     if last:
@@ -678,16 +692,19 @@ def _switch(s: Score) -> None:
     rasta = ("red", "yellow", "green")
 
     # --- first time (40-45): red, gold and green; lighters -------------------------------------------------------
+    s.strike(40, "Beat switch: the speaker cone kicks out in gold, red and green",
+             [spec(m.SAW_RING, "arcs", color=GOLD, rotate=220), spec(m.IRIS, "arcs", color=RED, rotate=230),
+              spec(m.STAR12, color=GREEN, rotate=239), spec(m.RING, "arcs", color=GOLD, wave=208)], .6)
     said = _loop_word(s, 0)
     if said:
-        hit = motion.lettering(said, "Roman Duplex", "rainbow", 230, budget=70, width=250)
+        hit = motion.lettering(said, "Futural", "rainbow", 230, budget=36, width=275)
         hit = [[p[0], p[1], {1: 1, 4: 4, 2: 2, 5: 1, 3: 4, 6: 2}.get(p[2], p[2]), p[3]] for p in hit]      # red, gold, green only
-        s.hit(40, "THE BEAT SWITCH: the loop's own word, a letter each in red, gold and green, in a ring of rays (Roman Duplex)",
-              hit + m.radial(12, rasta, 335, 280, turn=15), {11: 110}, text=said, role="loop 0.0", names=("rays",))
+        s.pic(40, 1.1, "THE BEAT SWITCH: the loop's own word, a letter each in red, gold and green, on the snare (Futural)",
+              hit, {11: 110}, text=said, role="loop 0.0", names=())
     else:
-        s.hit(40, "THE BEAT SWITCH: a thirty-beam star in red, gold and green, spinning", m.radial(30, rasta), {6: 215}, role="loop 0.0",
+        s.pic(40, 1.1, "THE BEAT SWITCH: a thirty-beam star in red, gold and green, spinning", m.radial(30, rasta), {6: 215}, role="loop 0.0",
               names=("star",))
-    s.lit(40, "Beat switch: the lattice chase, red and gold", m.lattice(RED, GOLD, 0)[:6], 2, beat=2)
+    s.lit(40, "Beat switch: the lattice chase, red and gold", m.lattice(RED, GOLD, 0)[:6], 1.2, beat=2.8)
     s.halves(41, "Beat switch: rings rushing out, green / the star strobes, gold and red", m.tunnel(GREEN, GOLD, 0), m.star_strobe(GOLD, RED, 0))
     s.pic(42, 0, "Beat switch: a loudspeaker, two rings", P("speaker", 2, ("red", "yellow"), 250), {11: 90}, names=("speaker",))
     s.pic(42, 1, "Beat switch: three rings, on the snare", P("speaker", 3, ("yellow", "green"), 280), {11: 170}, names=("speaker",))
@@ -702,9 +719,11 @@ def _switch(s: Score) -> None:
     s.pic(45, 2.0, "Beat switch: the hype man again: a comic-book burst", P("shock", 1, ("red", "yellow"), 280), {6: 170}, role="hype 1", names=("shock",))
 
     # --- second time (46-51): white strobes; a dancer on every beat; three questions ------------------------------
-    s.hit(46, "THE LOOP AGAIN: a thirty-beam star, white, gold and red, spinning flat out", m.radial(30, ("white", "yellow", "white", "red")), {6: 230},
-          blackout=SHORT_BLACKOUT)
-    s.lit(46, "Beat switch: the star strobes at a third of a beat, white", m.star_strobe(WHITE, GOLD, 1)[:6], 2, beat=2)
+    # The shout is locked at 45 + 2. Only one spinning scene fits after it with a real blackout.
+    s.strike(46, "Second turn: one white flash expands into thirty beams",
+             [spec(m.STAR12, color=WHITE, rotate=236)], 1, dark=SHORT_BLACKOUT)
+    s.pic(46, 1.1, "THE LOOP AGAIN: a thirty-beam star, white, gold and red, spinning flat out", m.radial(30, ("white", "yellow", "white", "red")), {6: 230})
+    s.lit(46, "Beat switch: the star strobes at a third of a beat, white", m.star_strobe(WHITE, GOLD, 1)[:6], 1.2, beat=2.8)
     s.halves(47, "Beat switch: four stars on the sixteenths / the scissor, white and red", m.star_chase(WHITE, GOLD, 0), m.scissor(WHITE, RED, 1))
     for k, what in enumerate(("an arm thrown up", "the other arm", "a crouch", "the jump")):
         s.pic(48, k, f"Beat switch: a dancer, a move a beat: {what}", P("dancer", k, (("white", "yellow"), ("yellow", "white"), ("red", "yellow"),
@@ -726,13 +745,17 @@ def _switch(s: Score) -> None:
     # --- third time (52-57): the whole rainbow at last -------------------------------------------------------------
     R = lambda name, k, size, **how: P(name, k, SIX, size, each=True, **how)
     said = _loop_word(s, 2)
-    s.hit(52, "THE RAINBOW AT LAST: a thirty-beam star in every colour, spinning", m.radial(30, SIX), {6: 225})
+    s.strike(52, "The rainbow at last: the star flowers into a wheel of colour",
+             [spec(m.PETALS, "arcs", color=WHITE, rotate=238), spec(m.PINWHEEL, color=RED, rotate=245),
+              spec(m.STAR_RING, "arcs", color=GOLD, rotate=224), spec(m.WEDGES, color=GREEN, rotate=214),
+              spec(m.SWIRL, "arcs", color=CYAN, rotate=244), spec(m.SUN, "arcs", color=BLUE, rotate=212),
+              spec(m.STAR12, color=VIOLET, rotate=250), spec(m.PETALS, "arcs", color=WHITE, flow=222, rotate=255)], 1.2)
     if said:
         s.pic(52, 2.0, "Rainbow: the loop's word, a colour a letter, riding a wave (Roman Duplex, rainbow)",
               motion.lettering(said, "Roman Duplex", "rainbow", 250, budget=80, width=300), {11: 160}, text=said, role="loop 2.0", names=())
     else:
         s.lit(52, "Rainbow: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8], 2, beat=2)
-    s.lit(53, "Rainbow: curtains of beams in every colour", busy(r(m.curtain, 0), "flip")[:8], 2, beat=0)
+    s.pic(53, 0, "Rainbow: the thirty-beam star in every colour, spinning", m.radial(30, SIX), {6: 225})
     s.beams(53, "Rainbow: rings rushing out in every colour", busy(r(m.tunnel, 0), "twist")[:8], 2, beat=2)
     for k in range(4):
         s.pic(54, k, f"Rainbow: out of time: a stopwatch, its hand a quarter round on every beat ({k + 1} of 4)", R("stopwatch", k, 250 + 14 * k),

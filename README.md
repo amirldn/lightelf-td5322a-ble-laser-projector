@@ -197,9 +197,10 @@ combinations make looks none of them makes alone. Also try `seq:tick_tock`, `seq
 
 Shows are lists of timed cues. Try them on a **fake laser** first: these runs print what would happen and need no projector.
 
-**The New Year's Eve countdown** is a 14-minute piece on a 120 BPM pulse: one beam that multiplies into a
-lattice, a countdown in cool colours only, half a second of black, a white star on midnight, then colour, a
-logo framed by beams, a fake ending and the real finale.
+**The New Year's Eve countdown** starts ten minutes before midnight. Haze sheets and a ticking
+clock build into a cool-colour count, a spinning colour wheel at midnight, then fireworks and the party chip.
+The [night runner](docs/night-runbook.md) can fade Spotify into the Eagle Rock performance of
+*Places to Be* so the first kick lands at midnight. The commands below run the visuals alone.
 
 ```bash
 .venv/bin/python -u -m tools.countdown                                  # timeline + preview images
@@ -207,7 +208,8 @@ logo framed by beams, a fake ending and the real finale.
 .venv/bin/python -u -m tools.countdown --send --address <address> --rehearse 200   # real laser, midnight in 200 s
 ```
 
-**The all-night set** runs 18:00 to 05:00 with no gaps, and a live console for you while it plays:
+**The all-night set** keeps the laser off until 21:30, opens with a short warning and quiet haze, and runs
+until 05:00. Synced track visuals are eligible from 22:30.
 
 ```bash
 .venv/bin/python -u -m tools.night --simulate --speed 60 --at 23:50     # 60x speed, starting at 23:50
@@ -246,7 +248,7 @@ songs; only the countdown outranks a song.
 
 ```bash
 .venv/bin/python -u -m tools.night --send --address <id> --spotify
-.venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 21:00   # try it: fake laser, fake Spotify
+.venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 22:30   # try it: fake laser, fake Spotify
 .venv/bin/python -m lightelf.spotify                                           # just print what Spotify is playing
 ```
 
@@ -267,7 +269,7 @@ delays a cue, and a song survives a few seconds of unreadable answers.
 
 ```bash
 .venv/bin/python -u -m tools.night --send --address <id> --spotify --audio-latency 0.46 --console
-.venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 21:00 --console   # try it first
+.venv/bin/python -u -m tools.night --simulate --speed 1 --play run --at 22:30 --console   # try it first
 ```
 
 The night prints an address with a key on it (`http://your-mac.local:8027/?k=...`). Open it once on the phone,
@@ -294,7 +296,11 @@ macOS may ask whether Python may accept incoming connections: allow it. The page
 Every button sends the same keys as the terminal, so nothing from the phone can cut into a timed cue or the
 countdown.
 
-**Room lights (Govee).** List the room's Govee lights in `shows/settings_local.py` (`GOVEE_LIGHTS`: Bluetooth
+**Room lights (Govee).** For manual control from the Govee app, set `GOVEE_AUTO = False` in
+`shows/settings_local.py` or pass `--govee off`. This skips both switching and scheduling.
+An explicit `--govee on` enables real control for one run.
+
+For automatic control, list the room's Govee lights in `shows/settings_local.py` (`GOVEE_LIGHTS`: Bluetooth
 name → label; `GOVEE_MUSIC_BOX` and `GOVEE_MUSIC_BOX_LIGHTS` if a Music Sync Box drives some of them) and the
 night switches them off 4 minutes before the countdown's lock window and back on 30 s after it, outside the window
 so the countdown has the Mac's Bluetooth to itself: a run that stalls on a light is stopped after 150 s, well before

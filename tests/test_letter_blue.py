@@ -116,7 +116,7 @@ class Moves(unittest.TestCase):
             for a, b in zip(cues, cues[1:]):
                 self.assertLessEqual(b.at - a.at, 2 * BAR + 0.01, a.label)
                 if a.kind == show.BLACKOUT and a is not cues[0]:
-                    self.assertLessEqual(b.at - a.at, 1.0, a.label)     # dark only as the lead into a hit
+                    self.assertLessEqual(b.at - a.at, song.BLACKOUT + 1e-6, a.label)     # dark only as the lead into a hit
 
     def test_every_look_moves_inside_itself(self):
         for cue in OURS + SUNG:
@@ -134,21 +134,32 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_out_of_the_dark(self):
-        for n in song.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if c.kind == show.FRAME and abs(c.at - bar(n)) < 1e-6)
-            drop, before = SUNG[i], SUNG[i - 1]
-            if before.kind == show.BLACKOUT:
-                self.assertGreaterEqual(drop.at - drop.seconds - before.at, song.SHORT_BLACKOUT - 0.05, f"bar {n}")
-            else:
-                dark = next(k for k, p in enumerate(drop.points) if p[2])
-                self.assertGreaterEqual(dark / motion.WIRE, 0.08, f"bar {n}")
+    def test_every_drop_opens_with_a_whole_graphic_on_the_kick(self):
+        for cues in (OURS, SUNG):
+            shapes = set()
+            for n, t in zip(song.DROPS, (28.293, 42.411, 127.119, 141.237, 162.414), strict=True):
+                i = next(i for i, c in enumerate(cues) if abs(c.at - t) < .005)
+                dark, hit, after = cues[i - 1:i + 2]
+                self.assertEqual(dark.kind, show.BLACKOUT)
+                self.assertAlmostEqual(hit.at - dark.at, song.SHORT_BLACKOUT if n == 92 else song.BLACKOUT)
+                self.assertTrue(show.is_program(hit))
+                self.assertEqual(len(hit.commands), 2)
+                first = hit.scenes[1] if len(hit.scenes) > 1 else hit.scenes[0]
+                shapes.add((first.group, first.picture))
+                self.assertNotEqual(first.group, "dots")
+                self.assertFalse(any(first.channels.get(k) for k in ("draw", "zoom", "size")))
+                self.assertGreaterEqual(min(dark.slack, hit.slack, after.slack), .1)
+                self.assertGreaterEqual(after.send_start - hit.at, .4)
+            self.assertEqual(len(shapes), len(song.DROPS))
 
-    def test_the_letter_comes_back_on_the_hits_a_size_up_each_time(self):
-        hits = [next(c for c in SUNG if c.kind == show.FRAME and abs(c.at - bar(n)) < 1e-6) for n in (16, 24, 72, 80)]
-        for cue in hits:
-            self.assertIn("envelope", cue.names, cue.label)
-        self.assertEqual([len(colours(c)) >= k for c, k in zip(hits, (2, 3, 3, 6))], [True] * 4)
+    def test_the_letter_follows_the_chase_and_carries_the_palette(self):
+        for n, count in ((16, 2), (24, 3), (72, 3), (80, 6)):
+            i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
+            chase, letter = SUNG[i + 1:i + 3]
+            self.assertTrue(show.is_program(chase))
+            self.assertAlmostEqual(letter.at, bar(n + 1, 1))
+            self.assertIn("envelope", letter.names)
+            self.assertGreaterEqual(len(colours(letter)), count)
 
     def test_the_rainbow_waits_for_the_peak(self):
         peak = bar(song.PEAK) - 0.01

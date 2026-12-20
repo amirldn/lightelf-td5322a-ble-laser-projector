@@ -145,7 +145,6 @@ END = 118                                    # the song stops dead here
 HAZE_BARS = (26, 34)                         # the climb, given over to beams in the haze
 HAZE_ODDS = 1 / 3                            # the chance that a drop phrase gets a haze sweep between its pictures
 BLACKOUT = 0.6
-DROP_DARK = 0.3                              # the dark at the head of a drop's first frame
 TITLE_WORD = TITLE.upper()
 FONT = "Roman Duplex"                        # the words: a heavy serif, one colour
 PLAIN = "Futural"                            # for a word too dear for the serif, and the credits
@@ -616,18 +615,6 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, names: tuple = (), role: str | None = None) -> show.Cue:
-        """The downbeat a drop lands on: the frame is dark first (up to DROP_DARK) and whole exactly on the
-        downbeat. A look too big for the room it has is noted in `missed`."""
-        room = self.room(bar(n) - SLACK)
-        budget = room - round(0.16 * WIRE)           # a sixth of a second of dark at the least, then the look
-        if budget < 0.8 * len(points):
-            self.missed.append(f"{where(bar(n))}: {label} ({len(points)} points, room for {budget})")
-        points = art.fit_point_budget(points, budget) if len(points) > budget else points
-        cue = self.slam(n, label, points, motion_, dark=min(DROP_DARK, (room - len(points)) / WIRE))
-        cue.lands, cue.names, cue.role = [(bar(n), len(cue.points) - 1, "whole")], names, role
-        return cue
-
     def sung(self, role: str, what: str, index: int | None, pictures, colour: str, motion_: dict, how: str,
              spot: bool = False) -> show.Cue | None:
         """A sung line, on its measured onset: its pictures (above) and word `index` of the line (below, one clean
@@ -794,7 +781,7 @@ def _climb(s: Score) -> None:
     for n, beat, look_id, what, hue in HAZE_SECTION:
         s.look(n, beat, look_id, f"The climb: {what}", 4, colors=hue)
     s.rise(33, "Riser: the star strobing faster and faster, purple and white",
-           lambda i: spec(motion.STAR8, color=(VIOLET, WHITE)[i % 2], rotate=200, zoom=225), 3, 0.25, 0.1)
+           lambda i: spec(motion.STAR8, color=(VIOLET, WHITE)[i % 2], rotate=200, zoom=225), 4.2, 0.30, 0.1)
 
 
 def _drop1(s: Score) -> None:
@@ -802,9 +789,9 @@ def _drop1(s: Score) -> None:
     fireworks, the projector's own comet, a bonfire, a cube, a blaze, the A-Knot in a diamond; a new look every
     half bar to a bar."""
     m = motion
-    s.hit(34, "DROP 1: THE MOTIF: the jumper flipping, twelve red and gold rays",
+    s.lit(34, "Drop 1: gold star to red spring", m.star_chase(GOLD, RED, 1)[:4], 1)
+    s.pic(34, 3, "DROP 1: THE MOTIF: the jumper flipping, twelve red and gold rays",
           the_jump(2, 12, ("red", "yellow"), 270), {8: COIN, 11: 170}, names=("trampoline",))
-    s.lit(35, "Drop 1: stars chasing, red and gold", m.strobe(busy(m.star_chase(RED, GOLD, 1), "twist")[:12]), 4, beat=0)
     s.lit(35, "Drop 1: a burst of stars, red and gold", "reel:star_burst", 4, beat=2, colors=("red", "yellow"))
     s.look(36, 2, "logo:knot_target", "Drop 1: the A-Knot in a target", colors=("red", "yellow"))
     s.lit(37, "Drop 1: rails racing, red and gold", m.strobe(busy(m.rails(RED, GOLD, 1), "twist")[:12]), 4, beat=1)
@@ -892,17 +879,17 @@ def _break(s: Score) -> None:
     s.lit(83, "The break: petals opening, blue and white", busy(m.bloom(BLUE, WHITE, 0), "twist")[:12], 4, beat=0.5)
     sing(s, "e3", "The break")
     s.rise(84, "Riser: four beams strobing faster and faster, white and blue",
-           lambda i: spec(motion.STAR4, color=(WHITE, BLUE)[i % 2], rotate=200, zoom=200), 4, 0.3, 0.1, beat=3.5)
+           lambda i: spec(motion.STAR4, color=(WHITE, BLUE)[i % 2], rotate=200, zoom=200), 4.7, 0.32, 0.1, beat=3.5)
 
 
 def _peak(s: Score) -> None:
     """Bars 86-101: THE RAINBOW: THE MOTIF floating under the A-Knot's sun; the chant's notes and word; beams of
     every colour, the A-Knot in every colour, the jump, a haze sweep, the projector's own dove, balloons."""
     m, r = motion, motion.rainbow
-    s.hit(86, "THE PEAK: THE MOTIF: the jumper floating under the A-Knot for a sun, twenty rays of every colour",
+    s.lit(86, "Rainbow: the star springs open into a turning cross",
+          r(m.star_chase, 1)[:2] + r(m.cross_click, 1)[:2], 1)
+    s.pic(87, 0, "THE PEAK: THE MOTIF: the jumper floating under the A-Knot for a sun, twenty rays of every colour",
           the_jump(3, 20, SIX, 260, knot=True), {8: COIN, 11: 180}, names=("trampoline", "knot"))
-    s.lit(86, "Rainbow: stars chasing and strobing in every colour", m.strobe(busy(r(m.star_chase, 1), "twist")[:12]), 4, beat=3.5)
-    s.lit(87, "Rainbow: a rainbow cross turning", "reel:rainbow_cross", 4, beat=1.5)
     sing(s, "f0", "The peak")
     s.lit(88, "Rainbow: an iris of every colour, strobing", m.strobe(busy(r(m.iris, 1), "twist")[:12]), 4, beat=2.5)
     s.lit(89, "Rainbow: rings rushing out in every colour, strobing", m.strobe(busy(r(m.tunnel, 1), "twist")[:12]), 4, beat=0.5)

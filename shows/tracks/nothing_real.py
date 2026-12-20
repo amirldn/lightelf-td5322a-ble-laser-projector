@@ -881,9 +881,11 @@ def _drop2(s: Score) -> None:
            {11: 150}, names=("lungs",))
     s.lit(87, "Drop 2: the beams thinning out into the gap, violet and white", m.take_away(VIOLET, WHITE), 1.5, beat=2.0)
     s.line("k7", "lungs breathing out, alone in the gap, small", P("lungs", 0, ("white", "red"), 150), {11: 110}, names=("lungs",))
-    s.hit(89, "Drop 2 comes back: THE MOTIF: the heart of stars with its shooting star, in red rays",
+    # From a single small breath to a full star on the kick. The heart draws in after the rings.
+    s.lit(89, "Drop 2 returns: white star into racing red rings",
+          [m.spec(m.STAR12, color=WHITE, zoom=218, rotate=210)] + ring_out(RED, WHITE, 1)[:3], 1)
+    s.pic(89, 2.5, "Drop 2 comes back: THE MOTIF: the heart of stars with its shooting star, in red rays",
           P("constellation", 2, ("white", "red"), 230) + m.rays_round(12, "red", 270, 335), {6: 205}, names=("constellation",))
-    s.lit(89, "Drop 2: rings rushing out, red and white", ring_out(RED, WHITE, 1), 3, beat=2.5)
     s.line("k8", "two eyes looking left and right, in violet rays", P("eyes", 2, ("white", "red"), 220) + m.rays_round(10, "purple", 270, 335),
            {11: 160}, names=("eyes",))
     s.lit(91, "Drop 2: a fan opening and closing, violet and red", busy(fans(VIOLET, RED, 0), "twist")[:12], 2.5, beat=0.0)

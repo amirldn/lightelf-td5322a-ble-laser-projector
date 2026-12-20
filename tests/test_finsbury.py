@@ -29,7 +29,7 @@ SUNG = song.cues(lyrics=PAGE)              # the show with a page of lines
 TABLE = {s.role: s for s in song.slots(PAGE)[0]}
 ROLES = [s.role for s in song.slots(PAGE)[0]]
 bar, BAR, BEAT = song.bar, song.BAR, song.BEAT
-MOTIF = ((0, 2), (20, 0), (47, 0), (76, 0))     # the globe, hotter each time, to the peak
+MOTIF = ((0, 2), (22, 0), (49, 0), (77, 1.25))  # the globe develops after the opening impacts
 
 
 def colours(cue: show.Cue) -> set:
@@ -191,12 +191,17 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_whole_on_its_downbeat_out_of_the_dark(self):
-        for n in song.DROPS:
-            cue = at(SUNG, n)[0]
-            dark = next(i for i, p in enumerate(cue.points) if p[2])
-            self.assertGreaterEqual(dark / motion.WIRE, 0.12, f"bar {n}")             # it goes dark first
-            self.assertEqual(cue.lands[0][2], "whole", f"bar {n}")
+    def test_every_drop_strikes_on_the_downbeat_out_of_the_dark(self):
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                at_impact = bar(n, song.DROP_BEATS.get(n, 0))
+                j = next(i for i, cue in enumerate(cues) if abs(cue.at - at_impact) < 0.001)
+                hit, dark = cues[j], cues[j - 1]
+                self.assertTrue(show.is_program(hit), f"bar {n}: the impact must not trace in early")
+                self.assertEqual(dark.kind, show.BLACKOUT, f"bar {n}")
+                self.assertGreaterEqual(hit.at - dark.at, 0.7)
+                self.assertTrue(all(scene.channels.get("size", 0) == 0 for scene in hit.scenes))
+        self.assertAlmostEqual(bar(song.PEAK, song.DROP_BEATS[song.PEAK]), 114.764, places=3)
 
     def test_a_riser_runs_into_drops_two_and_three(self):
         for n in (47, 76):
@@ -350,7 +355,7 @@ class Sung(unittest.TestCase):
         self.assertIn("prog:animation_a:1", looks)               # d8-d10
         self.assertIn("prog:animation_a:37", looks)              # e1-e2
         self.assertTrue([c for c in SUNG if bar(40) <= c.at < bar(42) and show.is_program(c)])   # d13-d16: beams
-        self.assertTrue(at(SUNG, 20))                            # b7: the dark into drop 1's hit
+        self.assertTrue(any(show.is_program(c) and abs(c.at - bar(20)) < 0.001 for c in SUNG))   # b7: dark into the hit
 
     def test_the_pictures_are_where_the_words_were_measured(self):
         """Pinned, so rework cannot drift them: (bar, beat) of the picture of some lines."""

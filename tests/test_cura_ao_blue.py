@@ -51,11 +51,6 @@ def waits(points: list) -> int:
     return count
 
 
-def lead_dark(cue: show.Cue) -> float:
-    """Seconds a frame is dark before its first lit point (its blanked lead)."""
-    return next(i for i, p in enumerate(cue.points) if p[2]) / motion.WIRE
-
-
 class Fits(unittest.TestCase):
     def test_both_shows_build_within_the_projectors_limits(self):
         for cues in (OURS, SUNG):
@@ -182,18 +177,17 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_the_wall_goes_dark_before_the_downbeats_the_music_drops_into(self):
-        """A blackout cue before the frame where there is time for both (drop 2), else a frame that is dark first
-        (drop 1, where the verse's last line is sung up to it)."""
-        for n in song.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
-            drop, before = SUNG[i], SUNG[i - 1]
-            self.assertEqual(drop.kind, show.FRAME, f"bar {n}")
-            if before.kind == show.BLACKOUT:
-                self.assertGreaterEqual(drop.at - drop.seconds - before.at, song.BLACKOUT - 0.05, f"bar {n}")
-            else:
-                self.assertGreaterEqual(lead_dark(drop), 0.3, f"bar {n}")
-        self.assertEqual(SUNG[next(i for i, c in enumerate(SUNG) if abs(c.at - bar(72)) < 1e-6) - 1].kind, show.BLACKOUT)
+    def test_both_glints_land_out_of_the_dark_before_the_glass(self):
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                i = next(i for i, c in enumerate(cues) if abs(c.at - bar(n)) < .001)
+                dark, glint, glass = cues[i - 1:i + 2]
+                self.assertEqual(dark.kind, show.BLACKOUT)
+                self.assertGreaterEqual(glint.at - dark.at, 1)
+                self.assertTrue(show.is_program(glint))
+                self.assertEqual(glint.scenes[1].picture, motion.STAR8)
+                self.assertGreaterEqual(glass.send_start - glint.at, .5)
+                self.assertIn("cocktail", glass.names)
 
     def test_a_riser_climbs_into_every_drop(self):
         for n in song.DROPS:

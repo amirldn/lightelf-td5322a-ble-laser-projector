@@ -325,6 +325,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let S = null, beamNow = null, lastN = -1, claudeCount = 0, claudeSeen = 0, tab = "live";
+let panicRequest = null, panicRevision = 0;
 
 // --- helpers -------------------------------------------------------------------
 function hms(sec, withSec = true) {
@@ -347,30 +348,83 @@ function toast(text, bad = false) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.className = "toast", 2000 + text.length * 45);
 }
 async function api(path, body) {
-  const r = await fetch(path, body === undefined ? {} :
-    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `The Mac answered ${r.status}`);
-  return data;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const r = await fetch(path, {signal: controller.signal, ...(body === undefined ? {} :
+      {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})});
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || `The Mac answered ${r.status}`);
+    return data;
+  } catch (e) {
+    if (controller.signal.aborted) throw new Error("The Mac did not answer in time.");
+    throw e;
+  } finally { clearTimeout(timer); }
 }
 async function send(line, ok) {
+  const off = line === "!";
+  if (off) {
+    if (panicRequest === "pending") return;
+    panicRevision++;
+    panicRequest = "pending";
+    renderBanner(S || {});
+  }
   try {
     const {reply} = await api("/api/command", {line});
-    const bad = reply.find(r => /^(refused|unknown|message refused|override .*REFUSED)/i.test(r) || /REFUSED/.test(r));
-    const later = reply.find(r => r.startsWith("ok, "));
-    if (bad) toast(bad.replace(/^refused: /, "Not now: "), true);
-    else if (later) toast("Queued " + later.slice(4));
+    const bad = reply.find(r => /^(refused|unknown|failed:|message refused|override .*REFUSED)/i.test(r)
+      || /REFUSED|PANIC NOT DELIVERED/.test(r));
+    const later = reply.find(r => /^(ok, |queued:)/.test(r));
+    if (off) {
+      panicRevision++;
+      panicRequest = bad ? "unknown" : later ? "queued" : reply.some(r => /^PANIC:/.test(r)) ? "sent" : "unknown";
+      const text = panicRequest === "sent" ? "OFF command sent. Check the wall is dark."
+        : panicRequest === "queued" ? "OFF queued; not sent yet. If unsafe, switch it off at the wall."
+        : "OFF delivery unconfirmed. The laser may still be on: switch it off at the wall.";
+      toast(text, panicRequest !== "sent");
+      renderBanner(S || {});
+    } else if (bad) toast(bad.replace(/^refused: /, "Not now: "), true);
+    else if (later) toast("Queued " + later.replace(/^(ok, |queued:\s*)/, ""));
     else if (ok) toast(ok);
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    if (off) {
+      panicRevision++;
+      panicRequest = "unknown";
+      renderBanner(S || {});
+      toast("OFF delivery unconfirmed. Switch it off at the wall. " + e.message, true);
+    } else toast(e.message, true);
+  }
   poll();
+}
+
+function renderBanner(s) {
+  const banner = $("banner");
+  const delivery = panicRequest || (s.panicked ? (s.panic_delivery || "unknown") : null);
+  if (delivery) {
+    banner.className = "banner off";
+    banner.textContent = {
+      pending: "OFF requested; waiting for the runner. If unsafe, switch it off at the wall.",
+      queued: "OFF queued; not sent yet. If unsafe, switch it off at the wall.",
+      sent: "OFF command sent. Check the wall is dark. Timed cues stay blocked until you resume.",
+      failed: "OFF not delivered. The laser may still be on: switch it off at the wall. Timed cues stay blocked until you resume.",
+      unknown: "OFF delivery is unconfirmed. The laser may still be on: switch it off at the wall."
+    }[delivery] || "OFF delivery is unconfirmed. Switch it off at the wall.";
+  } else if (s.lock) {
+    banner.className = "banner lock";
+    banner.textContent = `The countdown is running. The wall is locked until ${wallClock(s.wall + s.lock.until - s.t, false)}; only switching off works.`;
+  } else if (s.held) {
+    banner.className = "banner lock"; banner.textContent = "Holding this look. Timed cues still play.";
+  } else { banner.className = "banner"; banner.textContent = ""; }
 }
 
 // --- render ----------------------------------------------------------------------
 const SOURCES = {soft: "Set list", hard: "Timed cue", override: "From the console", "catch-up": "Timed cue, re-sent",
                  song: "Song show", "song catch-up": "Song show, catching up"};
-function render(s) {
+function render(s, fresh = true) {
   S = s;
-  document.body.classList.remove("stale");
+  if (fresh) {
+    document.body.classList.remove("stale");
+    if (panicRequest !== "pending" && (s.panicked || panicRequest === "sent")) panicRequest = null;
+  }
   $("link").className = "link" + (s.link_up ? "" : " down");
   $("linktext").textContent = s.link_up ? "Live" : "Link down";
   $("clock").textContent = wallClock(s.wall);
@@ -393,11 +447,7 @@ function render(s) {
   [...$("pips").children].forEach((p, i) => p.classList.toggle("on", now && i < now.energy));
   $("pips").hidden = !(now && now.energy);
 
-  const banner = $("banner");
-  if (s.panicked) { banner.className = "banner off"; banner.textContent = "The laser is switched off. Timed cues are held back until you resume."; }
-  else if (s.lock) { banner.className = "banner lock"; banner.textContent = `The countdown is running. The wall is locked until ${wallClock(s.wall + s.lock.until - s.t, false)}; only switching off works.`; }
-  else if (s.held) { banner.className = "banner lock"; banner.textContent = "Holding this look. Timed cues still play."; }
-  else { banner.className = "banner"; }
+  renderBanner(s);
 
   // music
   const m = s.music;
@@ -493,7 +543,11 @@ function render(s) {
 let polling = false, failures = 0;
 async function poll() {
   if (polling) return; polling = true;
-  try { render(await api("/api/status")); failures = 0; }
+  const revision = panicRevision;
+  try {
+    const status = await api("/api/status");
+    if (revision === panicRevision) { render(status); failures = 0; }
+  }
   catch (e) {
     if (++failures >= 2) { document.body.classList.add("stale"); $("link").className = "link down"; $("linktext").textContent = "Mac not answering"; }
   }
@@ -510,7 +564,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("section.tab").forEach(x => x.classList.toggle("on", x.id === "tab-" + tab));
   if (tab === "scenes") loadScenes();
   if (tab === "claude") { claudeSeen = claudeCount; loadClaude(); }
-  if (S) render(S);
+  if (S) render(S, false);
   scrollTo(0, 0);
 });
 
@@ -531,17 +585,32 @@ document.querySelectorAll("[data-lat]").forEach(b => b.onclick = () => {
 });
 
 // panic: hold for a second (a pocket tap can't switch the laser off); resume is a plain tap
-let panicTimer;
+let panicTimer, panicPressWasOff = false;
 const panic = $("panic");
 function panicDown(e) {
-  if (S && S.panicked) return;
+  if (e.isPrimary === false) return;
+  panicPressWasOff = !S?.panicked;
+  if (!panicPressWasOff) return;
   e.preventDefault(); panic.classList.add("holding");
-  panicTimer = setTimeout(() => { panic.classList.remove("holding"); navigator.vibrate && navigator.vibrate(80); send("!", "Laser off"); }, 1000);
+  panicTimer = setTimeout(() => {
+    panic.classList.remove("holding"); navigator.vibrate && navigator.vibrate(80); send("!");
+  }, 1000);
 }
-function panicUp() { clearTimeout(panicTimer); panic.classList.remove("holding"); }
+function panicUp(e) {
+  if (e?.isPrimary === false) return;
+  clearTimeout(panicTimer);
+  panic.classList.remove("holding");
+}
 panic.addEventListener("pointerdown", panicDown);
 ["pointerup", "pointerleave", "pointercancel"].forEach(ev => panic.addEventListener(ev, panicUp));
-panic.addEventListener("click", () => { if (S && S.panicked) send("r", "Laser back on"); });
+panic.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") panicPressWasOff = false;
+});
+panic.addEventListener("click", (e) => {
+  // A pointer press that began as OFF must never turn into a Resume tap.
+  if (e?.isPrimary === false || panicPressWasOff) return;
+  if (S && S.panicked) send("r", "Resume requested");
+});
 panic.addEventListener("contextmenu", e => e.preventDefault());
 
 // --- scenes + messages ----------------------------------------------------------------------

@@ -181,14 +181,18 @@ class Moves(unittest.TestCase):
 
 class Drops(unittest.TestCase):
     def test_a_blackout_cue_precedes_the_downbeats_the_music_drops_into(self):
+        attacks = []
         for n in song.DROPS:
             i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
             drop, dark = SUNG[i], SUNG[i - 1]
-            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
-            self.assertGreaterEqual(drop.at - drop.seconds - dark.at, song.BLACKOUT - 0.05, f"bar {n}")
+            self.assertEqual(dark.kind, show.BLACKOUT, f"bar {n}")
+            self.assertTrue(show.is_program(drop), f"bar {n}")
+            self.assertGreaterEqual(drop.at - dark.at, song.BLACKOUT, f"bar {n}")
+            attacks.append((drop.scenes[1].group, drop.scenes[1].picture))
+        self.assertEqual(attacks, [("lines", motion.STAR12), ("lines", motion.WEDGES), ("arcs", motion.SUN)])
 
     def test_the_motif_comes_back_on_every_hit_hotter_each_time(self):
-        hits = [at(SUNG, n)[0] for n in MOTIF]
+        hits = [at(SUNG, n, 2 if n in song.DROPS else 0)[0] for n in MOTIF]
         for cue in hits:
             self.assertIn("spiral", cue.names, cue.label)
         self.assertEqual(len(colours(hits[-1])), 6)                     # the whole rainbow, at last

@@ -181,17 +181,32 @@ class Moves(unittest.TestCase):
 
 class Drops(unittest.TestCase):
     def test_the_wall_goes_dark_before_the_downbeats_the_music_drops_into(self):
-        for n in song.DROPS + song.VERSES:
+        for n in song.VERSES:
             i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
             drop, before = SUNG[i], SUNG[i - 1]
             self.assertEqual(drop.kind, show.FRAME, f"bar {n}")
             if before.kind == show.BLACKOUT:
-                dark = song.BLACKOUT if n in song.DROPS else song.VERSE_BLACKOUT
+                dark = song.VERSE_BLACKOUT
                 self.assertGreaterEqual(drop.at - drop.seconds - before.at, dark - 0.05, f"bar {n}")
             else:
                 self.assertGreaterEqual(lead_dark(drop), 0.3, f"bar {n}")
-        for n in song.DROPS:                                   # the hooks get a blackout cue of their own
-            self.assertEqual(SUNG[next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6) - 1].kind, show.BLACKOUT, n)
+
+    def test_dial_on_the_bass_then_the_original_vocal_answer(self):
+        for cues in (OURS, SUNG):
+            for n, t in zip(song.DROPS, (11.583, 57.296, 103.010), strict=True):
+                i = next(i for i, c in enumerate(cues) if abs(c.at - t) < .005)
+                dark, hit, answer, sprint = cues[i - 1:i + 3]
+                self.assertEqual(dark.kind, show.BLACKOUT)
+                self.assertGreaterEqual(hit.at - dark.at, 1.2)
+                self.assertTrue(show.is_program(hit))
+                self.assertEqual(len(hit.commands), 2)
+                self.assertGreaterEqual(hit.slack, .1)
+                self.assertGreaterEqual(len(hit.scenes), 8 if n == song.PEAK else 5)
+                self.assertEqual(hit.scenes[1].group, "arcs")
+                self.assertGreaterEqual(answer.send_start - hit.at, .45)
+                self.assertAlmostEqual(answer.at, bar(n, 1.75))
+                self.assertAlmostEqual(sprint.at, bar(n, 3))
+                self.assertIn("knot" if n == 4 else "runner", sprint.names)
 
     def test_a_riser_climbs_into_every_hook(self):
         for n in song.DROPS:
@@ -267,7 +282,7 @@ class Sung(unittest.TestCase):
             c = next(c for c in SUNG if getattr(c, "role", None) == role)
             b = (c.at - song.BAR0) / BAR
             return int(round(b, 4)), round(b % 1 * 4, 2) % 4, c.names
-        self.assertEqual(first("h0"), (4, 0.0, ("knot",)))
+        self.assertEqual(first("h0"), (4, 0.0, ("dial",)))
         self.assertEqual(first("h3"), (8, 0.0, ("smartphone",)))
         self.assertEqual(first("a1"), (12, 2.0, ("eye",)))
         self.assertEqual(first("a4"), (14, 3.75, ("ear",)))

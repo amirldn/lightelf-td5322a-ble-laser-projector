@@ -185,9 +185,19 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_out_of_the_dark(self):
+    def test_second_return_flashes_on_the_kick_after_the_breath(self):
+        for cues in (SUNG, OURS):
+            i = next(i for i, c in enumerate(cues) if abs(c.at - bar(89)) < .001)
+            breath, flash, heart = cues[i - 1:i + 2]
+            self.assertIn("lungs", breath.names)
+            self.assertTrue(show.is_program(flash))
+            self.assertEqual(flash.scenes[1].picture, motion.STAR12)
+            self.assertIn("constellation", heart.names)
+            self.assertGreaterEqual(heart.send_start - flash.at, .4)
+
+    def test_other_drops_land_out_of_the_dark(self):
         """A blackout cue before the hit, or (after a line sung in the gap) a hit frame that is dark first."""
-        for n in song.DROPS:
+        for n in set(song.DROPS) - {89}:
             i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
             drop, before = SUNG[i], SUNG[i - 1]
             self.assertEqual(drop.kind, show.FRAME, f"bar {n}")

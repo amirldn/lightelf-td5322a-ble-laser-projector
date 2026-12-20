@@ -47,20 +47,20 @@ and at the end flies home to a house that is lit, to the family she chose.
     (alarming); a face with its hair tied up, smiling (smile). The A-Knot at the end of a tunnel of rings; the
     title, like a book's title page; roses, a spirograph and a ticking star between; then the build by
     addition: one beam, two, a fan, the A-Knot drawing itself in, a lattice, a torus, a riser into the dark.
-  * Drop 1, spring (green, white, cyan): a balloon let go (let it go); THE MOTIF lifting off in sixteen spokes;
+  * Drop 1, spring (green, white, cyan): a balloon let go (let it go); THE MOTIF lifting off in twelve spokes;
     a haze sweep (this drop's roll); a party popper (party); a house shut (the family not invited); the projector's
     own FLOWERS (spring); a suitcase picked up (leaving); the A-Knot as a badge; a riser.
   * Main drop 1, summer (gold and white): the knot coming loose and flying free (let it go); THE MOTIF airborne in
-    twenty spokes; a champagne cork flying (party); the projector's own SUNBURST; a door shut (family); a flower
+    fourteen spokes; a champagne cork flying (party); the projector's own SUNBURST; a door shut (family); a flower
     opening (growing up); the A-Knot radiating.
   * The breakdown, night (violet, blue, white): EIGHT BARS of beams in the haze and no picture (a ceiling and a
     floor, a double helix, one sheet turning, scissoring planes, a gateway, a serpent, a corridor, a cone).
   * Drop 2, autumn (red, gold, white): birds flying off (let it go); THE MOTIF airborne in sixteen red and gold
-    spokes, then wheeling round beside the A-Knot; the projector's own LEAVES falling (the seasons); a dance floor
+    spokes beside the A-Knot; the projector's own LEAVES falling (the seasons); a dance floor
     (party); two grids flipping through each other; the house lit, a heart in the window (a family started);
     leaves falling over the floor; a figure, arms up, spinning (on your own); the A-Knot twice, out of register.
   * Main drop 2, love (violet, red, white): balloons floating away (let it go); THE MOTIF airborne in eighteen spokes,
-    then flying across the moon; a haze sweep (this drop's roll); a present opening (party); friends waving under a heart
+    flying across the moon; a haze sweep (this drop's roll); a present opening (party); friends waving under a heart
     (love); a heart beating (no need to be sorry); the A-Knot band scrolling past; a riser; a globe with a flight
     path round it (see the world).
   * THE PEAK, THE RAINBOW from bar 96: THE MOTIF in twenty spokes of every colour; the projector's own WORLD MAP;
@@ -68,8 +68,8 @@ and at the end flies home to a house that is lit, to the family she chose.
     turns into the sun; THE END OF THE STORY: the bike home by the lit house, in every colour (the intro's bike
     rode off alone and small); the credits.
   * The motif: THE BIKE (our own drawing: `bicycle`) in a ring of spokes. Rolling, ten blue spokes (bar 0);
-    lifting off, twelve green (bar 24); airborne, fourteen gold (bar 40); sixteen red and gold, then beside the
-    A-Knot (bar 64); eighteen violet, then across the moon (bar 80); twenty of every colour (bar 96).
+    lifting off, twelve green (bar 24); airborne, fourteen gold (bar 40); sixteen red and gold beside the
+    A-Knot (bar 64); eighteen violet across the moon (bar 80); twenty of every colour (bar 96).
   * The chorus's first line comes four times (`GO_LOOKS`) and never looks the same: its word under a balloon let
     go, cyan; under the knot flying free, gold, in rays; under birds, red; under balloons far off, violet. Its
     second line's word (`PARTY_LOOKS`) gets a popper, a cork, a dance floor and a present.
@@ -130,7 +130,7 @@ END = 111                                    # the song has stopped here
 HAZE_BARS = (55, 63)                         # the breakdown, given over to beams in the haze
 HAZE_ODDS = 1 / 3                            # the chance that a drop gets a haze sweep between its pictures
 BLACKOUT = 0.65
-DROP_DARK = 0.32                             # the dark at the head of a drop's first frame
+DROP_REST = 0.3  # rotating dots before the first full beam, inside the same Program as the burst
 TITLE_WORD = TITLE.upper()
 TITLE_LINES = (TITLE_WORD,)                  # the title, in lights at the start and the end
 OWN_WORDS = TITLE_LINES                      # plus CREDITS
@@ -513,17 +513,10 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, names: tuple = (), role: str | None = None) -> show.Cue:
-        """The downbeat a drop lands on: the frame is dark first (up to DROP_DARK) and whole exactly on the
-        downbeat. A look too big for the room it has is noted in `missed`."""
-        room = self.room(bar(n) - SLACK)
-        budget = room - round(0.16 * WIRE)           # a sixth of a second of dark at the least, then the look
-        if budget < 0.8 * len(points):
-            self.missed.append(f"{where(bar(n))}: {label} ({len(points)} points, room for {budget})")
-        points = art.fit_point_budget(points, budget) if len(points) > budget else points
-        cue = self.slam(n, label, points, motion_, dark=min(DROP_DARK, (room - len(points)) / WIRE))
-        cue.lands, cue.names, cue.role = [(bar(n), len(cue.points) - 1, "whole")], names, role
-        return cue
+    def hit(self, n: int, label: str, specs: list[tuple]) -> None:
+        """The hook lands three beats before the bass, too close for another separate blackout send.
+        Start on the usual faint turning dots, then two spinning spoke shapes. Each step lasts 0.3 s."""
+        self.beams(n, label, [motion.OFF, *specs[:2]], 2.1, beat=-DROP_REST / BEAT)
 
     def sung(self, role: str, what: str, index: int | None, pictures, colour: str, motion_: dict, how: str,
              extra=None, spin: bool = False) -> show.Cue | None:
@@ -674,9 +667,9 @@ def _drop1(s: Score) -> None:
     badge, stars chasing, a riser."""
     m = motion
     sing(s, "h0", "Let it go")
-    s.hit(24, "DROP 1: THE MOTIF lifting off, green and white, in sixteen spokes",
+    s.hit(24, "Spokes: wheel burst at bar 24", m.star_chase(GREEN, WHITE, 1))
+    s.pic(24, 3, "DROP 1: THE MOTIF lifting off, green and white, in twelve spokes",
           the_bike(1, ("white", "green"), 12, ("green", "white")), {6: 200}, names=("bicycle",))
-    s.lit(24, "Drop 1: orbits, green and white", busy(m.orbit(GREEN, WHITE, 1), "twist")[:12], 4, beat=3)
     if 24 in HAZE_DROPS:
         n, beat, look_id, colours = SWEEPS[24]
         s.look(n, beat, look_id, "A haze sweep between the pictures", 4, colors=colours)
@@ -702,9 +695,9 @@ def _main1(s: Score) -> None:
     a weave, crosses."""
     m = motion
     sing(s, "s0", "Let it go")
-    s.hit(40, "MAIN DROP 1: THE MOTIF airborne, gold and white, in twenty spokes",
+    s.hit(40, "Spokes: wheel burst at bar 40", m.pinwheel(GOLD, WHITE, 0))
+    s.pic(40, 3, "MAIN DROP 1: THE MOTIF airborne, gold and white, in fourteen spokes",
           the_bike(2, ("white", "yellow"), 14, ("yellow", "white")), {6: 210}, names=("bicycle",))
-    s.lit(40, "Main drop 1: four stars chasing, gold and white", busy(m.star_chase(GOLD, WHITE, 1), "twist")[:12], 4, beat=3)
     s.look(41, 2, "geo:trefoil", "Main drop 1: a trefoil knot swaying, gold and white", colors=("yellow", "white"))
     s.lit(42, "Main drop 1: pinwheels, gold and white", busy(m.pinwheel(GOLD, WHITE, 1))[:12], 4, beat=2)
     sing(s, "s1", "Main drop 1")
@@ -742,11 +735,10 @@ def _drop2(s: Score) -> None:
     flipping, a ladder, a spiral, the A-Knot twice out of register, a riser."""
     m = motion
     sing(s, "f0", "Let it go")
-    s.hit(64, "DROP 2: THE MOTIF airborne, gold and white, in sixteen red and gold spokes",
-          the_bike(2, ("yellow", "white"), 16, ("red", "yellow")), {6: 220}, names=("bicycle",))
-    s.pic(64, 3, "Drop 2: the bike rides beside the A-Knot, red and gold, wheeling round in a ring of rays",
-          P("bicycle", 2, ("yellow", "red"), 150, x=-120) + art.shift(brand.knot("yellow", size=210, budget=36), dx=140, dy=10) +
-          motion.rays_round(10, "red", 260, 335), {6: 200, 11: 160}, names=("bicycle", "knot"))
+    s.hit(64, "Autumn: wheel burst, red and gold", m.pinwheel(RED, GOLD, 1))
+    s.pic(64, 3, "DROP 2: the bicycle beside the A-Knot in sixteen red and gold spokes",
+          P("bicycle", 2, ("yellow", "white"), 115, x=-105) + art.shift(brand.knot("yellow", size=155, budget=30), dx=115) +
+          m.radial(16, ("red", "yellow"), 335, 245), {6: 220}, names=("bicycle", "knot"))
     if 64 in HAZE_DROPS:
         n, beat, look_id, colours = SWEEPS[64]
         s.look(n, beat, look_id, "A haze sweep between the pictures", 4, colors=colours)
@@ -777,11 +769,10 @@ def _main2(s: Score) -> None:
     band, gates, pinwheels, a star; a riser; the line about the world in the no-bass bar."""
     m = motion
     sing(s, "g0", "Let it go")
-    s.hit(80, "MAIN DROP 2: THE MOTIF airborne, violet, white and red, in eighteen spokes",
-          the_bike(2, ("white", "purple"), 18, ("purple", "white", "red")), {6: 190}, names=("bicycle",))
-    s.pic(80, 3, "Main drop 2: the bike flies across the moon, violet and white",
-          P("moon", 0, ("white", "purple"), 130, x=70, y=30) + P("bicycle", 2, ("purple", "white"), 110, x=-90, y=-10),
-          {9: 140, 11: 90}, names=("bicycle", "moon"))
+    s.hit(80, "Moonlight: wheel burst, violet and white", m.burst((VIOLET, WHITE))[2:])
+    s.pic(80, 3, "MAIN DROP 2: the bicycle flies across the moon in eighteen spokes",
+          P("moon", 0, ("white", "purple"), 115, x=80, y=30) + P("bicycle", 2, ("purple", "white"), 110, x=-90, y=-10) +
+          m.radial(18, ("purple", "white", "red"), 335, 225), {6: 190}, names=("bicycle", "moon"))
     if 80 in HAZE_DROPS:
         n, beat, look_id, colours = SWEEPS[80]
         s.look(n, beat, look_id, "A haze sweep between the pictures", 4, colors=colours)
@@ -812,9 +803,9 @@ def _peak(s: Score) -> None:
     tunnel (this drop's roll); the A-Knot in every colour; a heart become the sun; THE END OF THE STORY: the bike
     home by the lit house, in every colour."""
     m, r = motion, motion.rainbow
-    s.hit(96, "THE PEAK: THE MOTIF in every colour, in twenty spokes", the_bike(2, SIX, 20, SIX, 150), {6: 230},
+    s.hit(96, "Spokes: wheel burst at bar 96", r(m.pinwheel, 1))
+    s.pic(96, 3, "THE PEAK: THE MOTIF in every colour, in twenty spokes", the_bike(2, SIX, 20, SIX, 150), {6: 230},
           names=("bicycle",))
-    s.lit(96, "Rainbow: four stars chasing in every colour", busy(r(m.star_chase, 1), "twist")[:12], 4, beat=3)
     s.look(97, 2, "prog:animation_a:1", "The peak: THE WORLD MAP (the projector's own: see the world)", 8)
     sing(s, "w1", "The peak")
     if 96 in HAZE_DROPS:

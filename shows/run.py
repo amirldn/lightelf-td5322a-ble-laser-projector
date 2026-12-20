@@ -3,7 +3,8 @@
 The song is NOT in the repo (buy it; put the MP3 at music/run.mp3, which git ignores), and neither are its words
 (a pasted lyrics page at music/run-lyrics.txt, also ignored: see shows/lyrics.py). What is here is the show,
 written against a beat grid measured from the track: 135.0 BPM, the first downbeat at 0.296 s, so bar n starts at
-0.296 + 1.7778 n seconds. The kicks on beats 1 and 3 sit within 6 ms of that grid from the first drop to the last.
+0.296 + 1.7778 n seconds. The returning low hit leads bars 24, 48, 76, 92 and 100 by half a beat. At the
+turn on bar 40 the upper riff lands first, then the bass answers a beat and a half later.
 
 The song is two-step garage: fast, swung and punchy, with a panicking voice. So this show is not the Delilah one
 in new colours. What is its own:
@@ -20,8 +21,8 @@ in new colours. What is its own:
     heart, the flag between the beam looks. `python -m shows.run --pictures` lists every one and how near its
     word it lands.
   * The count. Before each drop the voice counts in, off the beat. The numbers slam in one at a time ON the
-    counted syllables, inside a single frame (motion.paced: blanked points are time), and the title word hits as
-    it is shouted. Then the frame of the drop itself opens with a moment of dark and finishes on the downbeat.
+    counted syllables, each in its own frame, and the title word hits as it is shouted. After a moment of dark
+    the first crossed rays light up on the bass pickup. All thirty rays are in place on the downbeat.
   * Running. The beam patterns between the words run: strides scanning sideways, gates rushing past, ladders,
     rails; `double` is two of everything drifting apart (the song's double vision), `closing` is walls stepping
     inwards (its room closing in), which the bridge's box of beams does line by line and the second build does
@@ -70,7 +71,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
 DROPS = (40, 48, 92, 100)                    # bars whose downbeat lands out of a blackout cue
 SLAMS = (24, 76)                             # bars the count runs into: the dark is the head of the drop's own frame
 BLACKOUT = 0.72                              # seconds of dark before a drop (the reel: 0.70-0.74)
-SHORT_BLACKOUT = 0.36                        # where a big frame has to arrive in the dark
+TURN_DARK = 1.10                             # including time to switch from a blackout to a Program list
 SHOUT = "RUN!"                               # the title word, shouted into each drop
 OWN_WORDS = ("RUN", "2027", "1", "2", "3", "4")    # plus CREDITS
 
@@ -492,15 +493,31 @@ def _picture_bar(s: Score, n: int, label: str, first, second, motion_, then: str
     s.beams(n + 1, then, specs[len(specs) // 4:], 3, beat=1)
 
 
+def _counted_star(s: Score, n: int, label: str, colors: tuple, spin: int) -> None:
+    """Spread the first four diameters across the wall while the rest of the star is still arriving."""
+    rays = motion.radial(30, colors)
+    order = (0, 7, 4, 11, 2, 9, 6, 13, 1, 8, 5, 12, 3, 10, 14)
+    star = [point for i in order for point in rays[2 * i:2 * i + 2]]
+    s.slam(n, label, star, {6: spin, 5: 110})
+
+
+def _turn(s: Score, n: int, label: str, steps: list[tuple]) -> None:
+    """Bar 40 opens on the riff. The other turns catch the kick an eighth early."""
+    beat = 0 if n == 40 else -.5
+    s.dark(bar(n, beat) - TURN_DARK, f"blackout before bar {n}")
+    s.beams(n, label, steps, 2, beat=beat)
+
+
 def _drop1(s: Score) -> None:
     m = motion
     star = lambda i: spec(m.STAR8, color=(WHITE, GREEN)[i % 2], rotate=(64 - 5 * i) % 65, zoom=220)
     gw = ("green", "white")
     s.count(23, 3, "The count, under a pounding heart", ("white", "green", "gold"),
             (_shout_word(s, "shout 0"), Look("hit", "Futural", "alarm")), pre=(bar(22, 3.0), P("heart", 1, ("red",), 95, y=-135)))
-    s.slam(24, "DROP 1: a thirty-beam star, green and white, spinning and pumping", m.radial(30, ("green", "white", "green", "cyan")),
-           {6: 215, 5: 110})
-    _after(s, 24, "Drop 1: the lattice chase", m.lattice(GREEN, WHITE, 0))
+    _counted_star(s, 24, "DROP 1: a thirty-beam star, green and white, spinning and pumping",
+                  ("white", "green", "cyan", "green"), 215)
+    s.beams(24, "Drop 1: the star breaks into running strides", busy(runner(GREEN, WHITE, 0))[:6], 2, beat=2.5)
+    s.beams(25, "Drop 1: the lattice chase", m.lattice(GREEN, WHITE, 0), 3.5, beat=.5)
     _picture_bar(s, 26, "Drop 1: a runner, mid-stride / the runner's other stride, further on", P("runner", 0, gw, 230, x=-130),
                  P("runner", 1, gw, 230, x=120), {11: 90, 5: 215}, "Drop 1: strides running sideways", busy(runner(GREEN, WHITE, 0)), ("runner",))
     s.beams(28, "Drop 1: the star strobes at a third of a beat", m.star_strobe(WHITE, GREEN, 1))
@@ -546,8 +563,11 @@ def _drop1(s: Score) -> None:
         s.riser(39, "Riser: the star strobes faster and faster", rise, 2.2, 0.2, 0.1)
 
     # bars 40-47: the turn (the hats drop out for a bar, then it is all back)
-    s.drop(40, "DROP 1, the turn: fans from both corners cross, tumbling", m.corner_fans(4, ("green", "white", "cyan")), {7: 190})
-    _after(s, 40, "Drop 1: the scissor opens and closes", busy(m.scissor(GREEN, WHITE, 0)))
+    # Nine tenths. Step eight reopens on the delayed kick, after a dark step.
+    _turn(s, 40, "The turn: blades split, then the bass opens the fan",
+          m.scissor(WHITE, GREEN, 0)[:6] + [m.OFF, spec(m.STAR12, color=WHITE, zoom=228), spec(m.FAN5, color=CYAN)])
+    s.frame(40, "DROP 1, the turn: fans from both corners cross, tumbling", m.corner_fans(4, ("green", "white", "cyan")), {7: 190}, beat=2.5)
+    s.beams(41, "Drop 1: the scissor opens and closes", busy(m.scissor(GREEN, WHITE, 0))[:6], 3, beat=1)
     _picture_bar(s, 42, "Drop 1: a skull / the skull's jaw drops", P("skull", 0, ("white", "green"), 250), P("skull", 1, ("white", "green"), 250),
                  ({11: 60, 5: 215}, {11: 120, 5: 215}), "Drop 1: the walls close in", closing(WHITE, GREEN, 0), ("skull",))
     _picture_bar(s, 44, "Drop 1: a heart / the heart bigger: it beats on the half bar", P("heart", 0, ("red",), 230), P("heart", 1, ("red",), 290),
@@ -558,9 +578,11 @@ def _drop1(s: Score) -> None:
             2.2, 0.2, 0.1)
 
     # bars 48-55: alarm (red), then the riff strips back: the A-Knot, the year
-    s.drop(48, "DROP 1, alarm: red and white curtains of beams", art.combine(
-        m.posts((-320, -240, -160, 160, 240, 320), "red"), m.posts((-80, 0, 80), "white")), {8: 215})
-    _after(s, 48, "Drop 1: red curtains scanning", busy(m.curtain(RED, WHITE, 1), "flip"))
+    _turn(s, 48, "Alarm: red bars snap into white rails",
+          m.curtain(WHITE, RED, 0)[:4] + m.rails(RED, WHITE, 1)[:4])
+    s.frame(48, "DROP 1, alarm: red and white curtains of beams", art.combine(
+        m.posts((-320, -240, -160, 160, 240, 320), "red"), m.posts((-80, 0, 80), "white")), {8: 215}, beat=2.5)
+    s.beams(49, "Drop 1: red curtains scanning", busy(m.curtain(RED, WHITE, 1), "flip")[:6], 3, beat=1)
     s.frame(50, "The riff strips back: the A-Knot inside a burst of green rays",
             art.combine(knot(60, 330, 0), m.radial(12, ("green", "white"), 320, 240)), {5: 110})
     _after(s, 50, "Drop 1: the lattice chase, red and gold", m.lattice(RED, GOLD, 0))
@@ -654,8 +676,9 @@ def _the_drop(s: Score) -> None:
     m, r = motion, motion.rainbow
     six = ("red", "yellow", "green", "cyan", "blue", "purple")
     R = lambda name, k, size, **where: P(name, k, six, size, each=True, **where)
-    s.slam(76, "THE DROP: the whole rainbow at last: a thirty-beam star", m.radial(30, six), {6: 225, 5: 110})
-    _after(s, 76, "The drop: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8])
+    _counted_star(s, 76, "THE DROP: the whole rainbow at last: a thirty-beam star", six, 225)
+    s.beams(76, "The drop: rainbow starbursts and rings", m.burst(RAINBOW, 0)[:6], 2, beat=2.5)
+    s.beams(77, "The drop: racing through the rings", busy(r(m.tunnel, 1), "twist")[:12], 3.5, beat=.5)
     _picture_bar(s, 78, "The drop: a runner in every colour / the runner's other stride, further on", R("runner", 0, 240, x=-130), R("runner", 1, 240, x=120),
                  {11: 90, 5: 215}, "The drop: rainbow curtains", busy(r(m.curtain, 0), "flip"), ("runner",))
     s.beams(80, "The drop: strides running in every colour", busy(r(runner, 0), "twist"))
@@ -675,9 +698,10 @@ def _the_drop(s: Score) -> None:
     s.riser(90, "Riser: rainbow gates on and off", lambda i: spec(m.OCTAGON, color=OWN, flow=220, size=(0, 60, 120, 180)[i % 4],
                                                                 rotate=(64 - 6 * i) % 65), 4, 0.3, 0.2)
     s.riser(91, "Riser: faster", lambda i: spec(m.STAR8, color=OWN, flow=250, rotate=(64 - 7 * i) % 65, zoom=230), 2.2, 0.2, 0.1)
-    s.drop(92, "THE DROP, fans: every beam its own colour, from all four corners", art.combine(
-        m.corner_fans(3, six[:3]), m.corner_fans(3, six[3:], 0.5, bottom=False)), {7: 200})
-    _after(s, 92, "The drop: pinwheels in every colour", busy(r(m.pinwheel, 0)))
+    _turn(s, 92, "Rainbow: blades to a sweeping fan", r(m.pinwheel, 0) + r(m.fan_scan, 2)[:4])
+    s.frame(92, "THE DROP, fans: every beam its own colour, from all four corners", art.combine(
+        m.corner_fans(3, six[:3]), m.corner_fans(3, six[3:], 0.5, bottom=False)), {7: 200}, beat=2.5)
+    s.beams(93, "The drop: pinwheels in every colour", busy(r(m.pinwheel, 0))[:6], 3, beat=1)
     _picture_bar(s, 94, "The drop: a skull in every colour / a heart, pounding", R("skull", 1, 250), R("heart", 1, 280),
                  ({11: 80, 5: 215}, {5: 240, 11: 40}), "The drop: double vision in rainbow", busy(r(double, 0)), ("skull", "heart"))
     s.beams(96, "The drop: rainbow curtains", busy(r(m.curtain, 1), "flip"))
@@ -693,9 +717,9 @@ def _credits(s: Score) -> None:
     title between a runner and the chequered flag."""
     m, r = motion, motion.rainbow
     six = ("red", "yellow", "green", "cyan", "blue", "purple")
-    s.drop(100, "2027, every digit its own colour, riding a wave", art.fit_point_budget(year_rainbow("2027"), 84), {11: 150},
-           blackout=SHORT_BLACKOUT)
-    _after(s, 100, "The drop: the lattice chase in every colour", r(m.lattice, 1))
+    _turn(s, 100, "Final burst: the finish line opens", m.burst(RAINBOW, 0)[:8])
+    s.beams(100, "The drop: the lattice chase in every colour", r(m.lattice, 1)[:5], 1.5, beat=1.5)
+    s.frame(101, "2027, every digit its own colour, riding a wave", art.fit_point_budget(year_rainbow("2027"), 84), {11: 150})
     s.hit(bar(102), "Credit", CREDITS[0], Look("hit", "Roman Duplex", "toxic"), {5: 110}, rays="green", most=80)
     s.frame(103, f"Credit: '{CREDITS[0]}' again, a colour a letter, riding a wave (Roman Duplex, rainbow)",
             motion.lettering(CREDITS[0], "Roman Duplex", "rainbow", 230, budget=70), {11: 150, 5: 200}, text=CREDITS[0])

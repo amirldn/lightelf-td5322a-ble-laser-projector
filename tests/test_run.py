@@ -140,20 +140,34 @@ class Paced(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_a_blackout_cue_precedes_the_drops_that_have_time_for_one(self):
-        for n in run.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if abs(c.at - run.bar(n)) < 1e-6)
-            drop, dark = SUNG[i], SUNG[i - 1]
-            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
-            want = run.SHORT_BLACKOUT if n == 100 else run.BLACKOUT
-            self.assertAlmostEqual(drop.at - drop.seconds - dark.at, want, delta=0.05, msg=f"bar {n}")
+    def test_the_turns_switch_out_of_black_on_the_recorded_attacks(self):
+        for cues in (SUNG, OURS):
+            for n in run.DROPS:
+                target = run.bar(n, 0 if n == 40 else -.5)
+                i = next(i for i, c in enumerate(cues) if abs(c.at - target) < 1e-6)
+                drop, dark = cues[i], cues[i - 1]
+                self.assertEqual(dark.kind, show.BLACKOUT)
+                self.assertTrue(show.is_program(drop))
+                self.assertAlmostEqual(drop.at - dark.at, run.TURN_DARK)
+                self.assertGreaterEqual(len(drop.scenes), 8)
+                self.assertNotEqual(drop.scenes[1].group, "dots")
+                if n == 40:
+                    # Step eight answers the delayed bass at +650 ms.
+                    self.assertEqual(drop.scenes[7].group, "dots")
+                    self.assertEqual(drop.scenes[8].picture, motion.STAR12)
+                    self.assertAlmostEqual(sum(x.seconds for x in drop.scenes[1:8]), .7)
 
     def test_the_drops_the_count_runs_into_are_dark_first_and_whole_on_the_downbeat(self):
         for n in run.SLAMS:
             drop = next(c for c in SUNG if c.kind == show.FRAME and abs(c.at - run.bar(n)) < 0.02)
             dark = first_lit(drop) - 1
             self.assertGreaterEqual(dark / motion.WIRE, 0.08, f"bar {n}")
-            self.assertGreaterEqual(len(drop.points) - dark, 28, f"bar {n}")           # a dense star
+            self.assertEqual(len(drop.points) - dark, 30)
+            first, second = drop.points[dark + 1], drop.points[dark + 3]
+            # Cross almost at right angles, instead of tracing a narrow wedge.
+            self.assertLess(abs(first[0] * second[0] + first[1] * second[1]), .15 * motion.E ** 2)
+            crossed = drop.send_start + drop.seconds * (dark + 4) / len(drop.points)
+            self.assertAlmostEqual(crossed, run.bar(n, -.5), delta=.025)
 
     def test_the_rainbow_waits_for_the_last_drop(self):
         flowing = lambda c: any(s.channels.get("flow", 0) >= 128 for s in c.scenes)

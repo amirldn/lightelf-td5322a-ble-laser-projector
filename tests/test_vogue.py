@@ -146,12 +146,22 @@ class Moves(unittest.TestCase):
                 self.assertLessEqual(b - a, 1.25 * BAR + 0.01, f"bars {first}-{last} at {a:.1f}s")
 
     def test_the_drops_land_out_of_the_dark(self):
-        """Each drop's downbeat look arrives out of a blackout cue or a frame that is dark first."""
+        """The low-end strikes open from dark, except the first-word phone and its following answer."""
+        patterns = {9: ("arcs", motion.STAR_RING), 33: ("lines", motion.DIAMOND),
+                    71: ("arcs", motion.SUN), 93: ("lines", motion.PINWHEEL)}
         for n in vogue.DROPS:
-            cue = next(c for c in SUNG if c.kind == show.FRAME and abs(c.at - bar(n)) < 0.02)
+            cue = next(c for c in SUNG if abs(c.at - bar(n)) < 0.02)
             before = SUNG[SUNG.index(cue) - 1]
-            dark_first = cue.points[0][2] == 0 and next(i for i, p in enumerate(cue.points) if p[2]) >= 20
-            self.assertTrue(before.kind == show.BLACKOUT or dark_first, f"bar {n}: {cue.label}")
+            if n == 63:
+                self.assertEqual(cue.kind, show.FRAME)
+                self.assertEqual(cue.names, ("telephone",))
+                answer = next(c for c in SUNG if abs(c.at - bar(n, vogue.PHONE_ANSWER_BEAT)) < 0.01)
+                self.assertTrue(show.is_program(answer))
+                self.assertEqual(answer.scenes[1].picture, motion.STAR8)
+            else:
+                self.assertTrue(show.is_program(cue), cue.label)
+                self.assertEqual(before.kind, show.BLACKOUT, cue.label)
+                self.assertEqual((cue.scenes[1].group, cue.scenes[1].picture), patterns[n])
 
 
 class Words(unittest.TestCase):
@@ -159,6 +169,8 @@ class Words(unittest.TestCase):
         table = {s.role: s for s in vogue.slots(PAGE)[0]}
         landed = {}
         for cue in SUNG:
+            if show.is_program(cue) and getattr(cue, "role", None):
+                landed.setdefault(cue.role, []).append(cue.at)
             for onset, k, how in getattr(cue, "lands", []):
                 out = cue.at - (len(cue.points) - 1 - k) / motion.WIRE
                 self.assertLess(abs(out - onset), 0.1, cue.label)
@@ -206,13 +218,14 @@ class Design(unittest.TestCase):
                 self.assertLessEqual(len({sc.channels.get("color") for sc in cue.scenes} - {None}), 3, cue.label)
 
     def test_the_rainbow_comes_at_the_last_drop(self):
-        hit = next(c for c in SUNG if c.kind == show.FRAME and abs(c.at - bar(vogue.PEAK)) < 0.02)
+        hit = next(c for c in SUNG if c.kind == show.FRAME and bar(vogue.PEAK) < c.at < bar(vogue.PEAK + 1))
         self.assertGreaterEqual(len({p[2] for p in hit.points if p[2]}), 6)
 
     def test_the_mirror_ball_returns_bigger_each_time(self):
         balls = [c for c in SUNG if c.kind == show.FRAME and "MIRROR BALL" in c.label]
         self.assertGreaterEqual(len(balls), 6)
-        self.assertLessEqual({9, 33, 55, 71, 93, 99}, {round((c.at - vogue.BAR0) / BAR) for c in balls})
+        for n in (9, 33, 55, 71, 93, 99):
+            self.assertTrue(any(bar(n) - 0.02 <= c.at < bar(n + 2) for c in balls), n)
         counts = {"twelve": 12, "sixteen": 16, "twenty-four": 24, "thirty": 30}
         rays = [counts[w] for c in balls for w in counts if f"{w} beams" in c.label]
         self.assertEqual(rays, [12, 16, 24, 30])

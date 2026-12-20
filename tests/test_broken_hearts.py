@@ -168,11 +168,15 @@ class Moves(unittest.TestCase):
 
 class Motif(unittest.TestCase):
     def test_the_beat_comes_in_out_of_a_blackout(self):
+        attacks = []
         for n in bh.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
+            i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n, bh.DROP_BEAT)) < 1e-6)
             drop, dark = SUNG[i], SUNG[i - 1]
-            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
-            self.assertGreaterEqual(drop.at - drop.seconds - dark.at, bh.BLACKOUT - 0.05, f"bar {n}")
+            self.assertEqual(dark.kind, show.BLACKOUT, f"bar {n}")
+            self.assertTrue(show.is_program(drop), f"bar {n}")
+            self.assertGreaterEqual(drop.at - dark.at, bh.BLACKOUT, f"bar {n}")
+            attacks.append((drop.scenes[1].group, drop.scenes[1].picture))
+        self.assertEqual(attacks, [("lines", motion.SHARDS), ("arcs", motion.SUN)])
 
     def test_a_riser_runs_into_the_peak(self):
         riser = [c for c in SUNG if show.is_program(c) and bar(96) < c.at < bar(98) and "riser" in c.label]
@@ -181,9 +185,9 @@ class Motif(unittest.TestCase):
     def test_the_heart_is_drawn_first_and_comes_back_at_every_turn(self):
         self.assertIn("heart", at(SUNG, 1)[0].label)
         for n in bh.DROPS:
-            self.assertIn("heart", at(SUNG, n)[0].names)
-        self.assertEqual(len(colours(at(SUNG, 98)[0])), 6)                     # whole again, every colour, at the peak
-        self.assertLess(len(colours(at(SUNG, 18)[0])), 4)
+            self.assertIn("heart", at(SUNG, n, 2)[0].names)
+        self.assertEqual(len(colours(at(SUNG, 98, 2)[0])), 6)                 # whole again, every colour, at the peak
+        self.assertLess(len(colours(at(SUNG, 18, 2)[0])), 4)
 
     def test_the_title_line_breaks_the_heart_a_new_way_each_pass(self):
         title = [c for c in SUNG if getattr(c, "role", None) in ("hook0.7", "hook1.7", "hook2.7")]
@@ -254,7 +258,7 @@ class Sung(unittest.TestCase):
             return round((c.at - bh.BAR0) / BAR, 3), c.names
         self.assertEqual(first("hook0.0"), (2.188, ("dancer",)))
         self.assertEqual(first("hook0.7"), (14.25, ("heart",)))
-        self.assertEqual(first("cc0"), (18.0, ("heart",)))
+        self.assertEqual(first("cc0"), (18.5, ("heart", "hands")))
         self.assertEqual(first("cc5"), (23.5, ("smartphone",)))
         self.assertEqual(first("jorja0.0"), (58.625, ("heart",)))
         self.assertEqual(first("jorja0.2"), (62.062, ("smartphone",)))

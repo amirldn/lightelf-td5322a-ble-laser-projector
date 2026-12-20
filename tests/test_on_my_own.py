@@ -30,7 +30,7 @@ SUNG = song.cues(lyrics=PAGE)              # the show with a page of lines
 TABLE = {s.role: s for s in song.slots(PAGE)[0]}
 ROLES = [s.role for s in song.slots(PAGE)[0] if s.role not in song.COVERED]
 bar, BAR, BEAT = song.bar, song.BAR, song.BEAT
-MOTIF = (0, 24, 34, 62, 78)                # the spotlight, more beams and hotter each time, to the peak
+MOTIF = (0, 24, 35, 63, 78)                # the spotlight, more beams and hotter each time, to the peak
 COLOURS = {(0, 10): {"purple", "white"}, (10, 18): {"blue", "white"}, (18, 26): {"cyan", "white"},
            (26, 33): {"white", "cyan"}, (34, 58): {"red", "white"}, (58, 61): {"green", "white"},
            (62, 77): {"yellow", "white"}}  # one colour at a time (and white) before the peak
@@ -208,12 +208,25 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_whole_on_its_downbeat_out_of_the_dark(self):
-        for n in song.DROPS:
-            cue = at(SUNG, n)[0]
-            dark = next(i for i, p in enumerate(cue.points) if p[2])
-            self.assertGreaterEqual(dark / motion.WIRE, 0.12, f"bar {n}")             # it goes dark first
-            self.assertEqual(cue.lands[0][2], "whole", f"bar {n}")
+    def test_red_and_gold_flash_before_the_hook_and_spotlight(self):
+        for cues in (SUNG, OURS):
+            for n, role in ((34, "h0"), (62, "k0")):
+                i = next(i for i, c in enumerate(cues) if abs(c.at - bar(n)) < .001)
+                rise, flash, hook, spot = cues[i - 1:i + 3]
+                self.assertTrue(show.is_program(flash))
+                self.assertEqual(flash.scenes[1].picture, motion.STAR12)
+                self.assertLessEqual(sum(s.seconds for s in rise.scenes[1:]), flash.at - rise.at - .1)
+                self.assertGreater(sum(s.seconds for s in rise.scenes), flash.at - rise.at)
+                self.assertEqual(hook.role, role)
+                self.assertAlmostEqual(hook.at, bar(n, 2.25))
+                self.assertAlmostEqual(spot.at, bar(n + 1, 1))
+
+    def test_peak_opens_on_the_kick_before_the_crown_draws_in(self):
+        for cues in (SUNG, OURS):
+            flash = next(c for c in cues if abs(c.at - bar(song.PEAK)) < .001)
+            self.assertTrue(show.is_program(flash))
+            self.assertEqual(flash.scenes[1].picture, motion.STAR12)
+            self.assertGreaterEqual(at(cues, song.PEAK, 3.5)[0].send_start - flash.at, 1.5 * BAR / 4)
 
     def test_a_riser_runs_into_every_drop(self):
         for n in song.DROPS:
@@ -221,7 +234,7 @@ class Drops(unittest.TestCase):
             self.assertTrue(any(c.label.startswith("Riser") for c in before), n)
 
     def test_the_spotlight_comes_back_with_more_beams_and_hotter_each_time_to_the_peak(self):
-        hits = [at(SUNG, n, 0.25 if n == 24 else 0)[0] for n in MOTIF]
+        hits = [at(SUNG, n, {24: 0.25, 35: 1, 63: 1, song.PEAK: 3.5}.get(n, 0))[0] for n in MOTIF]
         for cue in hits:
             self.assertTrue({"person", "dancer"} & set(cue.names), cue.label)
         self.assertEqual(len(colours(hits[-1])), 6)                     # the whole rainbow, at last

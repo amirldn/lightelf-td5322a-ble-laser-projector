@@ -118,7 +118,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
 DROPS = (13, 53)                             # bars whose downbeat lands out of a blackout cue
 PEAK = 53                                    # the rainbow waits for this bar
 MOTIF = (4, 13, 21, 28, 53, 71)              # where THE BREAKER comes back
-BLACKOUT = 0.72
+BLACKOUT = 1.18
 WORD = TITLE.split()[0].upper()              # the title word
 OWN_WORDS = (WORD,)                          # plus CREDITS
 SIZE = 5                                     # the frame channel of the size pulse
@@ -413,21 +413,6 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The look on a downbeat that the music drops into: a blackout cue and then the frame where there is time
-        for both, else one frame that is dark first (a dark lead before a single shape is fine on the projector)."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            cue = self.slam(n, label, points, motion_)
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
-
     def say(self, n: float, beat: float, role: str, index: int, what: str, scheme: str, fallback, motion_=None,
             beside=None, font: str = "Futural", height: float = 190, beside_names: tuple = (), fans: tuple = ()) -> show.Cue | None:
         """Word `index` of the line sung at `role`, big, with `beside` (points) above it if there is room, or with
@@ -558,16 +543,30 @@ def _intro(s: Score) -> None:
            rotate=(64 - 7 * i) % 65, zoom=225), 1.5, 0.25, 0.1, beat=3.0)
 
 
+def _undertow(s: Score, n: int) -> None:
+    """Both pickups start half a beat early. The answering hit is later on the second pass."""
+    s.dark(bar(n, -.5) - BLACKOUT, f"blackout before bar {n}")
+    # Nine 100 ms steps. The second crest comes at +300 ms and +500 ms respectively.
+    pickup = [spec(motion.STAR8, color=WHITE, rotate=210, zoom=224)]
+    if n == PEAK:
+        pickup += motion.tunnel(BLUE, CYAN, 1)[:3]
+    else:
+        pickup += motion.tunnel(CYAN, WHITE, 0)[:1]
+    pickup += [motion.OFF, spec(motion.STAR12, color=WHITE, rotate=242, zoom=232)]
+    s.lit(n, "Undertow: flash, receding rings, breaking wave",
+          pickup + busy(motion.lattice(CYAN, BLUE, 1))[:9 - len(pickup)], 2, beat=-.5)
+
+
 def _drop1(s: Score) -> None:
     """Bars 13-28: drop 1, the blue water (cyan, blue, white): a picture every two bars, beams between: the motif,
     a storm of waves, a hand drum struck, a whale and then fish leaping (the projector's own animations), the
     wave crashing, the A-Knot printed twice and at the end of a tunnel; then the wave catches fire."""
     m = motion
     cw, cb = ("cyan", "white"), ("blue", "cyan")
-    s.hit(13, "DROP 1: THE MOTIF: the wave curling over inside thirty beams, white, cyan and blue",
+    _undertow(s, 13)
+    s.pic(13, 2.5, "DROP 1: THE MOTIF: the wave curling over inside thirty beams, white, cyan and blue",
           m.radial(30, ("white", "cyan", "white", "blue")) + P("breaker", 1, ("white",), 120), {6: 215}, names=("breaker",))
-    s.between(13, "Drop 1: the lattice chase, cyan and white", busy(m.lattice(CYAN, WHITE, 1))[:12],
-              "Drop 1: the star strobes, white and cyan", m.strobe(m.star_strobe(WHITE, CYAN, 0))[:12])
+    s.lit(14, "Drop 1: the star strobes, white and cyan", m.star_strobe(WHITE, CYAN, 0)[:8], 2, beat=1.5)
     s.lib(15, 0, "geo:waves_storm", "Drop 1: the sea rises in a storm of waves, cyan", colors=cw, names=("waves",))
     s.lit(15, "Drop 1: gates rushing past, cyan and white", busy(m.gate_rush(CYAN, WHITE, 1), "twist")[:12], 2.5, beat=3)
     sweep(s, 13, 16, 1.5, "haze:beam_sweep", "Drop 1: a beam sweeping the room, cyan", cw, m.weave(CYAN, WHITE, 1)[:8], 2.5)
@@ -676,10 +675,10 @@ def _drop2(s: Score) -> None:
     """Bars 53-64: drop 2, the peak, in every colour; the A-Knot in every colour; the end of the story at 63:
     sunrise over the sea."""
     m, r = motion, motion.rainbow
-    s.hit(53, "DROP 2, THE RAINBOW AT LAST: THE MOTIF curling over inside thirty beams in every colour",
+    _undertow(s, 53)
+    s.pic(53, 2.5, "DROP 2, THE RAINBOW AT LAST: THE MOTIF curling over inside thirty beams in every colour",
           m.radial(30, SIX) + R("breaker", 1, 120), {6: 230}, names=("breaker",))
-    s.between(53, "Rainbow: the lattice in every colour", busy(r(m.lattice, 0))[:12], "Rainbow: starbursts and rings, a colour an eighth",
-              m.burst(RAINBOW, 0)[:8])
+    s.lit(54, "Rainbow: the lattice breaks into rings", busy(r(m.lattice, 0))[:4] + m.burst(RAINBOW, 0)[:4], 2, beat=1.5)
     s.pic(55, 0, "Rainbow: the fire roaring, every flame a colour", R("bonfire", 2, 270), {11: 150}, names=("bonfire",))
     s.lit(55, "Rainbow: curtains of beams in every colour", busy(r(m.curtain, 0), "flip")[:12], 2.5, beat=3)
     s.lib(56, 1.25, "haze:helix_storm", "Rainbow: a storm of helixes, every colour", colors=SIX)

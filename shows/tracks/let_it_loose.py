@@ -5,9 +5,11 @@ pasted lyrics page at music/let-it-loose-lyrics.txt, also ignored: see shows/lyr
 
 THE GRID. 137.991 BPM, the first downbeat at 0.229 s, so bar n starts at 0.229 + 1.73924 n seconds. Measured on the
 track: the kick-fitted grid (tools.beatgrid) puts its first beat at 0.229 s, with a downbeat score of 5.1 on that beat
-against 0.0, 0.4 and 1.3 for the other three; the bass comes in exactly on the bar line of bar 24 (41.97 s) after
+against 0.0, 0.4 and 1.3 for the other three; the bass pickup opens bar 24 after
 twenty-three bars with almost none, dips for exactly one bar at bars 39 and 87 (the bar before a drop), stops dead on
 bar 56 (97.6 s) and bar 96 (167.2 s), and is back on bars 40, 76 and 88: every one a multiple of four bars from bar 0.
+In each of these four returns the first two attacks straddle the bar line. In 5 ms RMS windows the first
+attack is 230–240 ms before it, the second 125–130 ms after. Whipping beams punch twice before the knot opens.
 It is not double or half time: a house kick on every beat, the hi-hats on the off-beats. The analysis agrees (137.991,
 0.229).
 
@@ -125,9 +127,10 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (40, "DROP 2: whisky and neon, the loose loop"), (55.5, "breakdown: THE HAZE SECTION"),
     (63.875, "the sung passage again: the tears"), (72, "the build: red and white"), (76, "DROP 3: untied, let loose"),
     (88, "THE PEAK: RAINBOW, flying free"), (96, "outro: the dawn, the rope on the floor"), (103.5, "credits")]
-DROPS = (24, 40, 76, 88)                     # bars whose downbeat lands out of the dark
+DROPS = (24, 40, 76, 88)                     # bars with the double kick pickup
 PEAK = 88                                    # the rainbow waits for this bar
-BLACKOUT = 0.72
+BLACKOUT = 0.96
+PICKUP = 0.235
 HAZE_ODDS = 1 / 3                            # each drop gets a haze sweep between its pictures on this chance
 HAZE_BARS = (55.5, 63.875)                   # the haze section: beams in the haze, no picture, no word
 C_BARS = (15, 63)                            # the sung passage, each pass (from the bar before its first word)
@@ -443,14 +446,14 @@ def beams_round(points: list, colors: tuple, count: int = 12, inner: float = 255
 
 SEND_GAP = motion.SEND_GAP
 SLACK = 13                                   # points: a tenth of a second spare on every frame's send
-DARK_LEAD = 0.36                             # a drop's dark lead when there is no room for a blackout cue
+
 
 
 class Score(motion.Score):
     """The cue list being written (motion.Score), plus Famous's four moves: every picture is ONE frame, whole on its
     moment (`pic`), thinned to the room the wire has since the cue before; beams (`lit`) and risers (`rise`) only
-    if they can be sent in time; a drop's downbeat (`hit`) out of a blackout cue, or a frame dark first when there
-    is no room for one. Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
+    if they can be sent in time; a drop's pickup (`hit`) out of a blackout cue.
+    Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
 
     def __init__(self, table: list[Slot]) -> None:
         super().__init__(G, bar, BLACKOUT)
@@ -531,22 +534,10 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        """The downbeat of a drop: a blackout cue then the frame when there is time for both; otherwise the frame
-        thinned so that it keeps a dark lead of at least DARK_LEAD seconds."""
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:
-            room = self.room(at) - 5
-            points = motion.hard_fit(points, min(len(points), room - int(DARK_LEAD * motion.WIRE) - 1))
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (room - len(points)) / motion.WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def hit(self, n: int, label: str, specs: list[tuple]) -> None:
+        """Whip out, recoil, whip out. The projector rounds the second attack to +0.4 s."""
+        self.dark(bar(n) - PICKUP - BLACKOUT, f"blackout before bar {n}")
+        self.beams(n, label, specs[:3], 1.5, beat=-PICKUP / BEAT)
 
     def say(self, n: float, beat: float, role: str, index: int, what: str, scheme: str, fallback: tuple, motion_: dict,
             above: list | None = None, above_names: tuple = ()) -> show.Cue | None:
@@ -702,9 +693,9 @@ def _drop1(s: Score) -> None:
     confetti; the riser into drop 2."""
     m = motion
     bw = ("blue", "white")
-    s.hit(24, "DROP 1: THE KNOT LOOSENING, the A-Knot under it, in twelve beams, blue and white",
+    s.hit(24, "Drop 1, LOOSE ENDS: twelve beams whipping, blue and white", whip(m.STAR12, BLUE, WHITE, 0))
+    s.pic(24, 3, "DROP 1: THE KNOT LOOSENING, the A-Knot under it, in twelve beams, blue and white",
           knotted(1, bw, 210, "white") + m.radial(12, bw, 335, 255), {6: 170, 11: 60}, names=("loose_knot", "knot"))
-    s.lit(24, "Drop 1, LOOSE ENDS: twelve beams whipping, blue and white", whip(m.STAR12, BLUE, WHITE, 0), 3.0, beat=2.5)
     s.look(25, 1.5, "reel:gate_rush", "Drop 1: gates of light rushing past, blue", 2.5, colors=bw)
     s.pic(26, 0.0, "Drop 1: a party popper bursting, in twelve rays", halo(P("confetti", 0, ("white", "cyan"), 200), "blue", 12),
           {11: 70, 6: 175}, names=("confetti",))
@@ -735,9 +726,9 @@ def _drop2(s: Score) -> None:
     eight bars with no voice: confetti, a balloon let go, a target, the beams taken away into the haze."""
     m = motion
     gr = ("yellow", "red")
-    s.hit(40, "DROP 2: THE KNOT A LOOSE LOOP, the A-Knot inside it, in sixteen beams, gold and red",
+    s.hit(40, "Drop 2, LOOSE ENDS: eight beams whipping, gold and red", whip(m.STAR8, GOLD, RED, 1))
+    s.pic(40, 3, "DROP 2: THE KNOT A LOOSE LOOP, the A-Knot inside it, in sixteen beams, gold and red",
           knotted(2, gr, 220, "white") + m.radial(16, gr, 335, 260), {6: 175, 11: 60}, names=("loose_knot", "knot"))
-    s.lit(40, "Drop 2, LOOSE ENDS: eight beams whipping, gold and red", whip(m.STAR8, GOLD, RED, 1), 3.0, beat=2.5)
     s.look(41, 1.5, "seq:warp", "Drop 2: beams warping, gold and red", 2.5, colors=gr)
     s.pic(42, 0.0, "Drop 2: a pint raised and tipped, the foam slopping over, in a ring of red rays",
           halo(P("pint", 1, ("yellow", "white"), 210), "red", 12), {11: 90, 6: 175}, names=("pint",))
@@ -800,9 +791,9 @@ def _drop3(s: Score) -> None:
     galloping horse; the A-Knot in a diamond; the riser into the peak."""
     m = motion
     rgw = ("red", "yellow", "white")
-    s.hit(76, "DROP 3: THE KNOT UNTIED, flying free, the A-Knot over it, in twenty beams, red, gold and white",
+    s.hit(76, "Drop 3, LOOSE ENDS: seven beams whipping, red and gold", whip(m.STAR7, RED, GOLD, 0))
+    s.pic(76, 3, "DROP 3: THE KNOT UNTIED, flying free, the A-Knot over it, in twenty beams, red, gold and white",
           knotted(3, ("red", "yellow"), 210, "white") + m.radial(20, rgw, 335, 270), {6: 180, 11: 60}, names=("loose_knot", "knot"))
-    s.lit(76, "Drop 3, LOOSE ENDS: seven beams whipping, red and gold", whip(m.STAR7, RED, GOLD, 0), 3.0, beat=2.5)
     s.look(77, 1.5, "seq:tunnel_run", "Drop 3: running down a tunnel of light, red and white", 2.5, colors=("red", "white"))
     s.pic(78, 0.0, "Drop 3: birds flying free, in a ring of gold rays", halo(P("birds", 1, ("white", "yellow"), 220), "yellow", 12),
           {11: 60, 6: 170}, names=("birds",))
@@ -828,9 +819,9 @@ def _peak(s: Score) -> None:
     """Bars 88-95: THE RAINBOW AT LAST. THE KNOT untied in every colour, the A-Knot over it, in twenty-four beams;
     balloons floating away; the A-Knot in every colour; confetti; the hook a last time (a colour a letter)."""
     m = motion
-    s.hit(88, "THE RAINBOW AT LAST: THE KNOT UNTIED in every colour, the A-Knot over it, in twenty-four beams",
+    s.hit(88, "Peak: a white whip and gold recoil before the rainbow", whip(m.STAR12, WHITE, GOLD, 3))
+    s.pic(88, 3, "THE RAINBOW AT LAST: THE KNOT UNTIED in every colour, the A-Knot over it, in twenty-four beams",
           knotted(3, SIX, 200, "white", each=True) + m.radial(24, SIX, 335, 270), {6: 200, 11: 60}, names=("loose_knot", "knot"))
-    s.lit(88, "Peak: the star strobing and pumping, every colour", m.busy(m.rainbow(m.star_strobe, 1)), 3.0, beat=2.5)
     s.lit(89, "Peak: the fan thrown over on the beat, every colour, twisting", m.busy(m.rainbow(m.fan_scan, 0), "twist"), 2.5, beat=1.5)
     s.pic(90, 0.0, "Peak: three balloons floating away in every colour, in a burst of beams", R("balloon", 2, 180) + m.radial(12, SIX, 335, 270),
           {11: 80, 6: 205}, names=("balloon",))

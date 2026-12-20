@@ -1,27 +1,18 @@
-"""NYE 2026 -> 2027 countdown and celebration: the cue list.
+"""NYE 2026 → 2027. Eagle Rock.
 
-Times are seconds relative to midnight (negative = before). Every cue is ONE frame, ONE built-in effect or ONE
-Program scene list; all motion comes from the projector itself. Design notes: docs/countdown-design.md; the
-principles behind it: docs/show-craft.md; the beam vocabulary: shows/reel.py.
+23:50  A waterline becomes a skyline. Turn the skyline into a sundial,
+       a pendulum, then an hourglass. One minute marker per chapter.
+23:55  The clock ticks at 120 BPM. Sheets multiply into a woven tunnel.
+23:57  Goodbye 2026. The clock hand turns into the party seal as the DJ fades.
+23:59  Thirty, twenty-nine, twenty-eight inside a blue wheel. Three still
+       digits, one dark beat, then the same circle bursts into colour.
+00:00  A wheel on the kick. One white accent, then the wheel curls into
+       a vortex and flings its colours out into the first fireworks.
+T+46s  Give the sky the stage. Friends, a hug, a quiet stretch of haze,
+       then the hexagon tunnel calls everyone back for the shout.
 
-Two rules run through all of it. The pulse: from T-5:00 the beam looks are Program lists stepped by the projector
-on a 120 BPM pulse (a beat is 0.5 s, a countdown second is two beats, a bar is 2 s), and a new list lands every
-8 s. Restraint: until midnight there is nothing but blue, cyan, white and violet. The first other colour of the
-block arrives one second after midnight.
-
-  The Gathering  T-10:00  one line, one ring, eyes in the dark, the name: slow, for a hazed room
-  The pulse      T-5:00   one beam turns on the beat and multiplies: 2, 3, 5, 8, 16, a lattice, a tunnel
-  Act I    T-3:00  Goodbye 2026            lights down, party title, 2026, the A-Knot, a curtain of beams
-  Act II   T-2:00  The clock wakes up      gates and tunnels on the eighths, the clock, lightning, six seconds of dark
-  Act III  T-1:00  The mark                A-Knot reveal, then beams frame it; 2026 melts; the ring closes
-  Hype     T-0:20  ARE / YOU / READY?      one word a second between sheets of light, then all of it shouting, dark
-  Count    T-0:10  Ten digits, one gate    10..4 in a gate of beams that fills and trembles; 3-2-1 alone, still, growing
-  Zero     T+0:00  Black, then the star    half a second of dark, a white radial star ON midnight, then colour
-  Colour   T+0:20  The lattice, in colour  shells, then the beat-locked looks again in every colour
-  Wall     T+0:52  The Wall Show           hard blackout, a star from one point, the A-Knot framed by beams, the name
-  False    T+2:04  "The end"               dark, end card, dark...
-  Finale   T+2:17  ...surprise starburst, spiral build, HAPPY NEW YEAR, the rainbow 2027 wave, the mark
-  Credits  T+3:11  "This laser show was brought to you by" the Claude spark (pops in, spins, bows); the A-Knot closes
+All times are landing times relative to midnight. The score runs even if
+Spotify is unavailable. Only the projector animates between transmissions.
 """
 
 from __future__ import annotations
@@ -32,9 +23,9 @@ from pathlib import Path
 
 from lightelf import art
 from lightelf.program import Scene
-from lightelf.show import Cue, blackout, builtin, chain, frame, program
-from shows import settings
-from shows.settings import LOGO_MARK, LOGO_SIGNATURE, PARTY_NAME
+from lightelf.show import Cue, blackout, chain, frame, program
+from shows import eagle_rock as track, settings
+from shows.settings import LOGO_MARK, PARTY_NAME
 
 C = art.COLORS
 DIGIT_BUDGET = 45  # <= ~0.4 s on the wire, so one digit per second always fits
@@ -55,7 +46,7 @@ def logo(name: str, color: str, size: int = 560, y: int = 0, budget: int = art.D
     """An SVG from settings.LOGO_DIR as one frame; a placeholder knot if the file is missing."""
     path = settings.LOGO_DIR / name
     if path.is_file():
-        return art.svg_points(str(path), C[color], size=size, y=y, budget=budget)
+        return art.svg_points(str(path), C[color], size=size, y=y, steps=2 if budget <= 30 else 3, budget=budget)
     if name not in _MISSING:
         _MISSING.add(name)
         print(f"note: logo {path} not found; drawing a placeholder knot (see shows/settings.py)", file=sys.stderr)
@@ -73,7 +64,8 @@ def placeholder_mark(color: str, size: int = 560, y: int = 0, budget: int = art.
     scale = size / max(max(xs) - min(xs), max(ys) - min(ys))
     cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
     stroke = [[(px - cx) * scale, (py - cy) * scale + y] for px, py in raw]
-    return pts([stroke], color, steps=2, budget=budget)
+    # The generic mark must also fit short song slots scored for a simple SVG.
+    return pts([stroke], color, steps=2, budget=min(budget, 32))
 
 
 def split_name(name: str, first_line_words: int | None = None) -> tuple[str, str]:
@@ -259,7 +251,8 @@ def claude_lockup(pose: str = "up"):
 # Anthropic's official Claude artwork, if you have it: put the press-kit SVGs (anthropic.com/press-kit) in this
 # gitignored folder as claude-spark.svg and claude-wordmark.svg. They are trademarks, so they are never committed;
 # without them the credits fall back to the drawn spark and the serif lockup above.
-CLAUDE_ART_DIR = Path(__file__).resolve().parent.parent / "logos" / "claude"
+PRIVATE_LOGOS = Path(__file__).resolve().parent.parent / "logos"
+CLAUDE_ART_DIR = PRIVATE_LOGOS / "claude"
 
 
 def _claude_svg(name: str):
@@ -282,7 +275,7 @@ def official_spark(radius: float = 230):
 
 
 def claude_wordmark():
-    """The real Claude lettering on its own (outline, traced from the press-kit wordmark), kept near 100 points so
+    """The real Claude lettering on its own (outline, traced from the press-kit wordmark), kept near 125 points so
     it sits solid on the wall (the 150-point lockup flickered on camera); the serif lockup if the file is missing."""
     path = _claude_svg("claude-wordmark.svg")
     if path is None:
@@ -290,11 +283,14 @@ def claude_wordmark():
     from dataclasses import replace
     from lightelf import svg
     drawing = svg.read_svg(str(path))
-    letters = replace(drawing, segments=tuple(s for s in drawing.segments
-                                             if min(px for px, _ in s.points) > drawing.view_box[2] * 0.2))
+    # The supplied horizontal lockup includes the spark on the left. Reframe the
+    # remaining paths too, or the empty spark slot makes the type small and off-centre.
+    paths = tuple(s for s in drawing.segments if min(x for x, _ in s.points) > drawing.view_box[2] * .2)
+    xs, ys = zip(*(point for s in paths for point in s.points))
+    letters = replace(drawing, segments=paths, view_box=(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)))
     segments = svg.prepare_laser_segments(svg.transform_segments(letters, size=670, y=0),
                                           color_map={c: C["white"] for c in range(1, 8)})
-    fitted = svg.fit_segments_to_point_budget(segments, max_points=105, steps_per_segment=2, initial_tolerance=1.0)
+    fitted = svg.fit_segments_to_point_budget(segments, max_points=130, steps_per_segment=2, initial_tolerance=1.0)
     return svg.drawing_to_points(fitted, steps_per_segment=2)
 
 
@@ -327,15 +323,15 @@ def _hype(start: float) -> list[Cue]:
         frame(start + 5, "ARE YOU READY?! (shaking, louder)",
               art.combine(two_lines("ARE YOU", "READY?!", "white", "cyan", 150, 190, budget=110), reel.rails(1, "purple", 300)),
               {11: 230}),   # a fast warp shakes the words but keeps them readable (a zoom mirrors text half the time)
-        blackout(start + 8, "Blackout: two seconds of anticipation"),
+        blackout(start + 8, "Blackout before the count"),
     ]
 
 
 def _count() -> list[Cue]:
     """10..4: every digit stands in a gate of beams rising from the bottom corners. The gate gains a beam every
     two seconds and trembles a little harder every second (one motion, rising). 3-2-1: the beams are gone and
-    nothing moves; the digit just grows. Then half a second of black, and midnight is a white star."""
-    from shows import reel
+    nothing moves. Store the wheel under the last digit and enter Program mode on the kick."""
+    from shows import motion as m, reel
     out = []
     for i, n in enumerate(range(10, 3, -1)):
         beams = 1 + i // 2
@@ -344,111 +340,162 @@ def _count() -> list[Cue]:
                              reel.gate(beams, "purple" if n == 4 else "blue"), budget=DIGIT_BUDGET + 16)
         out.append(frame(-n, f"{n} in a gate of {2 * beams} beams" + (", still" if not tremor else f", trembling ({tremor})"),
                          points, {11: tremor} if tremor else None))
+
+    # The unit starts at slot two. Use the graphic's own seven colours, not the
+    # colour-cycle channel. On beat two a white rim catches the spinning spokes.
+    steps = [
+        Scene("arcs", m.PETALS, .3, {"color": m.OWN, "rotate": 173}),
+        Scene("arcs", m.SUN, .1, {"color": m.WHITE, "rotate": 173}),
+        Scene("arcs", m.PETALS, .3, {"color": m.OWN, "rotate": 173}),
+        Scene("lines", m.STAR8, .3, {"color": m.OWN, "rotate": 173}),
+        # A long tail keeps the flash from looping if the next bar is late.
+        Scene("arcs", m.SWIRL, 25.5, {"color": m.OWN, "rotate": 184}),
+    ]
+    hit = program(0, "MIDNIGHT · spinning colour wheel", steps[-1:] + steps[:-1])
+    # An ordinary list upload plus mode switch takes 652 ms. Store the list
+    # while 2 is still on the wall. Only the mode switch follows the blackout.
+    hit.loaded_program = hit.commands.pop(0)
     return out + [
         frame(-3, "3 alone, still", digit("3", "cyan", font="Roman Duplex", height=200)),
         frame(-2, "2 still, bigger", digit("2", "white", font="Roman Duplex", height=280)),
-        frame(-1, "1 still, huge", digit("1", "white", font="Roman Duplex", height=340)),
-        blackout(-0.54, "BLACK: half a second with nothing on the wall"),
-        frame(0, "MIDNIGHT: a white star from one point (8 beams)", reel.star(8)),
-        frame(1, "The first colour of the night: a 16-beam star in every colour, turning",
-              reel.star(16, ("red", "yellow", "green", "cyan", "blue", "purple", "white", "yellow")), {6: 150}),
-    ]
-
-
-def _credits(start: float) -> list[Cue]:
-    """The sign-off, played like film credits: two title cards, a drum-roll of dark, then the spark pops in,
-    spins, bounces, shows its name (framed by beams, like the mark before it), takes a bow and wishes the room a
-    happy new year. About 26 s."""
-    from shows import reel
-    return [
-        blackout(start, "Credits: dark"),
-        frame(start + 2, "this laser show...", fine_words("this laser show", "white", 125, "Times Italic", 158)),
-        frame(start + 5, "...was brought to you by", script_lines("was brought", "to you by", "cyan")),
-        blackout(start + 8, "Drum roll: dark"),
-        frame(start + 9.5, "A spark appears", spark(60)),
-        frame(start + 10.2, "...grows", spark(140)),
-        frame(start + 11.6, "The Claude spark, spinning in", official_spark(260), {8: 235}),
-        frame(start + 13.6, "The spark bounces (zoom pulse)", official_spark(230), {7: 185, 8: 185}),
-        frame(start + 16.6, "...and its name: Claude, in beams from both corners",
-              art.combine(claude_wordmark(), reel.corner_beams(2, "blue", radius=215, spread=14))),
-        frame(start + 18.6, "The spark takes a bow", spark_pose("bow")),
-        frame(start + 20.3, "...and up", spark_pose()),
-        frame(start + 22.2, "Happy New Year, from Claude (gentle wave)", happy_new_year_card(), {11: 110}),
+        frame(-1, "1 still, huge", digit("1", "white", font="Roman Duplex", height=340),
+              load_program=hit.loaded_program),
+        blackout(-.56, "BLACK: before the wheel"),
+        hit,
     ]
 
 
 def marker(text: str):
     """A minutes-to-go marker: thin numerals over a short rule. Quiet on purpose."""
-    return art.combine(words(text, "white", 120, y=35), pts([[[-210, -75], [210, -75]]], "cyan", steps=4))
+    # The three second-by-second readings must also leave time to see the previous one.
+    digits = (fine_words(text, "white", 120, "Futural", 52, y=35) if text.startswith("0:")
+              else words(text, "white", 120, y=35))
+    return art.combine(digits, pts([[[-210, -75], [210, -75]]], "cyan", steps=4))
+
+
+def _study(start, end, steps):
+    """Fit a library study to one chapter, keeping its relative holds."""
+    scale = (end - start) / sum(step.hold for step in steps)
+    at = start
+    for step in steps:
+        if step.scenes:
+            yield program(at, step.label, _tint(step.scenes, 48))
+        elif step.points:
+            yield frame(at, step.label, step.points, step.motion)
+        else:
+            yield blackout(at, step.label)
+        at += step.hold * scale
+
+
+def epilepsy_warning(start):
+    """One blink below the same two lines of lettering in both rehearsal and full show."""
+    from shows import icons
+
+    text = art.combine(fine_words("EPILEPSY", "white", 110, "Futural", 62, y=154),
+                       fine_words("WARNING", "cyan", 110, "Futural", 62))
+    eyes = icons.icon("eyes", size=155, y=-165, colors=("white", "cyan"))
+    lids = pts([[(x - 68, -165), (x - 35, -185), (x, -192), (x + 35, -185), (x + 68, -165)]
+                for x in (-81, 81)], "white")
+    return [frame(start + dt, "EPILEPSY WARNING", art.combine(text, pose))
+            for dt, pose in ((0, eyes), (2.8, lids), (4.6, eyes))]
 
 
 def _gathering() -> list[Cue]:
-    """T-10:00 -> T-3:00. A slow build for a hazed room, in five short movements separated by darkness.
-    One shape and one colour at a time (docs/show-craft.md B10, C13), and only cool colours. Nothing keeps time
-    until T-5:00; then one beam starts turning on the beat and multiplies."""
-    from shows import beams, brand, choreo, reel, safari
-    line = beams.sheet("blue", y=40)
-    seq = lambda at, label, name: program(at, label, choreo.scenes(name))
-    return [
-        # ---- i. the line (blue) ----
-        blackout(-600, "The Gathering: the room goes dark"),
-        frame(-597, "10:00", marker("10:00")),
-        blackout(-588, "dark"),
-        frame(-585, "One line of light, still (a sheet in the haze)", line),
-        frame(-565, "The line begins to swell", line, {11: 70}),
-        frame(-545, "The sheet rises and falls", line, {10: 132}),
-        seq(-523, "Liquid sky: the sheet swells like water", "liquid_sky"),
-        blackout(-503, "dark"),
-        # ---- ii. the ring (cyan): it will close before midnight and burst open at zero ----
-        frame(-500, "The ring: one circle, still (a cone in the haze)", beams.cone("cyan")),
-        seq(-486, "The ring breathes", "cone_breath"),
-        frame(-464, "Three rings: a tunnel, breathing", beams.tunnel(), {7: 140, 8: 140}),
-        program(-444, "The ring orbits (3D crescents)", Scene("arcs", 0, 25, {"color": 48, "hmove": 140, "vmove": 220})),
-        blackout(-426, "dark"),
-        # ---- iii. the wild is watching (moonlit: cyan and white) ----
-        frame(-423, "Eyes open in the dark", safari.eyes(safari.ONE_PAIR, ("cyan",)), safari.MOTIONS["blink"]),
-        frame(-411, "More eyes", safari.eyes(safari.THREE_PAIRS, ("white", "cyan", "white")), safari.MOTIONS["blink"]),
-        blackout(-398, "dark"),
-        frame(-396, "Very close", safari.eyes(safari.CLOSE_UP, ("cyan",), pupil="purple"), safari.MOTIONS["blink"]),
-        blackout(-386, "dark"),
-        frame(-384, "A flock crosses the wall", safari.flock(lead="cyan"), safari.MOTIONS["wingbeat"]),
-        seq(-370, "A whirlwind wanders past", "dust_devil"),
-        blackout(-356, "dark"),
-        # ---- iv. the name (white) ----
-        frame(-353, f"{PARTY_NAME} round a ring", brand.name_ring("white", "cyan")),
-        frame(-344, "The ring of words turns over", brand.name_ring("cyan", "white"), {8: 138}),
-        program(-330, "A spiral draws itself", Scene("arcs", 19, 25, {"color": 32, "draw": 150, "rotate": 140})),
-        blackout(-304, "dark"),
-        # ---- v. five minutes: the pulse. One beam turns on the beat and multiplies into a lattice ----
+    from shows import ambience_haze, ambience_knots as knots, ambience_titles as titles
+    from shows import brand, choreo, reel
+
+    # The same contour grows from a horizon to a clock. Each new minute
+    # opens with the time, even if guests only glance up occasionally.
+    pendulum = knots.knot_pendulum()
+    for step, hold in zip(pendulum, (6, 5, 4, 5)):
+        step.hold = hold
+    sweep = [
+        brand.Step("Clock hand advances", art.combine(
+            pts(art.rays(12, 235, 270), "cyan"),
+            pts(art.rays(1, 0, 210, rotate_deg=angle), "white"),
+            pts([art.circle(290, segments=36, start_deg=90, sweep_deg=angle - 90)], "blue")
+        ), None, hold)
+        for angle, hold in ((0, 7), (-90, 6), (-180, 4), (-270, 3))
+    ]
+    chapters = [
+        ("estuary", titles.title_rooftops()),
+        ("cathedral", titles.title_sundial()),
+        ("pendulum", pendulum),
+        ("nautilus", knots.knot_hourglass()),
+        ("sundial", sweep),
+    ]
+    out = []
+    for minute, (name, picture) in zip(range(10, 5, -1), chapters):
+        at = -60 * minute
+        air = ambience_haze.SET_PIECES["air_" + name][0]
+        out.append(frame(at, f"{minute}:00", marker(f"{minute}:00")))
+        if minute == 10:
+            out.extend(epilepsy_warning(at + 2.5))
+        out.extend([
+            *_study(at + (10 if minute == 10 else 5), at + 33, air("aqua")),
+            *_study(at + 33, at + 53, picture),
+            frame(at + 53, "A-Knot · minute seal", (
+                brand.lockup, brand.knot_echo, brand.knot_viewfinder,
+                brand.knot_target, brand.lockup)[10 - minute]()),
+            blackout(at + 58, "Between minutes"),
+        ])
+
+    return out + [
         frame(-300, "5:00", marker("5:00")),
-        program(-292, "The clock gives the pulse: twelve markers, a tick a second",
-                _tint(choreo.scenes("seconds_ring"), choreo.WHITE)),
-        program(-276, "ONE beam, turning a notch on every beat (120 BPM from here)", reel.one_beam()),
-        *[program(-260 + reel.PHRASE * i, f"The beam multiplies: {label}", scenes)
+        program(-294, "The clock starts ticking", _tint(choreo.scenes("seconds_ring"), choreo.WHITE)),
+        program(-284, "One sheet turns on the beat", reel.one_beam()),
+        *[program(-278 + reel.PHRASE * i, f"The beam multiplies: {label}", scenes)
           for i, (label, scenes) in enumerate(reel.multiply()[1:])],
-        program(-220, "The lattice: a curtain woven on the eighths", reel.weave()),
-        frame(-212, "The lattice: two fans crossing from the corners, scissoring", reel.lattice_frame(), {7: 150}),
-        frame(-203, "...denser, white through the blue, faster", reel.lattice_frame(6, ("blue", "white", "blue")), {7: 185}),
-        program(-194, "Tunnel flight: two rings a beat", reel.tunnel()),
-        seq(-188, "The tunnel collapses", "tunnel_fall"),
+        frame(-240, "4:00", marker("4:00")),
+        *_study(-236, -212, ambience_haze.SET_PIECES["air_loom"][0]()),
+        program(-212, "The loom starts weaving", reel.weave()),
+        frame(-204, "A-Knot · inside the lattice", brand.knot_framed(4), {7: 155}),
+        frame(-200, "A-Knot · signature in ice", brand.lockup()),
+        program(-196, "Through the gate", reel.gate_rush()),
+        program(-188, "Tunnel flight", reel.tunnel()),
+
+        frame(-180, "3:00", marker("3:00")),
+        frame(-176, "Clock over the rooftops", art.combine(
+            art.shift(titles.title_rooftops()[0].points, dy=-172, scale=.65),
+            art.shift(clock_face(), dy=143, scale=.63))),
+        frame(-168, "2026 in ice", brand.year_lockup("2026", "ice"), {8: 155}),
+        frame(-160, "GOODBYE marquee", brand.gradient(words("GOODBYE", "white", 150), "ice"), {9: 150}),
+        *_study(-152, -128, ambience_haze.SET_PIECES["air_iris"][0]()),
+        program(-128, "The clock strikes", reel.star_pump()),
+        frame(-124, "A-Knot · clock face", brand.knot_target()),
+
+        frame(-120, "2:00", marker("2:00")),
+        *epilepsy_warning(-117.5),
+        frame(-109, "Chip · A-Knot inside the clock", _chip_clock(), {6: 135}),
+        frame(-106, "Clock at 11:59", clock_face()),
+        program(-104, "Lightning", Scene("animation_a", 15, 25, {"color": choreo.WHITE})),
+        *_wall(-101, step=3, looks=slice(0, 2)),
+        program(-96, "The last sweep", _tint(choreo.scenes("tick_tock"), choreo.WHITE)),
+        program(-92, "The dial closes", _tint(choreo.scenes("seconds_ring"), choreo.BLUE)),
+        frame(-88, "A-Knot · party title", brand.lockup()),
+        frame(-84, "2026!", words("2026!", "white", 230)),
+        frame(-80.5, "not for long", year_aside()),
+        blackout(-77, "The playlist fades"),
+        *_invitation(),
+        blackout(-63, "Pause before the last minute"),
+        frame(-60, "1:00", marker("1:00")),
+        *[frame(-n, f"0:{n}", marker(f"0:{n}")) for n in (59, 58, 57)],
+    ]
+
+
+def _invitation():
+    """Finish drawing the invitation as the room falls quiet. Leave the minute marker clear."""
+    quiet = -track.DROP - track.QUIET_LEAD
+    return [
+        _message(quiet, ("GATHER", 70), ("ROUND.", 80)),
+        _message(quiet + 3.8, ("NYE", 32), ("COUNTDOWN", 120)),
+        _message(quiet + 7.6, ("SHOW", 60), ("INCOMING.", 96)),
     ]
 
 
 def _tint(scenes: list[Scene], color: int) -> list[Scene]:
     """A scene list in one Program colour (for graphics that would otherwise come in their own rainbow)."""
     return [Scene(s.group, s.picture, s.seconds, {**s.channels, "color": color}) for s in scenes]
-
-
-def _name_beats(start: float, step: float = 1.5) -> list[Cue]:
-    """The party name one word per beat, then whole with a slow coin flip."""
-    from shows import brand
-    names = brand.name_words()
-    if not 2 <= len(names) <= 5:
-        return [frame(start, f"{PARTY_NAME} (slow coin)", party_name_after(), {8: 150})]
-    colors = ("cyan", "yellow", "purple", "white", "red")
-    beats = [frame(start + step * i, f"Kinetic type: word {i + 1} of the party name", brand.big_word(w, colors[i]))
-             for i, w in enumerate(names)]
-    return beats + [frame(start + step * len(names) + 0.3, f"{PARTY_NAME} (slow coin)", party_name_after(), {8: 150})]
 
 
 def _wall(start: float, step: float = 4.0, looks=slice(None)) -> list[Cue]:
@@ -458,90 +505,441 @@ def _wall(start: float, step: float = 4.0, looks=slice(None)) -> list[Cue]:
             for i, s in enumerate(reel.wall_show()[looks])]
 
 
+def year_aside():
+    """A quiet reply on an otherwise empty wall, after the year has cleared."""
+    # Lean a single-stroke face so small counters stay open at projector resolution.
+    aside = words("not for long", "cyan", 51)
+    return [[round(x + .25 * y), y, c, k] for x, y, c, k in aside]
+
+
+def _message(at, *lines, small=False):
+    """Short, stationary cards. Preserve letter corners when fitting the whole phrase."""
+    spacing = 115 if small else (154 if len(lines) == 3 else 178)
+    parts = [fine_words(line, "cyan" if i == len(lines) - 1 else "white", 60 if small else 115, "Futural", budget,
+                        y=spacing * ((len(lines) - 1) / 2 - i))
+             for i, (line, budget) in enumerate(lines)]
+    return frame(at, " ".join(line for line, _ in lines), art.combine(*parts))
+
+
+def blossom():
+    """Single-colour contour of the ChatGPT app mark. Keep the SVG private like the press-kit spark."""
+    path = PRIVATE_LOGOS / "chatgpt" / "blossom.svg"
+    if path.is_file():
+        return art.svg_points(str(path), C["white"], size=520, steps=2, budget=135)
+    return words("ChatGPT", "white", 145)
+
+
+def _credits() -> list[Cue]:
+    # File seconds. Leave the stripped-back drums to the small print.
+    d = track.DROP
+    return [
+        frame(235.75 - d, "THIS LASER SHOW", two_lines("THIS LASER", "SHOW", "white", "white")),
+        frame(238.5 - d, "BROUGHT TO YOU BY", two_lines("BROUGHT", "TO YOU BY", "white", "white")),
+        frame(241.2 - d, "Claude · SVG spark", official_spark(242)),
+        frame(243.4 - d, "Claude", claude_wordmark()),
+        frame(246.6 - d, "ChatGPT · SVG blossom", blossom()),
+        frame(249.1 - d, "ChatGPT Astra 6.3", two_lines("ChatGPT", "Astra 6.3", "white", "cyan")),
+        _message(252.5 - d, ("(strongly", 76), ("prompted", 76), small=True),
+        _message(256.7 - d, ("& many tokens", 86), ("spent...)", 74), small=True),
+    ]
+
+
+def _dance_floor(jump=False):
+    """A wide shot. Stagger two rows so hands stay clear of the other dancers."""
+    from shows import icons
+
+    back = ("free", "dance2", "wave", "dance1", "free")
+    front = ("dance1", "twirl", "dance2", "dance1", "dance2")
+    if jump:
+        back = ("wave", "free", "dance1", "free", "dance2")
+        front = ("twirl", "jump", "free", "jump", "dance1")
+    dancers = []
+    for i, pose in enumerate(back):
+        color = ("purple", "cyan")[i % 2]
+        dancers += icons.pose(pose, (color,), size=88, x=(i - 2) * 113,
+                              y=124 + abs(i - 2) * 12, simple=True)
+    for i, pose in enumerate(front):
+        color = ("cyan", "yellow", "white", "purple", "yellow")[i]
+        dancers += icons.pose(pose, (color, "white"), size=119, x=(i - 2) * 132,
+                              y=-148 + abs(i - 2) * 18, mirror=i == 4)
+    return dancers
+
+
+def _decks():
+    """Two records, angled needles and a two-channel mixer under the DJ credit."""
+    deck = words("DJING", "white", 132, y=170)
+    deck += pts([[(-315, 24), (315, 24), (315, -222), (-315, -222), (-315, 24)]], "cyan")
+    for side, color in ((-1, "cyan"), (1, "purple")):
+        x = side * 183
+        deck += pts([art.circle(91, cx=x, cy=-99, segments=20),
+                     art.circle(25, cx=x, cy=-99, segments=8)], color)
+        deck += pts([[(side * 281, -6), (side * 281, -67), (side * 237, -110)],
+                     [(side * 56, 24), (side * 56, -222)],
+                     [(side * 23, -18), (side * 23, -129)]], "white")
+        y = -70 + side * 25
+        deck += pts([[(side * 10, y), (side * 36, y)]], "yellow")
+    return deck + pts([[(-32, -174), (32, -174)], [(9, -160), (9, -188)]], "yellow")
+
+
+def _prep_credit(at, first, second):
+    if not first.endswith("🐍"):
+        return _message(at, (first, 64), ("& " + second, 96))
+
+    # The stroke font has no emoji. Reserve the right end of the first line
+    # for a coiled green snake with a yellow eye and a forked red tongue.
+    first = first.removesuffix("🐍").rstrip()
+    snake = pts([
+        [(-38, 42), (-27, 65), (-8, 78), (20, 78), (39, 67), (49, 51),
+         (46, 37), (30, 30), (0, 30), (-10, 19), (-6, 6), (22, -7),
+         (38, -23), (38, -38), (25, -50), (-14, -51), (-37, -44),
+         (-43, -34), (-33, -24), (-9, -22), (-31, -8), (-41, 12), (-38, 42)],
+        [(-38, -30), (-59, -38), (-66, -53), (-49, -68), (-15, -75),
+         (31, -73), (59, -63), (76, -43), (54, -50), (38, -42)],
+    ], "green")
+    snake += pts([art.circle(7, cx=15, cy=57, segments=5)], "yellow")
+    snake += pts([[(46, 40), (69, 34), (86, 42)], [(69, 34), (79, 19)]], "red")
+    name = fine_words(first, "white", 100, "Futural", 40)
+    scale = min(1, 238 / max(abs(p[0]) for p in name))
+    return frame(at, f"{first} & {second}", art.combine(
+        art.shift(name, dx=-94, dy=105, scale=scale),
+        art.shift(snake, dx=240, dy=105),
+        fine_words("& " + second, "cyan", 103, "Futural", 76, y=-100)))
+
+
+def _thanks(prep, djs, guest, *, advance=0):
+    from shows import icons
+
+    d = track.DROP + advance
+    heart = icons.icon("heart", 1, size=114, y=-155, colors=("red",))
+    return [
+        _message(272.45 - d, ("SPECIAL", 64), ("THANKS TO", 92)),
+        _prep_credit(275.85 - d, *prep),
+        _message(279.05 - d, ("FOR HELPING", 90), ("PREP", 66)),
+        _message(282.45 - d, (djs[0], 70), ("& " + djs[1], 90)),
+        frame(285.75 - d, "DJING · twin decks", _decks()),
+        frame(289.05 - d, f"AND {guest} · heart", art.combine(
+            words("AND", "white", 68, y=230), fine_words(guest, "yellow", 124, "Futural", 94, y=76), heart)),
+    ]
+
+
+def _safari_title():
+    """Hand-lettered block capitals. The wide counters stay open on the wall."""
+    glyphs = {
+        "S": [[(88, 128), (20, 128), (0, 110), (0, 69), (65, 47), (65, 22),
+               (0, 22), (0, 0), (70, 0), (88, 17), (88, 63), (23, 85), (23, 106),
+               (88, 106), (88, 128)]],
+        "A": [[(0, 0), (29, 128), (61, 128), (90, 0), (66, 0), (60, 27), (30, 27),
+               (24, 0), (0, 0)], [(34, 50), (45, 97), (56, 50), (34, 50)]],
+        "F": [[(0, 0), (0, 128), (84, 128), (84, 105), (24, 105), (24, 75),
+               (68, 75), (68, 52), (24, 52), (24, 0), (0, 0)]],
+        "R": [[(0, 0), (0, 128), (68, 128), (87, 109), (87, 69), (67, 51),
+               (91, 0), (64, 0), (42, 48), (24, 48), (24, 0), (0, 0)],
+              [(24, 70), (24, 105), (63, 105), (63, 70), (24, 70)]],
+        "I": [[(0, 0), (0, 128), (25, 128), (25, 0), (0, 0)]],
+    }
+    return pts([[(x + dx, y - 285) for x, y in stroke]
+                for dx, letter in zip((-313, -194, -74, 38, 160, 288), "SAFARI")
+                for stroke in glyphs[letter]], "yellow")
+
+
+def _safari_thanks():
+    from shows import icons, safari
+    from shows.tracks import nancy_junglist
+
+    d = track.DROP
+    eyes = safari.eyes(((0, 206, 186),), ("green",), pupil="yellow")
+    lion = icons.render(nancy_junglist.lion(1), ("yellow", "white"), size=159, y=157)
+    return [
+        frame(296.65 - d, "AND ALL OF YOU", art.combine(
+            eyes, words("AND ALL", "white", 90, y=11), words("OF YOU", "yellow", 100, y=-160))),
+        frame(300 - d, "FOR SAFARI", art.combine(
+            lion, fine_words("FOR", "white", 56, "Futural", 34, y=-70), _safari_title())),
+        frame(303.36 - d, "OUTFIT EFFORT", art.combine(
+            pts(safari.paw(-73, 197, 86, 120), "yellow"), pts(safari.paw(73, 234, 86, 62), "yellow"),
+            fine_words("OUTFIT", "white", 90, "Futural", 63, y=23),
+            fine_words("EFFORT", "green", 90, "Futural", 66, y=-144))),
+    ]
+
+
+def _funding_credit(at, name):
+    path = PRIVATE_LOGOS / "funder.svg"
+    if not path.is_file():
+        return frame(at, name, words(name, "white", 115))
+    lettering = fine_words(name, "white", 112, "Futural", 72, y=-181)
+    mark = art.svg_points(str(path), C["blue"], size=390, y=102, steps=2,
+                          budget=art.DRAW_POINT_BUDGET - len(lettering))
+    return frame(at, name, mark + lettering)
+
+
+def _skyline():
+    """Bring back the opening rooftops, now lit by two offset shells."""
+    from shows import ambience_titles
+    roofs = ambience_titles.title_rooftops()[0].points
+    city = art.shift(roofs, dy=-182, scale=.65)
+    left = art.shift(burst(("yellow", "red"), rays=10), dx=-133, dy=98, scale=.57)
+    right = art.shift(burst(("cyan", "purple"), rays=8), dx=151, dy=185, scale=.42)
+    return art.combine(city, left, right)
+
+
+def _chip_clock():
+    """The palm and A-Knot face sits inside twelve hour ticks, still in ice."""
+    from shows import signage
+    dial = [[x, y, C["cyan"] if c == C["green"] else c, *rest]
+            for x, y, c, *rest in signage.chip_front()]
+    return art.combine(art.shift(dial, scale=.78), pts(art.rays(12, 278, 320), "blue"))
+
+
+def _canopy(depth, color="cyan"):
+    """One long ceiling folds into two banks. Keep the centre seam white."""
+    wings = [[(side * 318, 150 - depth), (side * 158, 150 + depth), (0, 150 - depth)]
+             for side in (-1, 1)]
+    return art.combine(pts(wings, color, steps=4), pts([[(-308, 150), (308, 150)]], "white", steps=4))
+
+
+def _crosswind(width):
+    """Two opposing fans share a horizon. Open the gap one bar at a time."""
+    def bank(side, color):
+        return pts([[(side * 315, -200), (-side * (305 - i * width), 245)] for i in range(4)], color)
+    return art.combine(bank(-1, "cyan"), bank(1, "purple"))
+
+
+def _song() -> list[Cue]:
+    """Score in seconds from the first sample. Re-anchor each live entrance."""
+    from shows import beams, brand, choreo, geometry, icons, motion as m, reel, signage
+
+    from shows.tracks import finsbury, gully, vogue
+
+    grid = m.Grid(track.BPM)
+    out = []
+
+    def pic(t, label, points, motion=None):
+        out.append(frame(t - track.DROP, label, points, motion))
+
+    def run(start, label, patterns, a=m.BLUE, b=m.WHITE, *, bars=2, rainbow=False):
+        # Spread 8 or 16 scene changes across two bars. Reset the firmware's
+        # tenth-second clock on each phrase, including after a tempo change.
+        for i, pattern in enumerate(patterns):
+            k = i % 3
+            specs = m.rainbow(pattern, k) if rainbow else pattern(a, b, k)
+            if bars == 1 and len(specs) == 16:
+                specs = specs[::2]  # 16 firmware tenths would overrun a 1.38 s bar
+            at = start + i * bars * track.BAR - track.DROP
+            out.append(program(at, f"{label} · {pattern.__name__}", grid.fit(specs, beats=bars * 4)))
+
+    def shells(t, name):
+        scenes = choreo.scenes(name)
+        # Hardware starts a new list on scene two. Lead with the launch, never the burst.
+        out.append(program(t - track.DROP, f"Fireworks · {name}", scenes[-1:] + scenes[:-1]))
+
+    def native(t, label, group, picture, **channels):
+        out.append(program(t - track.DROP, label, Scene(group, picture, 25, channels)))
+
+    def year(t, palette="gold"):
+        pic(t, f"A-Knot + 2027 ({palette})", brand.year_lockup("2027", palette))
+
+    def festive_year(t, palette):
+        # Pair the year and the shell in a single shot, leaving room for the audience.
+        badge = art.shift(brand.year_lockup("2027", palette), scale=.81)
+        sparks = [pts(art.rays(6, 18, 73, cx=x, cy=108), color)
+                  for x, color in ((-240, "yellow"), (240, "cyan"))]
+        pic(t, f"Fireworks · A-Knot + 2027 ({palette})", art.combine(badge, *sparks))
+
+    def dial(k):
+        return icons.render(gully.speedometer(k), ("white", "red"), size=285)
+
+
+    def impact(t, label, points, motion):
+        out.append(blackout(t - track.DROP - .98, "Intake of breath"))
+        pic(t, label, points, motion)
+
+    # Hold 0:57 through the first vocal, then join the chop one beat later.
+    pic(2.82 + track.BAR / 4, "Vocal chop · first cut", brand.knot_partial(.36, "cyan"))
+    pic(4.20, "Vocal chop · second cut", brand.knot_partial(.68, "cyan"))
+    pic(6.96, "Vocal chop · full A-Knot", brand.knot_echo())
+    pic(9.72, "A-Knot · on the record", brand.lockup())
+    pic(12.48, "Vocal chop · replay", brand.knot_pair(), {11: 90})
+    pic(14.56, "Home · heart in the window", icons.render(finsbury.house(1), ("cyan", "white"), size=260))
+    pic(16.3, "Haze · high water", beams.sheet("blue", y=150), {11: 72})
+    pic(18.42, "Haze · the ceiling splits", _canopy(54), {11: 82})
+    pic(21.18, "Haze · wings unfold", _canopy(145, "blue"), {7: 142})
+    pic(23.94, "Haze · the seam falls away", beams.scissor("cyan", "purple"), {8: 155})
+    pic(25.50, "HELLO · first clear call", words("HELLO", "white", 192), {11: 75})
+    pic(27.32, "A-Knot · answer", brand.lockup())
+    for n in (30, 29, 28):
+        pic(track.DROP - n, f"{n} in a ring", art.combine(
+            fine_words(str(n), "white", 218, "Futural", 34),
+            pts([art.circle(270, segments=24)], "blue", steps=2)))
+    pic(track.DROP - 26.85, "A-Knot · focus", brand.knot_viewfinder())
+    pic(34.65, "A-Knot in ice", brand.knot_gradient("ice"), {8: 148})
+    pic(37.9, "HELLO · exposed vocal", words("HELLO", "cyan", 200))
+    out.extend(_hype(-20))
+    out.extend(_count())
+
+    # Keep the first rainbow, then alternate volleys with still frames for phones.
+    d = track.DROP
+    # Re-anchor on each bar. The coloured blades open into a wide spiral,
+    # pull tight, then throw the spokes back out before the greeting.
+    for bar, pictures in enumerate((
+        (m.PETALS, m.IRIS, m.SWIRL, m.SAW_RING),
+        (m.SWIRL, m.PETALS, m.SWIRL, m.IRIS),
+    ), 1):
+        specs = [m.spec(p, "arcs", color=m.OWN, rotate=180 + 14 * bar, size=size)
+                 for p, size in zip(pictures, (0, 26, 0, 44))]
+        out.append(program(bar * track.BAR, f"Supernova · vortex {bar}", grid.fit(specs)))
+    run(d + 3 * track.BAR, "Supernova", [m.pinwheel], rainbow=True, bars=1)
+    pic(d + 4 * track.BAR, "HAPPY NEW YEAR", happy_new_year(), {11: 85})
+    shells(d + 6 * track.BAR, "firework")
+    if settings.NYE_SAFARI:
+        shells(d + 7 * track.BAR, "crackle")
+    pic(d + 8 * track.BAR, "Rainbow 2027 · A-Knot", brand.year_lockup("2027", "rainbow"))
+    shells(d + 10 * track.BAR, "volley_gold")
+    out.append(_message(16, ("YOU MADE IT", 76), ("ANOTHER YEAR", 84)))
+    pic(d + 19.6, "ALHUMDILLAH", words("ALHUMDILLAH", "yellow", 128))
+    pic(81.98, "Fireworks · skyline", _skyline())
+    if settings.NYE_SAFARI:
+        shells(83.4, "crackle")
+        festive_year(85.05, "gold")
+    else:
+        shells(83.82, "crackle")
+
+    # A sung brake, then the needle jumps on the stretched vowel.
+    captions = settings.NYE_CAPTIONS
+    if captions.get("brake"):
+        pic(86.18, "Vocal · brake", words(captions["brake"], "white", 154))
+    pic(87.4, "Slow up · needle drops", dial(0))
+    if captions.get("gear"):
+        pic(88.52, "Vocal · first gear", words(captions["gear"], "yellow", 176))
+    else:
+        pic(88.84, "Speed · needle catches", dial(1))
+    pic(90.58, "Speed · red line", dial(2))
+
+    second, third, fourth, last = track.RETURNS
+    impact(second, "Second drop · ignition", reel.star(24, ("yellow", "white", "red")), {6: 225})
+    run(second + track.BAR, "Lift-off", [m.tunnel], m.RED, m.GOLD)
+    pic(95.22, "NASA · launch", icons.icon("rocket", 1, colors=("cyan", "yellow"), size=250), {10: 165})
+    pic(97.3, "Moon · crescent and stars", icons.render(vogue.moon(0), ("white", "yellow"), size=300))
+    native(99.82, "Calendar countdown", "animation_a", 12, color=m.OWN)
+    pic(102.65, "Dance floor · wide", _dance_floor())
+
+    # File seconds. Send attention outside, then leave an uninterrupted stretch
+    # of moving haze through the vocal exchange. The two hearts meet on HELLO.
+    pic(105.45, "DANCE!", brand.gradient(words("DANCE!", "white", 198), "sunset"), {11: 54})
+    out.append(_message(108.9 - d, ("THE REAL", 63), ("FIREWORKS", 93)))
+    # A U-turn above the punchline, with a big arrowhead pointing back.
+    turn = [(68, 112), (68, 189), (60, 215), (39, 237), (12, 245),
+            (-12, 245), (-39, 237), (-60, 215), (-68, 189), (-68, 122)]
+    pic(112.6, "ARE BEHIND YOU!", art.combine(
+        pts([turn, [(-112, 166), (-68, 122), (-24, 166)]], "yellow"),
+        fine_words("ARE BEHIND", "white", 84, "Futural", 86, y=4),
+        fine_words("YOU!", "cyan", 138, "Futural", 51, y=-168)))
+    pic(116.35, "Haze · blue horizon", beams.wave_sheet("blue", cycles=1, amp=46), {9: 142})
+    pic(121.62, "Haze · two drifting ribbons", beams.helix("blue", "purple", cycles=1, amp=82), {9: 145})
+    hearts = [icons.icon("heart", 1, x=x, size=91, colors=(color,))
+              for x, color in ((-97, "cyan"), (97, "purple"))]
+    pic(125.99, "HELLO · two hearts", art.combine(
+        art.shift(art.combine(*hearts), dy=102), words("HELLO", "white", 108, y=-108)))
+    out.append(_message(128.78 - d, ("GO HUG", 60), ("YOUR MATES", 94)))
+    pic(132.4, "Haze · violet tide", beams.sheet("purple"), {6: 143})
+    pic(134.5, "Haze · two banks meet", _crosswind(38), {7: 145})
+    impact(third, "Third drop · violet flare", burst(("purple", "cyan"), rays=12), {6: 180})
+    run(third + track.BAR, "Violet machine", [m.iris], m.VIOLET, m.BLUE, bars=1)
+    out.append(_message(140.2 - d, ("IT'S THE", 64), ("NEW YEAR!", 90)))
+    pic(144, "YEAH BOI", two_lines("YEAH", "BOI", "white", "yellow", 160, 170), {11: 65})
+    pic(146.76, "Haze · beam vortex", beams.beam_ring("purple"), {8: 168})
+    pic(150.4, "OI! BACK HERE", two_lines("OI!", "BACK HERE", "yellow", "white", 174, 106))
+    native(153.8, "Eyes front: hexagon tunnel", "animation_a", 46, color=m.OWN)
+    pic(156.8, "YOUR TURN...", words("YOUR TURN...", "cyan", 118))
+    out.append(blackout(158.9 - d, "The room falls away"))
+    pic(160.63, "CAN I GET A HOH YEAHH??", art.combine(
+        fine_words("CAN I GET A", "white", 100, "Futural", 67, y=75),
+        fine_words("HOH YEAHH??", "cyan", 100, "Futural", 89, y=-75)))
+    pic(166.05, "MEOW", words("MEOW", "purple", 190), {11: 145})
+    pic(168.2, "Haze · tunnel opens", beams.tunnel(("blue", "cyan", "white")), {7: 160, 8: 160})
+    run(170.16, "Heart races", [m.twin, m.curtain, m.fan_scan, m.gate_rush], m.RED, m.WHITE)
+
+    impact(fourth, "Fourth drop · rainbow A-Knot", brand.gradient(brand.knot(budget=58), "rainbow"), {11: 155})
+    run(fourth + track.BAR, "Aftershocks", [m.star_chase, m.pinwheel, m.iris, m.cross_click,
+                                             m.gate_rush, m.fan_scan, m.weave], rainbow=True, bars=1)
+    shells(192.24, "firework")
+    shells(193.62, "crackle")
+    shells(195, "volley_gold")
+    if settings.NYE_SAFARI:
+        shells(196.14, "firework")
+    year(197.57, "rainbow")
+    pic(199.35, "Fireworks · two shells over the rooftops", _skyline(), {11: 60})
+    pic(201.15, "Dance floor · jump", _dance_floor(jump=True))
+    pic(203.01, "WOOOO", words("WOOOO", "yellow", 174), {11: 145})
+    # Crossed beams become rings, then a single moving needle ahead of the dial.
+    run(205.85, "Crosswinds", [m.scissor, m.twin, m.bloom, m.orbit, m.tunnel, m.sweep],
+        m.BLUE, m.RED, bars=1)
+
+    # Answer the repeated sample with motion, leaving the word in the verse.
+    native(214.53, "Velocity: spinning cube", "animation_b", 11, color=m.OWN)
+    native(217.29, "Velocity: hexagon tunnel", "animation_a", 46, color=m.OWN)
+    native(220.05, "Velocity: spiral", "arcs", m.SWIRL, color=m.OWN, rotate=214)
+    pic(222.81, "Chip · palm crown and A-Knot", signage.chip_front())
+    pic(224.19, "Chip · gold flip", signage.chip_front("yellow"), {8: 185})
+    pic(225.57, "Chip · 2027 reverse", signage.chip_back())
+    run(226.95, "Double time", [m.rails, m.ladder, m.gate_rush], m.RED, m.GOLD, bars=1)
+    if settings.NYE_SAFARI:
+        pic(230.3, "Haze · spinning sheet", beams.sheet("cyan", vertical=True), {6: 145})
+    native(231.36 if settings.NYE_SAFARI else 231.09, "Fireworks · comet", "animation_a", 23, flow=170)
+    shells(232.47, "firework")
+    pic(233.95, "False finale · A-Knot + 2027", end_card())
+    out.extend(_credits())
+    impact(last, "Encore · gold pinwheel", geometry.star_polygon(12, 5, color="yellow"), {6: 245})
+    thanks = settings.NYE_THANKS
+    funder = thanks[3] if thanks and len(thanks) == 4 else None
+    encore = [m.pinwheel, m.gate_rush, m.fan_scan, m.iris]
+    if funder and settings.NYE_SAFARI:
+        encore = encore[:2]
+    run(last + track.BAR, "Encore", encore,
+        rainbow=True, bars=1 if thanks else 2)
+    if thanks:
+        # Make room for the introduction and a longer name hold before the fixed closing cues.
+        advance = (6.30 if settings.NYE_SAFARI else 2.75) if funder else 0
+        if not funder:
+            shells(268.7, "volley_gold")
+            year(270.1, "gold")
+        out.extend(_thanks(*thanks[:3], advance=advance))
+        if funder:
+            out.append(_message(292.05 - advance - d, ("BIG", 40), ("THANKS TO", 92)))
+            out.append(_funding_credit(295.4 - advance - d, funder))
+            out.append(_message(299.75 - advance - d, ("FOR FUNDING", 86), ("THE PARTY", 74)))
+        else:
+            pic(292, "Fireworks · heart burst", art.combine(
+                icons.icon("heart", 1, size=132, colors=("red",)),
+                burst(("yellow", "white"), inner=150, outer=270)), {11: 55})
+            pic(293.55, "HAPPY NEW YEAR reprise", happy_new_year(("purple", "cyan", "yellow")), {11: 125})
+    else:
+        shells(274.1, "volley_cool")
+        year(276.4, "gold")
+        shells(278.7, "volley_gold")
+        pic(281.25, "Fireworks · golden trails", willow(), {7: 145})
+        shells(283.3, "crackle")
+        pic(285.4, "HAPPY NEW YEAR reprise", happy_new_year(("purple", "cyan", "yellow")), {11: 125})
+        shells(289.1, "volley_gold")
+
+    if settings.NYE_SAFARI:
+        out.extend(_safari_thanks())
+    else:
+        # Include transmission time for the fallback knot, which has more points.
+        skyline, crackle = (300, 301.1) if funder else ((295.85, 297.25) if thanks else (293.4, 296.38))
+        pic(skyline, "Fireworks · skyline reprise", _skyline(), {11: 65})
+        shells(crackle, "crackle")
+        sunset, finale, harp, sheet = ((302.52, 303.76, 304.47, 305.0) if funder
+                                       else (298.7, 301.63, 303.3, 304.9))
+        year(sunset, "sunset")
+        shells(finale, "firework")
+        pic(harp, "Haze · gold harp", beams.harp("yellow", 7), {9: 150})
+        pic(sheet, "Haze · closing sheet", beams.sheet("cyan", vertical=True), {6: 145})
+    pic(306.75, PARTY_NAME, brand.lockup("white", "yellow"))
+    return out
+
+
 def _cues() -> list[Cue]:
-    from shows import brand, choreo, reel  # brand imports this module; import at call time
-    seq = lambda at, label, name: program(at, label, choreo.scenes(name))
-    mark = lambda: brand.knot("white", size=reel.MARK_SIZE)
-    rainbow = ("red", "yellow", "green", "cyan", "blue", "purple")
-    return _gathering() + [
-        # FAMILY: every built-in here is from the projector's LINE family. Changing family makes the
-        # projector flash that family's title card ("线条 Line", "动画 Animation", "Merry Christmas")
-        # and it cannot be masked (tested 2026-12-17). The night primes LINE at 17:58 and Program scenes
-        # never change it, so the countdown never changes family.
-
-        # ---- Act I: goodbye 2026 (pictures after beams; still only cool colours) ----
-        blackout(-184, "Lights down: six seconds of dark"),
-        frame(-178, f"{PARTY_NAME} title (traces in)", party_title()),
-        frame(-170, "2026, slow coin flip (it melts at T-0:38)", words("2026", "white", 250, font="Roman Duplex"), "coin"),
-        frame(-162, "A-Knot in ice colours, slow wave", brand.knot_gradient("ice"), {11: 120}),
-        frame(-154, "GOODBYE marquee", brand.gradient(words("GOODBYE", "white", 150), "ice"), {9: 150}),
-        frame(-146, "A curtain of beams, only just alive", reel.curtain(("blue",)), {11: 70}),
-        program(-138, "Finger beams breathing on the beat, every fourth beat white", reel.curtain_chase()),
-        frame(-130, "A wavy violet ring, turning slowly", reel.wavy_ring("purple", radius=285), {6: 140}),
-
-        # ---- Act II: the clock wakes up (the pulse doubles: eighths) ----
-        frame(-120, "2:00 to go (coin flip)", words("2:00", "cyan", 260), "coin"),
-        program(-112, "Octagon gates rushing at you on the eighths", reel.gate_rush()),
-        program(-104, "Tunnel flight: two rings a beat", reel.tunnel()),
-        frame(-96, "Clock at 11:59 (slow spin)", clock_face(), {8: 150}),
-        frame(-88, "TIME FLIES (ice ticker)", brand.gradient(words("TIME FLIES", "white", 150), "ice"), {9: 160}),
-        program(-78, "The pulse, hammering: an eight-beam star punches on every beat", reel.star_pump()),
-        program(-72, "Lightning crack (animated, Program A15)", Scene("animation_a", 15, 25, {"color": choreo.WHITE})),
-        blackout(-66, "Breath: 6 s of dark"),
-
-        # ---- Act III: the mark. It traces in alone, steps back, and beams find it (wall show, part one) ----
-        frame(-60, "A-Knot traces in from the dark", logo(LOGO_MARK, "white")),
-        *_wall(-54, looks=slice(0, 2)),
-        *_wall(-46, looks=slice(3, 5)),
-        frame(-38, "2026 melts (warp)", words("2026", "purple", 230), {11: 200}),
-        frame(-30, "30 in a ring (zoom pulse)",
-              words("30", "white", 200, budget=60) + pts([art.circle(270, segments=30)], "blue"), "zoom"),
-        seq(-26, "The ring closes, faster and faster (iris)", "iris"),
-        *_hype(-20),
-
-        # ---- The count, the half-second of black, the star on midnight, the first colour ----
-        *_count(),
-
-        # ---- Release ----
-        frame(3, "HAPPY NEW YEAR (multi-colour, a slow wave: readable from the first second)", happy_new_year(), {11: 90}),
-        program(8, "Supernova: a starburst on every bar, rainbow rings blooming on the beats", reel.supernova()),
-        frame(14, "2027 gold coin flip", words("2027", "yellow", 250, font="Roman Duplex"), {8: 200}),
-
-        # ---- The lattice, in colour: the looks of the last five minutes again, on the same pulse ----
-        seq(20, "Shells: gold, then red (launch, burst, sparkle)", "volley_gold"),
-        program(28, "The cross clicks round, a new colour on every beat", reel.rainbow_cross()),
-        program(36, "The fan thrown over on every beat, every beam its own colour", reel.rainbow_fan()),
-        program(44, "Stars taking turns on the eighths, every colour", reel.rainbow_star_chase()),
-
-        # ---- The Wall Show: blackout, a star from one point, then the mark framed by beams ----
-        blackout(52, "HARD BLACKOUT: two seconds"),
-        program(54, "A white star explodes from one point, then clicks round on the beat", reel.star_burst()),
-        frame(58, "Wall show: the A-Knot, alone", mark()),
-        *_wall(62),
-        *_name_beats(86),
-        frame(98, "Wall show: the mark in a curtain of every colour", reel.framed(mark(), reel.curtain(rainbow, 11, gap=190)),
-              {11: 60}),
-        program(104, "Finger beams in every colour, breathing on the beat", reel.rainbow_curtain()),
-        program(110, "...then blue, every fourth beat violet", reel.curtain_chase((choreo.BLUE, choreo.BLUE, choreo.BLUE, choreo.VIOLET))),
-        seq(116, "The white finish: starbursts popping", "crackle"),
-
-        # ---- False finale: it looks like the end... ----
-        blackout(124, "False finale: dark"),
-        frame(127, "End card: A-Knot + 2027", end_card()),
-        blackout(135, "...dark again"),
-
-        # ---- ...then the real finale ----
-        builtin(137, "SURPRISE: starburst", "line", 19, color="jump", size=90, speed=100),
-        frame(142, "Giant burst, fast zoom", burst(("white", "red", "yellow", "cyan"), rays=24, inner=40, outer=290),
-              {7: 230, 8: 230}),
-        builtin(148, "Spinning pinwheel, fast", "line", 18, color="jump", size=85, speed=100),
-        program(154, "Lightning callback (animated, colours cycling)", Scene("animation_a", 15, 25, {"flow": 250})),
-        frame(160, "HAPPY NEW YEAR (multi-colour wave)", happy_new_year(("purple", "cyan", "yellow")), {11: 150}),
-        frame(168, "Rainbow 2027 chaos spin", year_rainbow("2027"), {7: 170, 8: 220, 11: 150}),
-        frame(181, "The mark in every colour, over 2027 (coin flip)", brand.year_lockup("2027", "rainbow"), {8: 185}),
-
-        # ---- Credits: a cheeky sign-off, then the last word goes back to the host's mark ----
-        *_credits(191),
-        frame(220, "Last look: the A-Knot in every colour, slow coin", brand.knot_rainbow(), {8: 150}),
-        builtin(232, "Sparkles (runs on; not sound-reactive, so a quiet room never goes dark)", "line", 42, color="jump"),
+    return _gathering() + _song() + [
+        # Reserve the bowl of the R in HERE even on the densest three-line card.
+        _message(250.85, ("THANKS FOR", 54), ("CELEBRATING", 75), ("HERE", 31)),
+        blackout(track.DURATION - track.DROP, "End of the recording · dark for the playlist"),
     ]

@@ -69,8 +69,8 @@ question, a record): one person's song, travelling.
     cone of every colour (the intro's figure stood small in two purple beams); the voice note (a phone ringing and
     a question; a record turning); the credits.
   * THE MOTIF: THE SPOTLIGHT, one figure in a cone of light from above (our own cone, drawn in `the_spot`): two
-    purple beams round a figure standing (bar 0); five cyan, waving (bar 24); seven red, arms up (bar 34); eleven
-    gold, dancing, the A-Knot at the lamp (bar 62); fifteen of every colour, crowned (bar 78); every colour again,
+    purple beams round a figure standing (bar 0); five cyan, waving (bar 24); seven red, arms up (bar 35); eleven
+    gold, dancing, the A-Knot at the lamp (bar 63); fifteen of every colour, crowned (bar 78); every colour again,
     crowned and dancing, at the end (bar 99).
   * The hook's word comes back seven times (`OWN_LOOKS`) and never looks the same: under one beam; under a key; under
     a crown; grown in rays; gold under the dancer; under crossed drumsticks; white over a rainbow under a crown.
@@ -130,7 +130,6 @@ END = 110                                    # the song has all but stopped here
 HAZE_BARS = (26, 34)                         # the chant, given over to beams in the haze
 HAZE_ODDS = 1 / 3                            # the chance that a drop gets a haze sweep between its pictures
 BLACKOUT = 0.65
-DROP_DARK = 0.32                             # the dark at the head of a drop's first frame
 TITLE_WORD = TITLE.upper()
 TITLE_LINES = (TITLE_WORD,)                  # the title, in lights at the start and the end
 FONT = "Roman Duplex"                        # the words: a double-stroke roman, one colour
@@ -545,18 +544,6 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, names: tuple = (), role: str | None = None) -> show.Cue:
-        """The downbeat a drop lands on: the frame is dark first (up to DROP_DARK) and whole exactly on the
-        downbeat. A look too big for the room it has is noted in `missed`."""
-        room = self.room(bar(n) - SLACK)
-        budget = room - round(0.16 * WIRE)           # a sixth of a second of dark at the least, then the look
-        if budget < 0.8 * len(points):
-            self.missed.append(f"{where(bar(n))}: {label} ({len(points)} points, room for {budget})")
-        points = art.fit_point_budget(points, budget) if len(points) > budget else points
-        cue = self.slam(n, label, points, motion_, dark=min(DROP_DARK, (room - len(points)) / WIRE))
-        cue.lands, cue.names, cue.role = [(bar(n), len(cue.points) - 1, "whole")], names, role
-        return cue
-
     def sung(self, role: str, what: str, index: int | None, pictures, colour: str, motion_: dict, how: str,
              extra=None, spot: bool = False) -> show.Cue | None:
         """A sung line, on its measured onset: its pictures (above) and word `index` of the line (below, one clean
@@ -761,18 +748,19 @@ def _haze(s: Score) -> None:
         else:
             s.look(n, beat, look_id, f"The haze: {what}", beats, colors=hue)
     s.rise(33, "Riser: four beams strobing faster and faster, white and red",
-           lambda i: spec(motion.STAR4, color=(WHITE, RED)[i % 2], rotate=200, zoom=200), 4, 0.25, 0.1)
+           lambda i: spec(motion.STAR4, color=(WHITE, RED)[i % 2], rotate=200, zoom=200), 4.2, 0.28, 0.1)
 
 
 def _drop1(s: Score) -> None:
     """Bars 34-57: red: THE MOTIF lands, arms up; the hook's word four ways; a picture on every line; beams on
     every bar between; the projector's own eagle; the A-Knot in a hexagon."""
     m = motion
-    s.hit(34, "DROP 1: THE MOTIF, arms up, in a cone of seven red beams",
-          the_spot(("person", 2), 7, ("red", "white"), 120), {8: 170, 11: 160}, names=("person",))
+    s.lit(34, "Drop 1: white star to red fan",
+          [spec(m.STAR12, color=WHITE, rotate=220, zoom=202)] + m.fan_scan(RED, WHITE, 1)[:5], 1.5)
     sing(s, "h0", "Drop 1")
-    s.lit(35, "Drop 1: a fan thrown side to side, red", m.strobe(busy(m.fan_scan(RED, WHITE, 1))[:8]), 4, beat=1)
-    s.lit(35, "Drop 1: stars chasing, red and white", m.strobe(busy(m.star_chase(RED, WHITE, 1), "twist")[:12]), 4, beat=3)
+    s.pic(35, 1, "DROP 1: THE MOTIF, arms up, in a cone of seven red beams",
+          the_spot(("person", 2), 7, ("red", "white"), 120), {8: 170, 11: 160}, names=("person",))
+    s.lit(35, "Drop 1: stars chasing, red and white", m.strobe(busy(m.star_chase(RED, WHITE, 1), "twist")[:12]), 4, beat=3.6)
     sing(s, "h1", "Drop 1")
     s.lit(37, "Drop 1: scissors of light, red and white", busy(m.scissor(RED, WHITE, 1), "twist")[:12], 4, beat=1)
     s.look(37, 3, "geo:pentagram", "Drop 1: a pentagram flipping, red", colors=("red", "white"))
@@ -817,18 +805,19 @@ def _break(s: Score) -> None:
     s.look(59, 1.5, "geo:lissajous_knot", "The break: a lissajous knot tumbling, green and white", colors=("green", "white"))
     sing(s, "b1", "The break")
     s.rise(61, "Riser: the star strobing faster and faster, green and gold",
-           lambda i: spec(motion.STAR8, color=(GREEN, GOLD)[i % 2], rotate=(64 - 6 * i) % 65, zoom=225), 4, 0.25, 0.1)
+           lambda i: spec(motion.STAR8, color=(GREEN, GOLD)[i % 2], rotate=(64 - 6 * i) % 65, zoom=225), 4.2, 0.28, 0.1)
 
 
 def _drop2(s: Score) -> None:
     """Bars 62-77: gold: THE MOTIF dancing under the A-Knot's lamp; the word under the dancer and under drumsticks;
     a picture on every line; beams on every bar; the A-Knot in a gradient; a riser."""
     m = motion
-    s.hit(62, "DROP 2: THE MOTIF dancing in a cone of eleven gold beams, the A-Knot the lamp",
-          the_spot(("dancer", 0), 11, ("yellow", "white"), 115, lamp=True), {8: 170, 11: 170}, names=("dancer", "knot"))
+    s.lit(62, "Drop 2: white star to gold pinwheel",
+          [spec(m.STAR12, color=WHITE, rotate=220, zoom=202)] + m.pinwheel(GOLD, WHITE, 1)[:5], 1.5)
     sing(s, "k0", "Drop 2")
-    s.lit(63, "Drop 2: pinwheels, gold and white", m.strobe(busy(m.pinwheel(GOLD, WHITE, 1), "twist")[:12]), 4, beat=1)
-    s.lit(63, "Drop 2: a cone of light breathing, gold", "seq:cone_breath", 4, beat=3, colors=("yellow",))
+    s.pic(63, 1, "DROP 2: THE MOTIF dancing in a cone of eleven gold beams, the A-Knot the lamp",
+          the_spot(("dancer", 0), 11, ("yellow", "white"), 115, lamp=True), {8: 170, 11: 170}, names=("dancer", "knot"))
+    s.lit(63, "Drop 2: a cone of light breathing, gold", "seq:cone_breath", 4, beat=3.6, colors=("yellow",))
     sing(s, "k1", "Drop 2")
     s.lit(65, "Drop 2: orbits, gold and white", busy(m.orbit(GOLD, WHITE, 1), "twist")[:12], 4, beat=1)
     s.look(65, 3, "geo:horizon_grid_run", "Drop 2: a horizon grid rushing at you", colors=("yellow", "white"))
@@ -861,10 +850,12 @@ def _peak(s: Score) -> None:
     projector's own dancer with sparks; a crown; the haze sweep (this drop's roll); the A-Knot in every colour; a
     record; the figure's jump."""
     m, r = motion, motion.rainbow
-    s.hit(78, "THE PEAK: THE MOTIF crowned, dancing, in a cone of fifteen beams of every colour",
+    # The gold riser ends dark. Switch directly to a star on the kick, then draw in the crown.
+    s.lit(78, "Rainbow: star flashes open into a chase",
+          r(m.star_strobe, 1)[:4] + busy(r(m.star_chase, 1), "twist")[:4], 2)
+    s.pic(78, 3.5, "THE PEAK: THE MOTIF crowned, dancing, in a cone of fifteen beams of every colour",
           the_spot(("dancer", 1), 15, SIX, 115, crowned=True), {8: 175, 11: 180}, names=("dancer", "crown"))
-    s.lit(78, "Rainbow: stars chasing and strobing in every colour", m.strobe(busy(r(m.star_chase, 1), "twist")[:12]), 4, beat=2.5)
-    s.lit(79, "Rainbow: gates rushing in every colour, strobing", m.strobe(busy(r(m.gate_rush, 1), "twist")[:12]), 4, beat=1.5)
+    s.lit(79, "Rainbow: gates rushing in every colour, strobing", m.strobe(busy(r(m.gate_rush, 1), "twist")[:8]), 2, beat=2.5)
     sing(s, "q0", "The peak")
     s.look(81, 1, "prog:animation_b:8", "The peak: A DANCER WITH SPARKS (the projector's own)", 8)
     s.lit(83, "Rainbow: petals opening and closing in every colour, strobing", m.strobe(busy(r(m.bloom, 1), "twist")[:12]), 4, beat=1)

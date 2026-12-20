@@ -129,7 +129,7 @@ PEAK = 79                                    # the rainbow waits for this bar
 HAZE_BARS = (15, 23)                         # the build given over to beams in the haze: no picture
 HAZE_ODDS = 1 / 3                            # the chance that a drop gets a haze sweep between its pictures
 BLACKOUT = 0.72
-DROP_DARK = 0.32                             # the dark at the head of a drop's first frame (no room for a blackout cue)
+DROP_DARK = 0.32                             # blank lead after the third digit of the count
 WORD = TITLE.upper()                         # the title, our own word
 OWN_WORDS = (WORD, "1", "2", "3")            # plus CREDITS
 FONT = "Times Italic"                        # every word of the page, slanted like a dancer leaning in
@@ -478,16 +478,20 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, names: tuple = ()) -> show.Cue:
-        """The downbeat a drop lands on, straight after a gap bar or a count: there is no time for a blackout cue,
-        so the frame is dark first (up to DROP_DARK, a dark lead before a single shape is fine on the projector)
-        and whole exactly on the downbeat. A look too big for the room it has is noted in `missed`."""
-        room = self.room(bar(n))
-        if room < 0.8 * len(points):
-            self.missed.append(f"{where(bar(n))}: {label} ({len(points)} points, room for {room})")
-        cue = self.slam(n, label, points, motion_, dark=DROP_DARK)
-        cue.lands, cue.names = [(bar(n), len(cue.points) - 1, "whole")], names
-        return cue
+    def counted_hit(self, n: int, label: str, colors: tuple, spin: int) -> None:
+        """Keep the third digit on its syllable. Only a small drawing fits after it.
+        Start with a full diameter on the kick and finish the rotating cross within 60 ms."""
+        rays = motion.radial(8, colors, turn=0 if n == 27 else 22.5)
+        points = motion.rest(round(DROP_DARK * WIRE), rays) + rays
+        cue = show.encode(show.frame(bar(n), label, points, {6: spin}))
+        # The first segment lights once both its endpoints arrive. Account for packet overhead.
+        cue.at += cue.seconds * (len(rays) - 2) / len(points)
+        self._add(cue, text=None)
+
+    def hit(self, n: int, label: str, specs: list[tuple]) -> None:
+        """Between chants there is room for a separate blackout and an opening Program burst."""
+        self.dark(bar(n) - 1.05, f"blackout before bar {n}")
+        self.beams(n, label, specs[:4], 2)
 
     def count(self, n: int, role: str, colors: tuple) -> None:
         """The count of bar n: each counted number its own small frame, complete as its word is heard (COUNT_BEATS,
@@ -622,7 +626,7 @@ def _drop1(s: Score) -> None:
     41; green, cyan and white (the jungle) to 49; the gap bars between give the word for "take it"."""
     m = motion
     s.count(26, "n0", ("green", "yellow", "blue"))
-    s.hit(27, "DROP 1: sixteen beams, green, gold and white, spinning", m.radial(16, ("green", "yellow", "white")), {6: 220})
+    s.counted_hit(27, "DROP 1: green, gold and white spokes", ("green", "yellow", "white"), 220)
     s.pic(27, 2.5, "Drop 1: THE MOTIF, green and gold, its globe in it, in twenty beams",
           P("flag_diamond", 1, ("yellow", "green"), 200) + m.radial(20, ("green", "white"), 335, 250), {6: 200}, names=("flag_diamond",))
     s.lit(28, "Drop 1: the square dance, green and gold", "seq:square_dance", 2.5, beat=1.5)
@@ -637,7 +641,7 @@ def _drop1(s: Score) -> None:
     _gap(s, 34, "g0")
 
     # 35-41: the heat: gold, red, white
-    s.hit(35, "Drop 1 again: sixteen beams, gold, red and white", m.radial(16, ("yellow", "red", "white")), {6: 225})
+    s.hit(35, "Carnival: gold wheel breaking into red", m.pinwheel(GOLD, RED, 1))
     s.pic(35, 2.5, "Drop 1: a carnival mask, laughing, turning like a coin", P("mask", 0, ("yellow", "red"), 230), {8: 170}, names=("mask",))
     s.lit(36, "Drop 1: volleys of gold beams", "seq:volley_gold", 2.5, beat=1.5)
     s.pic(37, 0, "Drop 1: the dancer, hips swung out, red and gold", P("samba_dancer", 1, ("red", "yellow"), 280), {11: 180}, names=("samba_dancer",))
@@ -649,7 +653,7 @@ def _drop1(s: Score) -> None:
     _gap(s, 42, "g1")
 
     # 43-49: the jungle: green, cyan, white
-    s.hit(43, "Drop 1, the turn: sixteen beams, green, cyan and white", m.radial(16, ("green", "cyan", "white")), {6: 215})
+    s.hit(43, "Jungle: green and cyan starburst", m.burst((GREEN, CYAN)))
     s.pic(43, 2.5, "Drop 1: a toucan on its branch, turning", P("toucan", 0, ("green", "cyan"), 260), {8: 160}, names=("toucan",))
     s.lit(44, "Drop 1: the lattice chase, green and cyan", busy(m.lattice(GREEN, CYAN, 1))[:10], 2.5, beat=1.5)
     s.look(45, 0, "prog:animation_a:10", "Drop 1: a parrot flying through the jungle (the projector's own)", 8)
@@ -661,7 +665,7 @@ def _drop1(s: Score) -> None:
 
 def _gap(s: Score, n: int, role: str) -> None:
     """A gap bar: the music drops out and the chant comes once: the word for "take it" (the line's second word)
-    with a hand held out, on its first shout; the dark at the head of the next drop's frame."""
+    with a hand held out, on its first shout; a blackout before the next burst."""
     k = s.take
     _, name, step, colours, size, *_ = TAKE_LOOKS[k]
     s.say(n, 0, role, TAKE, f"Gap, the chant", dressed(TAKE_LOOKS, k),
@@ -732,7 +736,7 @@ def _drop2(s: Score) -> None:
     every colour, the toucan, the A-Knots, fireworks over the sugarloaf; the last gap at 94."""
     m, r = motion, motion.rainbow
     s.count(70, "n1", ("green", "yellow", "blue"))
-    s.hit(71, "DROP 2: sixteen beams, green, gold and blue, spinning", m.radial(16, ("green", "yellow", "blue")), {6: 225})
+    s.counted_hit(71, "DROP 2: green, gold and blue spokes", ("green", "yellow", "blue"), 225)
     s.pic(71, 2.5, "Drop 2: THE MOTIF, the A-Knot for its globe: a gold diamond round the mark in blue, in green beams",
           knot_in_diamond(), {6: 180}, names=("flag_diamond", "knot"))
     s.lit(72, "Drop 2: stars doubling, green and gold", "reel:star_double", 2.5, beat=1.5)
@@ -747,7 +751,7 @@ def _drop2(s: Score) -> None:
     _gap(s, 78, "g2")
 
     # 79-93: the rainbow
-    s.hit(79, "DROP 2, THE RAINBOW AT LAST: sixteen beams in every colour", m.radial(16, SIX), {6: 230})
+    s.hit(79, "THE RAINBOW AT LAST: spinning carnival feathers", r(m.pinwheel, 0))
     s.pic(79, 2.5, "Rainbow: THE MOTIF in every colour, in twenty beams", R("flag_diamond", 2, 200) + m.radial(20, SIX, 335, 250),
           {6: 220}, names=("flag_diamond",))
     s.lit(80, "Rainbow: the lattice in every colour", busy(r(m.lattice, 0))[:12], 2.5, beat=1.5)
@@ -758,7 +762,7 @@ def _drop2(s: Score) -> None:
     s.between(83, "Rainbow: pinwheels in every colour", busy(r(m.pinwheel, 1))[:12], "Rainbow: colour cuts", m.burst(RAINBOW, 1)[:8])
     s.lit(85, "Rainbow: starbursts strobing into the gap", m.strobe(m.burst(RAINBOW, 2))[:12], 4)
     _gap(s, 86, "g3")
-    s.hit(87, "Drop 2, the last time round: sixteen beams in every colour", m.radial(16, SIX[::-1]), {6: 235})
+    s.hit(87, "Finale: rainbow stars chasing", r(m.star_chase, 1))
     s.pic(87, 2.5, "Rainbow: the dancer in every colour, hips swung", R("samba_dancer", 1, 280), {11: 200}, names=("samba_dancer",))
     s.lit(88, "Rainbow: fireworks", "seq:firework", 2.5, beat=1.5)
     s.pic(89, 0, "Rainbow: fireworks over the sugarloaf", R("sugarloaf", 1, 220, y=-60) + R("sparkles", 0, 90, y=220),

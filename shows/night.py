@@ -1,4 +1,4 @@
-"""The whole party night, 18:00 -> 05:00, no gaps. The plan side of docs/night-design.md.
+"""The party laser, dark until 21:30 and running until 05:00. See docs/night-design.md.
 
 Layers
   * curation   shows/night_picks.json: energy 1-5 + tags + gates per built-in effect; every look of our own
@@ -29,10 +29,9 @@ from pathlib import Path
 from lightelf import art, show
 from lightelf.program import Scene
 from lightelf.show import Cue, blackout, builtin, frame, program
-from shows import brand, choreo, library, nye_countdown, settings, signage
+from shows import beams, brand, choreo, library, nye_countdown, settings, signage
 from shows.scenes import SCENES, SceneDef
-from shows.nye_countdown import words
-from shows.settings import PARTY_NAME
+from shows.nye_countdown import fine_words, split_name, words
 
 EVENT_MIDNIGHT = datetime(2027, 1, 1, 0, 0)   # local; never inferred
 HAZE = True                                    # haze machine confirmed: beam looks + outdoor effects on
@@ -51,6 +50,10 @@ def clock(hhmm: str) -> float:
     h, m, *s = (int(x) for x in hhmm.split(":"))
     seconds = h * H + m * 60 + (s[0] if s else 0)
     return seconds - 24 * H if h >= 12 else seconds
+
+
+LASER_START = clock("21:30")
+SONG_SHOWS_START = clock("22:30")
 
 
 # --- phases -----------------------------------------------------------------------
@@ -75,15 +78,13 @@ class Phase:
 
 
 PHASES = [
-    Phase("sundowner", clock("18:00"), clock("19:30"), (1, 2), (60, 100), {"calm", "safari", "animal", "beam", "haze"},
-          speed=40, size=55, palette="sunset", moments=30),
-    Phase("into_the_wild", clock("19:30"), clock("21:30"), (2, 3), (40, 60),
-          {"animal", "safari", "geometry", "beam", "haze"}, sound=0.1, speed=55, palette="jungle"),
-    Phase("build", clock("21:30"), clock("23:00"), (2, 4), (25, 40), sound=0.3, jump=0.15, speed=65, size=65,
+    Phase("sundowner", LASER_START, clock("22:00"), (1, 2), (60, 100), palette="ice", moments=None),
+    Phase("into_the_wild", clock("22:00"), SONG_SHOWS_START, (2, 3), (40, 60), palette="ice", moments=None),
+    Phase("build", SONG_SHOWS_START, clock("23:00"), (2, 3), (25, 40), sound=0.1, speed=55, size=60,
           palette="ice"),
     Phase("peak", clock("23:00"), clock("23:50"), (3, 5), (20, 30), exclude={"reserved", "festive"},
           sound=0.6, jump=0.3, speed=80, size=75, palette="neon", kinds=("beam", "geometry", "knot", "type")),
-    # 23:50-00:05 belongs to the countdown (hard, locked): The Gathering, the count, the celebration
+    # 23:50-00:04:23 belongs to the countdown (hard, locked): The Gathering, the count, the celebration
     Phase("new_year", clock("00:00"), clock("01:30"), (3, 5), (20, 30), sound=0.7, jump=0.4, speed=80, size=75,
           palette="neon", kinds=("beam", "geometry", "knot", "type", "fire")),
     Phase("deep_night", clock("01:30"), clock("03:30"), (2, 4), (20, 35), sound=0.7, jump=0.3, speed=70, size=70,
@@ -110,33 +111,35 @@ INTERLUDES = (1, 2)     # single looks between two scenes (alternates)
 # 2026-12-17). Our own frames never change family. So the night stays in one family per block.
 FAMILY_BLOCK_SECONDS = 45 * 60
 # Program mode (lightelf.program) shows built-in graphics with no title card and never changes the remembered
-# family, so the night uses Line effects + Program looks + our frames only: zero title cards once a Line
-# effect has been primed before the party (anchor "prime"). The animation/outdoor picks live on as their
+# family. Drawn and Program looks open the night. The first later Line look can show its title card if the
+# projector last used another family. The animation/outdoor picks live on as their
 # Program-mode equivalents in shows/program_picks.json.
 BANNED_FAMILIES = {"christmas", "animation", "outdoor"}
 PROGRAM_FILE = Path(__file__).with_name("program_picks.json")
 
 
 # --- signage ----------------------------------------------------------------------
-# (time, signage scene). Every slot sits at :07, :22, :37 or :52, the trough between two quarter-hour moments,
-# and clear of every anchor and of the countdown's lock (tests/test_signage.py checks). The board leads the
-# evening; the chips are introduced
-# twice early, come back once the celebration is over, and take over as people start to leave (from ~01:00),
-# closing the night with three last calls. No scene repeats within ~90 minutes.
+# Most slots sit between quarter-hour moments. The board leads the first hour, then chips
+# take over nearer closing. Signs wait for the current scene and stay outside the countdown.
 SIGNS = [
-    ("18:37", "draw_portrait"), ("19:22", "draw_ask"), ("20:07", "draw_beam"), ("20:37", "chip_flip"),
-    ("20:52", "draw_frame"), ("21:52", "draw_portrait"),
-    ("22:37", "chip_door"), ("22:52", "draw_ask"), ("23:37", "draw_beam"),
+    ("21:37", "draw_still"), ("21:52", "draw_portrait"), ("22:07", "draw_still"),
+    ("22:37", "chip_door"), ("22:52", "draw_trail"), ("23:37", "draw_beam"),
     ("00:22", "chip_flip"), ("01:07", "chip_door"), ("01:22", "draw_frame"),
-    ("01:37", "chip_exit"), ("02:07", "chip_forgot"), ("02:22", "draw_portrait"), ("02:37", "chip_door"),
+    ("01:37", "chip_exit"), ("02:07", "chip_forgot"), ("02:22", "draw_gallery"), ("02:37", "chip_door"),
     ("03:07", "draw_ask"), ("03:37", "chip_exit"), ("04:07", "chip_flip"), ("04:22", "chip_forgot"),
     ("04:37", "chip_last_call"), ("04:47", "chip_exit"), ("04:54", "chip_last_call"),
 ]
 SIGN_LATE_SECONDS = 8 * 60   # a slot that could not play within this long (an anchor, a late start) is dropped
+SPINNER_TIMES = ("22:22", "23:22", "00:37", "01:52", "02:52", "03:22", "03:52")
 
 
 def sign_slots() -> list[tuple[float, str]]:
-    return sorted((clock(hhmm), name) for hhmm, name in SIGNS) if settings.SIGNAGE else []
+    if not settings.SIGNAGE:
+        return []
+    slots = [(clock(hhmm), name) for hhmm, name in SIGNS]
+    if signage.chip_names():
+        slots.extend((clock(hhmm), "chip_spinner") for hhmm in SPINNER_TIMES)
+    return sorted(slots)
 
 
 # --- the pool -------------------------------------------------------------------
@@ -198,18 +201,68 @@ def _ring(hhmm: str, closed: int) -> Cue:
                    hold=16, id=f"anchor:ring:{hhmm}")
 
 
-def anchors() -> list[Cue]:
+def opening(haze: bool) -> list[Cue]:
+    """Warning, first light, and a welcome that hands back to the quiet rotation."""
+    warning = nye_countdown.epilepsy_warning(clock("21:30:03"))
+    for i, cue in enumerate(warning):
+        cue.hard = True
+        cue.id = f"opening:warning:{i}"
+        cue.hold = 6 if i == len(warning) - 1 else 2
+    def title(at: str, *lines: str, color: str = "cyan", picture=None) -> Cue:
+        budget = art.DRAW_POINT_BUDGET - len(picture or [])
+        centres = (95, -105) if len(lines) == 2 else (0,)
+        if picture:
+            centres = (-110,) if len(lines) == 1 else (-70, -205)
+        height = 150 if not picture else 110
+        counts = [len(words(line, "white", height, budget=1000)) for line in lines]
+        letters = [fine_words(line, color if i == len(lines) - 1 else "white", height, "Futural",
+                              budget * count // sum(counts), y=y)
+                   for i, (line, y, count) in enumerate(zip(lines, centres, counts))]
+        return _anchor(at, "Welcome: " + " ".join(lines), art.combine(picture or [], *letters), hold=4.5)
+
+    first, second = split_name(settings.PARTY_NAME, first_line_words=1)
+    party = ("AT " + first, second) if second else ("AT " + first,)
+    cues = [
+        *warning,
+        blackout(clock("21:30:15"), "Wake-up: dark beat", hard=True, hold=2, id="opening:dark"),
+        _anchor("21:30:18", "Wake-up: one blue line",
+                beams.sheet("blue", half=260) if haze else brand.knot_partial(0.3, "blue"), hold=5),
+        _anchor("21:30:25", "Wake-up: the light opens",
+                beams.cone("cyan", radius=190) if haze else brand.knot_partial(0.65, "cyan"), {5: 100}, 5),
+        title("21:30:33", "YOU HAVE FOUND", "YOURSELF"),
+        title("21:30:40", *party),
+        title("21:30:47", str(EVENT_MIDNIGHT.year - 1)),
+        title("21:30:53", "THANK YOU", "FOR JOINING", color="yellow"),
+        blackout(clock("21:30:59"), "Welcome: dark before the A-Knot", hard=True, hold=2, id="opening:logo-dark"),
+        _anchor("21:31:02", "Welcome: A-Knot reveal", brand.knot("cyan", size=510), hold=6),
+        title("21:31:09", "< THAT WAS", "MY LOGO"),
+        title("21:31:15", "IF YOU WERE", "WONDERING"),
+        title("21:31:21", "ENJOY THE PARTY"),
+        title("21:31:27", "HAVE FUN", color="yellow"),
+        title("21:31:33", "DRINK RESPONSIBLY", color="white"),
+    ]
+    if settings.NYE_PARROT_GUEST:
+        from shows.opening_parrot import parrot
+
+        bird = parrot()
+        cues.extend([
+            title("21:31:39", f"TELL {settings.NYE_PARROT_GUEST.upper()}", picture=bird),
+            title("21:31:45", settings.NYE_PARROT_MESSAGE[0], color="yellow", picture=bird),
+            title("21:31:51", settings.NYE_PARROT_MESSAGE[1], color="yellow", picture=bird),
+        ])
+    return cues + [
+        title("21:31:57", "PROPER LASER"),
+        title("21:32:03", "SHOWS TO COME"),
+        title("21:32:09", "NYE COUNTDOWN", color="yellow"),
+        title("21:32:15", "IN STORE FOR YOU", color="yellow"),
+        _anchor("21:32:22", "Welcome: small A-Knot", brand.knot("cyan", size=195), hold=10),
+    ]
+
+
+def anchors(haze: bool = HAZE) -> list[Cue]:
     return [
-        # Prime the projector's remembered family to Line before guests arrive: if it was left in another
-        # family, its title card plays now, at 17:58, and never again tonight.
-        builtin(clock("17:58"), "Prime: Line effect (sets the remembered family)", nye_countdown.FAMILY, 25,
-                hard=True, hold=60, id="anchor:prime"),
-        blackout(clock("17:59"), "Prime: dark until the welcome", hard=True, hold=60, id="anchor:prime-dark"),
-        _anchor("18:00", f"Welcome: {PARTY_NAME}", brand.party_lockup(), hold=40),
-        _anchor("18:00:40", "Welcome: A-Knot in sunset colours, slow wave", brand.knot_gradient("sunset"), {11: 120}, 40),
-        _anchor("21:00", "3 HOURS TO GO", two_lines("3 HOURS", "TO GO", "yellow", "white"), "coin", 22),
-        _ring("21:00:22", 50),
-        _anchor("22:00", "2 HOURS TO GO", two_lines("2 HOURS", "TO GO", "cyan", "white"), "coin", 22),
+        *opening(haze),
+        _anchor("22:00", "2 HOURS TO GO", two_lines("2 HOURS", "TO GO", "cyan", "white"), hold=22),
         _ring("22:00:22", 100),
         _anchor("23:00", "1 HOUR TO GO", two_lines("1 HOUR", "TO GO", "purple", "white"), {7: 170, 8: 170}, 22),
         _ring("23:00:22", 150),
@@ -222,20 +275,26 @@ def anchors() -> list[Cue]:
     ]
 
 
+COUNTDOWN_END = clock("00:04:23")  # visuals end during the quiet interval before Firefly
+
+
 def countdown() -> list[Cue]:
     cues = sorted(nye_countdown.cues(), key=lambda c: c.at)
     for cue, nxt in zip(cues, cues[1:] + [None]):
         cue.hard = True
         cue.id = cue.id or f"countdown:{cue.label}"
-        cue.hold = (nxt.at - cue.at) if nxt else 120
+        cue.hold = (nxt.at if nxt else COUNTDOWN_END) - cue.at
     return cues
 
 
 # --- the plan ---------------------------------------------------------------------
 
 class NightPlan:
+    power_on_at = LASER_START
+
     def __init__(self, seed: int = SEED, haze: bool = HAZE) -> None:
         self.rng = random.Random(seed)
+        self.chip_seed = seed
         self.haze = haze
         self.items = [i for i in load_items() if haze or "haze" not in i.tags]
         self.program_looks = json.loads(PROGRAM_FILE.read_text())["looks"]
@@ -251,6 +310,7 @@ class NightPlan:
         self.moment_count = 0
         self.fill_since_piece = 0
         self.interlude = 0
+        self.quiet_look = 0
         self.scene_plays = {name: 0 for name in SCENES}
         self.last_kind: str | None = None
         self.signs = sign_slots()
@@ -258,12 +318,12 @@ class NightPlan:
         self.focus: str | None = None
         self.signage = True
         built = show.build(countdown())
-        self._lock = (built[0].send_start - 15, built[-1].at + 120)
+        self._lock = (built[0].send_start - 15, COUNTDOWN_END)
 
     # -- interface --------------------------------------------------------------------
 
     def hard_cues(self) -> list[Cue]:
-        return anchors() + countdown()
+        return anchors(self.haze) + countdown()
 
     def lock_windows(self) -> list[tuple[float, float]]:
         return [self._lock]
@@ -284,14 +344,15 @@ class NightPlan:
             self._enter(phase, t)
         elif not self.queue and t >= self.family_until and len(phase.families) > 1:
             self._choose_family(phase, t, change=True)   # block over: one title card, then a new family
-        if self.queue:
-            pass   # finish what is queued (a moment, a piece, a transition) first
-        elif self._sign_due(t) and self.signage and self.focus is None and room > self._sign_seconds(phase, t) + 5:
-            self._queue_sign(phase, t)
-        elif phase.moments and t >= self.next_moment and room > 60:
-            self._moment(phase, t)
-        elif self.fill_since_piece >= INTERLUDES[self.interlude % 2] and room > 75:
-            self._queue_scene(phase, t)
+        if not self.queue and self._sign_due(t) and self.signage and self.focus is None:
+            self._queue_sign(phase, t, room)
+        if not self.queue and t < SONG_SHOWS_START and self.focus is None and self.energy_override is None:
+            return self._quiet_fill()
+        if not self.queue:
+            if phase.moments and t >= self.next_moment and room > 60:
+                self._moment(phase, t)
+            elif self.fill_since_piece >= INTERLUDES[self.interlude % 2] and room > 75:
+                self._queue_scene(phase, t)
         if self.queue:
             cue = self.queue.pop(0)
         else:
@@ -346,8 +407,9 @@ class NightPlan:
         phase = self.phase_at(t)
         if phase is None or phase is COUNTDOWN:
             phase = PHASES[-1]
+        steps = self._sign_steps(name, phase, t) if scene.kind == "sign" else scene.for_room(phase.palette, haze=self.haze)
         self.scene_plays[name] += 1
-        self.queue = self._steps(scene.build(phase.palette), name.replace("_", " "), scene.energy, name)
+        self.queue = self._steps(steps, name.replace("_", " "), scene.energy, name)
 
     def controls(self) -> dict:
         """The operator settings now in force, for the console."""
@@ -374,6 +436,8 @@ class NightPlan:
         self.level = phase.energy[0]
         self.high_streak = 0
         self.queue = []
+        if t < SONG_SHOWS_START:
+            return
         if phase.name == "new_year":
             self.family = nye_countdown.FAMILY   # the countdown left the projector in this family
         self._choose_family(phase, t)
@@ -381,12 +445,28 @@ class NightPlan:
             minutes = phase.moments
             mark = (int((t - clock("00:00")) // (minutes * 60)) + 1) * minutes * 60
             self.next_moment = mark
-        if not first:
+        if not first and phase.name != "build":
             self.queue += self._steps(brand.logo_sting(phase.palette), "transition")
         if phase.name == "new_year":   # the countdown has just ended: open the new year with the fireworks scene
             self._queue_scene(phase, t, name="fireworks_show")
         else:
             self._queue_scene(phase, t, energy=phase.energy[0])
+
+    def _quiet_fill(self) -> Cue:
+        """Cycle through long, sparse looks between the early signs."""
+        index = self.quiet_look % 4
+        self.quiet_look += 1
+        if index == 0 or not self.haze and index == 2:
+            label, points, motion = "Small A-Knot", brand.knot("cyan", size=195), None
+        elif index == 1:
+            label = "Slow blue sheet" if self.haze else "Small blue ring"
+            points = beams.sheet("blue", half=265) if self.haze else beams.cone("blue", radius=95)
+            motion = {11: 10} if self.haze else None
+        elif index == 2:
+            label, points, motion = "Quiet cyan cone", beams.cone("cyan", radius=185), {5: 100}
+        else:
+            label, points, motion = "Small A-Knot, gentle wave", brand.knot("white", size=215), {11: 10}
+        return frame(0, label, points, motion, hold=55, id=f"quiet:{index}", energy=1)
 
     def target(self, phase: Phase, t: float) -> float:
         """The energy wave: lo -> hi across each stretch between two moments, then back to lo."""
@@ -413,15 +493,29 @@ class NightPlan:
             self.signs.pop(0)
         return bool(self.signs) and t >= self.signs[0][0]
 
-    def _sign_seconds(self, phase: Phase, t: float) -> float:
-        return signage.seconds(signage.build(self.signs[0][1], phase.palette, t))
+    def _sign_steps(self, name: str, phase: Phase, t: float) -> list[brand.Step]:
+        if name != "chip_spinner":
+            return signage.build(name, phase.palette, t)
+        # A deferred sign must offer the same guests on retry, without advancing the fill RNG.
+        names = signage.chip_names()
+        size = signage.CHIPS_PER_ROUND
+        rounds = max(1, (len(names) + size - 1) // size)
+        cycle, index = divmod(self.scene_plays[name], rounds)
+        random.Random(f"chips:{self.chip_seed}:{cycle}").shuffle(names)
+        return signage.chip_spinner(signage.Ctx(phase.palette, t), names[index * size:(index + 1) * size])
 
-    def _queue_sign(self, phase: Phase, t: float) -> None:
+    def _queue_sign(self, phase: Phase, t: float, room: float) -> None:
         """Signage between two scenes: it keeps its own colours, and leaves the energy wave where it was."""
-        _, name = self.signs.pop(0)
-        self.scene_plays[name] += 1
+        _, name = self.signs[0]
+        steps = self._sign_steps(name, phase, t)
         energy = min(phase.energy[1], signage.SCENES[name][1])
-        self.queue += self._steps(signage.build(name, phase.palette, t), f"signage {name}", energy, name)
+        cues = self._steps(steps, f"signage {name}", energy, name)
+        # Six detailed name frames can take longer to send than the average signage step.
+        if room <= sum(show.encode(cue).seconds + cue.hold for cue in cues) + 5:
+            return
+        self.signs.pop(0)
+        self.scene_plays[name] += 1
+        self.queue += cues
 
     def _queue_scene(self, phase: Phase, t: float, *, kinds: tuple | None = None, energy: float | None = None,
                      name: str | None = None, why: str | None = None) -> None:
@@ -435,7 +529,7 @@ class NightPlan:
         self.scene_plays[scene.name] += 1
         self.last_kind = scene.kind
         self.level = scene.energy
-        self.queue += self._steps(scene.build(phase.palette), why or scene.name.replace("_", " "), scene.energy,
+        self.queue += self._steps(scene.for_room(phase.palette, haze=self.haze), why or scene.name.replace("_", " "), scene.energy,
                                   scene.name)
 
     def _pick_scene(self, phase: Phase, t: float, kinds: tuple | None, energy: float | None) -> SceneDef | None:

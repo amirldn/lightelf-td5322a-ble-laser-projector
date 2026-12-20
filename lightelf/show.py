@@ -64,6 +64,14 @@ class Cue:
     id: str = ""                   # live: effect/piece id for variety tracking ("line:25", "frame:welcome")
     energy: int = 0                # live: 1..5 if the plan knows it (timeline / energy strip)
 
+    # Optional split send. A frame stores the next list without entering Program mode.
+    load_program: str | None = None
+    loaded_program: str | None = None
+
+    def playback_commands(self, loaded: str | None) -> list[str]:
+        """After a missed preload or reconnect, never activate an unknown list."""
+        return standalone(self) if self.loaded_program and self.loaded_program != loaded else self.commands
+
     @property
     def nbytes(self) -> int:
         return sum(len(c) // 2 for c in self.commands)
@@ -151,6 +159,9 @@ def chain(cues: list[Cue]) -> list[Cue]:
 def standalone(cue: Cue) -> list[str]:
     """The commands that show `cue` whatever came before it: a chained Program list gets its mode switch back
     (for a show started part-way through, or a look re-sent after a reconnect)."""
+    if cue.loaded_program:
+        from lightelf.program import enter_command
+        return [cue.loaded_program, enter_command()]
     if is_program(cue) and len(cue.commands) == 1:
         from lightelf.program import enter_command
         return cue.commands + [enter_command()]
@@ -213,7 +224,7 @@ def encode(cue: Cue, *, draw_mode_switch: bool = False, after_builtin: bool = Tr
     that follows a built-in (only needed if frames fail to replace a running built-in).
     """
     if cue.kind in (FRAME, BLACKOUT):
-        cue.commands = []
+        cue.commands = [cue.load_program] if cue.load_program else []
         if draw_mode_switch and after_builtin:
             cue.commands.append(mode_command(mode="draw"))
         sent = _ROOM.apply(cue.points) if cue.points else cue.points
@@ -331,12 +342,16 @@ async def play(laser, cues: list[Cue], clock: ShowClock, log=print) -> None:
             log(f"catch-up: re-sending {last_past.label!r}")
             for command in standalone(last_past):
                 await laser.send(command)
+    loaded = None
     for n, cue in enumerate(upcoming, 1):
         await clock.sleep_until(cue.send_start)
-        if clock.now() + cue.seconds > cue.at + LATE_TOLERANCE_SECONDS:
+        commands = cue.playback_commands(loaded)
+        if clock.now() + cue_seconds(commands) > cue.at + LATE_TOLERANCE_SECONDS:
             log(f"{_when(cue.at)}  SKIPPED (running late) {cue.label}")
             continue
-        for command in cue.commands:
+        for command in commands:
             await laser.send(command)
+        if cue.load_program or is_program(cue):
+            loaded = cue.load_program
         late = clock.now() - cue.at
         log(f"{_when(cue.at)}  landed {late:+.2f}s  [{n}/{len(upcoming)}] {cue.label}")

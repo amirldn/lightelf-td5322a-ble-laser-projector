@@ -28,7 +28,7 @@ SUNG = song.cues(lyrics=PAGE)              # the show with a page of lines
 TABLE = {s.role: s for s in song.slots(PAGE)[0]}
 ROLES = [s.role for s in song.slots(PAGE)[0]]
 bar, BAR, BEAT = song.bar, song.BAR, song.BEAT
-MOTIF = ((0, 1), (7, 2.75), (24, 0), (40, 0), (56, 0), (64, 0))     # the clock, hotter each time, to the peak
+MOTIF = ((0, 1), (7, 2.75), (24, 0), (40, 0), (56, 2.5), (64, 2.5))     # the clock, hotter each time, to the peak
 
 
 def colours(cue: show.Cue) -> set:
@@ -192,12 +192,21 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_every_drop_lands_whole_on_its_downbeat_out_of_the_dark(self):
-        for n in song.DROPS:
-            cue = at(SUNG, n)[0]
-            dark = next(i for i, p in enumerate(cue.points) if p[2])
-            self.assertGreaterEqual(dark / motion.WIRE, 0.12, f"bar {n}")             # it goes dark first
-            self.assertEqual(cue.lands[0][2], "whole", f"bar {n}")
+    def test_first_light_on_the_sub_and_the_two_early_return_kicks(self):
+        for cues in (OURS, SUNG):
+            for n, t in zip(song.DROPS, (13.009, 88.233, 100.323, 114.651), strict=True):
+                i = next(i for i, c in enumerate(cues) if abs(c.at - t) < .005)
+                dark, cue, after = cues[i - 1:i + 2]
+                self.assertEqual(dark.kind, show.BLACKOUT)
+                self.assertTrue(show.is_program(cue))
+                self.assertEqual(len(cue.commands), 2)
+                self.assertGreaterEqual(cue.slack, .1)
+                self.assertGreaterEqual(after.send_start - cue.at, .4)
+                self.assertNotEqual(cue.scenes[1].group, "dots")
+                self.assertGreaterEqual(len(cue.scenes), 4)
+                if n in (56, 64):
+                    self.assertAlmostEqual(bar(n) - cue.at, BEAT)
+                    self.assertIn("digital_clock", after.names)
 
     def test_the_motif_comes_back_hotter_each_time_to_the_peak(self):
         hits = [at(SUNG, n, beat)[0] for n, beat in MOTIF]

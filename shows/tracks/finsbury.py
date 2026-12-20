@@ -121,12 +121,13 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (52, "drop 2: the chorus in the heat"), (60, "drop 2: Spain"), (68, "the haze: the night flight"),
     (76, "DROP 3: RAINBOW, home"), (85, "credits")]
 DROPS = (20, 47, 76)                         # the hits a drop lands on out of the dark
+DROP_BEATS = {76: 2.0}                       # the peak's low kick enters on beat three of bar 76
 PEAK = 76                                    # the rainbow waits for this bar
 END = 91                                     # the song stops here
 HAZE_BARS = (68, 76)                         # the wind-down, given over to beams in the haze
 HAZE_ODDS = 1 / 3                            # the chance that a drop gets a haze sweep between its pictures
 BLACKOUT = 0.72
-DROP_DARK = 0.32                             # the dark at the head of a drop's first frame
+DROP_DARK_BEATS = 3                          # leave time to change mode before the Program impact
 WORD = "FINSBURY"                            # the title, our own word
 OWN_WORDS = (WORD,)                          # plus CREDITS
 FONT = "Script"                              # every word of the page: a postcard hand, one colour, sentence case
@@ -528,15 +529,11 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, names: tuple = ()) -> show.Cue:
-        """The downbeat a drop lands on: the frame is dark first (up to DROP_DARK) and whole exactly on the
-        downbeat. A look too big for the room it has is noted in `missed`."""
-        room = self.room(bar(n))
-        if room < 0.8 * len(points):
-            self.missed.append(f"{where(bar(n))}: {label} ({len(points)} points, room for {room})")
-        cue = self.slam(n, label, points, motion_, dark=DROP_DARK)
-        cue.lands, cue.names = [(bar(n), len(cue.points) - 1, "whole")], names
-        return cue
+    def strike(self, n: int, label: str, specs: list[tuple]) -> None:
+        """Hold darkness until the full-wall Program hit. The detailed globe follows in the phrase."""
+        beat = DROP_BEATS.get(n, 0.0)
+        self.dark(bar(n, beat - DROP_DARK_BEATS), f"Blackout before drop {n}")
+        self.lit(n, label, specs, 4, beat=beat)
 
     def sung(self, role: str, what: str, index: int | None, pictures, colour: str, motion_: dict, how: str,
              extra=None, at: tuple | None = None, spin: bool = False) -> show.Cue | None:
@@ -729,15 +726,16 @@ def _drop1(s: Score) -> None:
     word under the jet turning back; pinwheels; the haze sweep (if this drop rolled one); the A-Knot in a halo; the
     house; birds wheeling; a torus like the globe's meridians and a spirograph of flight paths."""
     m = motion
-    s.hit(20, "DROP 1: THE MOTIF with its flight path, gold and white, in sixteen beams",
-          the_globe(2, ("yellow", "white"), 16, ("yellow", "white")), {6: 200}, names=("globe",))
+    s.strike(20, "Drop 1 downbeat: gold contrails fan into white",
+             [spec(m.WEDGES, color=GOLD, rotate=200, zoom=210),
+              spec(m.STAR12, color=WHITE, rotate=220),
+              spec(m.STAR8, color=GOLD, rotate=214, zoom=230)])
     sing(s, "c0", "Drop 1", at=WORD_AT["c0"])
+    s.pic(22, 0, "Drop 1: the globe and its gold flight path",
+          the_globe(2, ("yellow", "white"), 16, ("yellow", "white")), {6: 200}, names=("globe",), least=0.6)
     if 20 in HAZE_DROPS:
-        s.lit(21, "Drop 1: pinwheels, gold and white", busy(m.pinwheel(GOLD, WHITE, 1))[:8], 2, beat=3)
         n, beat, look_id, colours = SWEEPS[20]
         s.look(n, beat, look_id, "A haze sweep between the pictures", 4, colors=colours)
-    else:
-        s.lit(21, "Drop 1: pinwheels, gold and white", busy(m.pinwheel(GOLD, WHITE, 1))[:12], 6, beat=3)
     s.look(23, 1, "logo:knot_halo", "Drop 1: the A-Knot in a halo of gold rays", colors=("white", "yellow"))
     sing(s, "c1", "Drop 1")
     s.lit(25, "Drop 1: birds wheeling overhead, the flock of the flight", "seq:flock", 4)
@@ -769,10 +767,13 @@ def _break(s: Score) -> None:
     s.lit(45, "The break: a ring closing faster and faster", "seq:iris", 3)
     s.rise(45, "Riser: four beams strobing faster and faster, green and white",
            lambda i: spec(motion.STAR4, color=(GREEN, WHITE)[i % 2], rotate=200, zoom=200), 5, 0.25, 0.1, beat=3)
-    s.hit(47, "DROP 2: THE MOTIF beside the A-Knot, green and white, in a ring of green rays",
-          the_globe(1, ("green", "white"), 12, ("green",), knot=True), {6: 170}, names=("globe", "knot"))
+    s.strike(47, "Drop 2 downbeat: a green ring breaks into white planes",
+             [spec(m.DASH_RING, "arcs", color=GREEN, rotate=220, zoom=210),
+              spec(m.X, color=WHITE, rotate=230),
+              spec(m.WEDGES, color=GREEN, rotate=200, zoom=235)])
     sing(s, "r0", "Drop 2, the cut-out bar")
-    s.lit(49, "Drop 2: scissors of light, green and white", busy(m.scissor(GREEN, WHITE, 1), "twist")[:12], 4)
+    s.pic(49, 0, "Drop 2: the globe beside the A-Knot in green rays",
+          the_globe(1, ("green", "white"), 12, ("green",), knot=True), {6: 170}, names=("globe", "knot"), least=0.6)
     if 47 in HAZE_DROPS:
         n, beat, look_id, colours = SWEEPS[47]
         s.look(n, beat, look_id, "A haze sweep between the pictures", 4, colors=colours)
@@ -816,10 +817,13 @@ def _peak(s: Score) -> None:
     the clock tower with the heart beside it as the song names Finsbury; the heart falls in two; the A-Knot in every
     colour."""
     m, r = motion, motion.rainbow
-    s.hit(76, "THE PEAK: THE MOTIF in every colour, a heart pinned on home, in thirty beams",
-          the_globe(3, SIX, 30, SIX, 150), {6: 180}, names=("globe",))
-    s.lit(76, "Rainbow: four stars chasing in every colour", busy(r(m.star_chase, 1), "twist")[:12], 3, beat=3)
-    s.lit(77, "Rainbow: rings rushing out in every colour", busy(r(m.tunnel, 1), "twist")[:8], 2.75, beat=2)
+    s.strike(76, "Peak downbeat: a wide rainbow star breaks into crossing rays",
+             [spec(m.STAR12, flow=235, rotate=220, zoom=240),
+              spec(m.WEDGES, flow=220, rotate=225),
+              spec(m.STAR8, flow=245, rotate=235),
+              spec(m.CROSS, flow=224, rotate=220, zoom=230)])
+    s.pic(77, 1.25, "The peak: the globe and a heart pinned on home in rainbow rays",
+          the_globe(3, SIX, 30, SIX, 150), {6: 180}, names=("globe",), least=0.6)
     sing(s, "f1", "The peak")
     sing(s, "f2", "The peak")
     sing(s, "f3", "The peak")

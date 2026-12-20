@@ -349,8 +349,11 @@ def render(cues, t0, t1, out: Path, fps: int = 20, header=None, haze: bool = Fal
         if trace_in and idx + 1 < len(cues):
             nxt = cues[idx + 1]
             if nxt.kind in (show.FRAME, show.BLACKOUT) and nxt.send_start <= t:
-                share = (t - nxt.send_start) / max(nxt.seconds, 1e-6)
-                arriving, still = nxt.points[:int(len(nxt.points) * share)], False
+                # A list upload or mode switch preceding the actual draw is invisible.
+                duration = show.command_seconds(nxt.commands[-1])
+                if t >= nxt.at - duration:
+                    share = 1 - (nxt.at - t) / duration
+                    arriving, still = nxt.points[:int(len(nxt.points) * share)], False
         sign = "-" if t < 0 else "+"
         rel = abs(t)
         head = header(t) if header else f"{clock(t)}   T{sign}{int(rel // 60)}:{int(rel % 60):02d}"
@@ -452,6 +455,7 @@ def main(argv=None):
     p.add_argument("--until", type=float, help="end, seconds from midnight (default: last cue + 20)")
     p.add_argument("--fps", type=int, default=20)
     p.add_argument("--out", type=Path, default=ROOT / "renders" / "countdown.mp4")
+    p.add_argument("--countdown-audio", action="store_true", help="include the private Eagle Rock MP3 at its NYE cue")
     p.add_argument("--signage", action="store_true", help="render every wayfinding sign once instead")
     p.add_argument("--haze", action="store_true", help="show the beams in the air, as in a hazy room")
     p.add_argument("--song", metavar="NAME", help="render a music show (delilah, run: see shows/songs.py), with the "
@@ -485,7 +489,24 @@ def main(argv=None):
     if a.cues_json:
         write_cues(cues, a.cues_json, start=t0, reel=False)
     print(f"Rendering {len(cues)} cues, {t1 - t0:.0f} s at {a.fps} fps -> {a.out}")
-    render(cues, t0, t1, a.out, a.fps, haze=a.haze)
+    if a.countdown_audio:
+        from shows import eagle_rock
+        if not eagle_rock.AUDIO.is_file():
+            p.error(f"Missing {eagle_rock.AUDIO}")
+        offset = t0 + eagle_rock.DROP
+        if offset >= eagle_rock.DURATION or t1 <= -eagle_rock.DROP:
+            p.error("Selected interval does not overlap the countdown music")
+        silent = a.out.with_suffix(".silent.mp4")
+        render(cues, t0, t1, silent, a.fps, haze=a.haze)
+        delay = round(max(0, -offset) * 1000)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(silent),
+                        "-ss", str(max(0, offset)), "-i", str(eagle_rock.AUDIO),
+                        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
+                        "-af", f"adelay={delay}:all=1,apad", "-shortest", "-movflags", "+faststart",
+                        str(a.out)], check=True)
+        silent.unlink()
+    else:
+        render(cues, t0, t1, a.out, a.fps, haze=a.haze)
     print(f"Saved {a.out}")
 
 

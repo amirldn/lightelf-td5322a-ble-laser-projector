@@ -43,11 +43,12 @@ def soft_run(plan, t, n=40):
 class PlanControlTests(unittest.TestCase):
     def test_an_energy_override_holds_the_set_list_at_that_level(self):
         plan = night.NightPlan()
+        plan.set_signage(False)
         plan.set_energy(5)
-        energies = [c.energy for c in soft_run(plan, night.clock("18:30")) if c.energy]   # 0 = a dark beat
+        energies = [c.energy for c in soft_run(plan, night.clock("21:45")) if c.energy]   # 0 = a dark beat
         self.assertGreater(sum(e >= 4 for e in energies) / len(energies), 0.85, energies)
         plan.set_energy(None)
-        calm = [c.energy for c in soft_run(plan, night.clock("18:30") + 2 * H) if c.energy]
+        calm = [c.energy for c in soft_run(plan, night.clock("22:08"), n=12) if c.energy]
         self.assertLess(max(calm), 5)
 
     def test_haze_focus_plays_only_beams_in_the_haze(self):
@@ -125,7 +126,7 @@ class RunnerCommandTests(unittest.TestCase):
         self.assertIn("no such control", logs[-1])
 
     def test_status_is_plain_data(self):
-        runner, clock, _ = runner_at(night.clock("21:00"), night.NightPlan(), end=night.clock("21:00") + 120)
+        runner, clock, _ = runner_at(night.clock("22:10"), night.NightPlan(), end=night.clock("22:12"))
         asyncio.run(runner.run())
         st = runner.status()
         json.dumps(st)

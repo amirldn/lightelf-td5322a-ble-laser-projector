@@ -8,6 +8,30 @@ from unittest import mock
 from lightelf import govee, live
 
 
+class NightLightSettings(unittest.TestCase):
+    def test_app_control_never_creates_a_switch_or_schedule(self):
+        from tools import night
+
+        with mock.patch.object(night.settings, "GOVEE_LIGHTS", {"A": "test"}, create=True), \
+                mock.patch.object(govee, "GoveeSwitch") as switch:
+            for auto, flag in ((False, None), (False, "off"), (True, "off")):
+                runner = mock.Mock(govee=None, locks=[(-615, 263)])
+                with mock.patch.object(night.settings, "GOVEE_AUTO", auto):
+                    night.start_govee(mock.Mock(govee=flag), runner, real=True)
+                self.assertIsNone(runner.govee)
+            switch.assert_not_called()
+
+    def test_explicit_on_can_override_app_control(self):
+        from tools import night
+
+        runner = mock.Mock(govee=None, locks=[])
+        with mock.patch.object(night.settings, "GOVEE_LIGHTS", {"A": "test"}, create=True), \
+                mock.patch.object(night.settings, "GOVEE_AUTO", False), \
+                mock.patch.object(govee, "GoveeSwitch") as switch:
+            night.start_govee(mock.Mock(govee="on"), runner, real=True)
+        switch.assert_called_once_with(runner.log, count=1, dry=False)
+
+
 class FakeLight:
     """Stands in for govee.Light: a dict of name -> power, recording the order lights were switched."""
     world: dict[str, int] = {}

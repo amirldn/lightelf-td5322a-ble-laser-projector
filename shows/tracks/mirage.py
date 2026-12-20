@@ -91,7 +91,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (80, "the climb"), (88, "the climb: the chant"), (96, "breakdown: the MC"), (104, "DROP 3"), (120, "risers"),
     (124, "THE LAST DROP: RAINBOW"), (140, "the girl"), (156, "the fade: credits")]
 PEAK = 124                                   # the rainbow waits for this bar
-BLACKOUT = 0.72
+BLACKOUT = 1.10
 WORD = TITLE.upper()
 OWN_WORDS = (WORD,)                          # plus CREDITS
 SIZE = 5
@@ -335,8 +335,8 @@ SEND_GAP = motion.SEND_GAP
 class Score(motion.Score):
     """The cue list being written (motion.Score), plus Famous's four moves: every picture is ONE frame, whole on its
     moment (`pic`), thinned to the room the wire has since the cue before; beams (`lit`) and risers (`rise`) only
-    if they can be sent in time; a drop's downbeat (`hit`) out of a blackout cue, or a frame dark first when there
-    is no room for one. Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
+    if they can be sent in time; a drop's beam chase (`flare`) out of a blackout before the sun draws in.
+    Anything left out for want of time is noted in `missed` (a test keeps it empty)."""
 
     def __init__(self, table: list[Slot]) -> None:
         super().__init__(G, bar, BLACKOUT)
@@ -381,19 +381,10 @@ class Score(motion.Score):
             return None
         return self._add(cue, scenes=scenes)
 
-    def hit(self, n: int, label: str, points, motion_, blackout: float = BLACKOUT, **tags) -> show.Cue:
-        at = bar(n)
-        cue = show.encode(show.frame(at, label, points, motion_))
-        last = self.last(at)
-        if last is None or at - cue.seconds - blackout - 0.07 - last.at >= SEND_GAP + 0.3:
-            self.dark(at - cue.seconds - blackout, f"blackout before bar {n}")
-            self._add(cue, text=None)
-        else:                                       # dark lead inside the frame, keeping a tenth of a second spare
-            points = motion.hard_fit(points, self.room(at) - 5)
-            cue = self.slam(n, label, points, motion_, dark=min(blackout, (self.room(at) - 5 - len(points)) / motion.WIRE))
-        for k, v in {"lands": [(at, len(cue.points) - 1, "whole")], "names": (), **tags}.items():
-            setattr(cue, k, v)
-        return cue
+    def flare(self, n: int, label: str, specs: list[tuple]) -> None:
+        """The beams switch on the beat. The sun then draws in during their last steps."""
+        self.dark(bar(n) - BLACKOUT, f"blackout before bar {n}")
+        self.lit(n, label, specs, beats=len(specs) / 4)
 
     def after(self, n: float, label: str, specs: list[tuple]) -> show.Cue | None:
         """The bar after a picture bar: its pattern from beat 1 (a list needs time after a frame)."""
@@ -538,9 +529,9 @@ def _drop1(s: Score) -> None:
     as a loudspeaker and a dancer; then the couplet twice, the fever boiling."""
     m = motion
     gr = ("yellow", "red")
-    s.hit(24, "DROP 1: THE MIRAGE SUN half up in a ring of gold and red rays, turning",
+    s.flare(24, "Solar flare: gold star to red lattice", m.star_strobe(GOLD, RED, 0)[:4] + m.lattice(GOLD, RED, 0)[:4])
+    s.pic(25, 0, "DROP 1: THE MIRAGE SUN half up in a ring of gold and red rays, turning",
           sun(1, ("yellow", "red"), 190, y=20) + m.radial(16, ("yellow", "red"), 330, 210), {6: 150}, names=("mirage sun",))
-    s.lit(25, "Drop 1: the lattice chase, gold and red", m.lattice(GOLD, RED, 0)[:4] + busy(m.gate_rush(GOLD, RED, 0), "twist")[4:])
     s.pic(26, 0, "Drop 1: a pastry, steaming, turning", P("pastry", 1, gr, 250), {8: 170}, names=("pastry",))
     s.pic(26, 2, "Drop 1: two pastries, one each side", P("pastry", 0, gr, 170, x=-160) + P("pastry", 1, ("red", "yellow"), 170, x=160), {11: 120},
           names=("pastry", "pastry"))
@@ -592,9 +583,9 @@ def _drop2(s: Score) -> None:
     pastries; then it thins and a megaphone warns that the MC is coming."""
     m = motion
     rw = ("red", "white")
-    s.hit(48, "DROP 2: THE MIRAGE SUN clear of the horizon, seen double, red and white, in a ring of twelve beams",
+    s.flare(48, "Solar flare: red flash to white scissors", m.star_strobe(RED, WHITE, 1)[:4] + busy(m.scissor(RED, WHITE, 1))[4:8])
+    s.pic(49, 0, "DROP 2: THE MIRAGE SUN clear of the horizon, seen double, red and white, in a ring of twelve beams",
           seen_double(motion.hard_fit(sun(2, ("white",), 170, y=10), 24), 26, ("white", "red"), 8) + m.radial(12, rw, 330, 240), {6: 170}, names=("mirage sun", "double vision"))
-    s.lit(49, "Drop 2: the star strobes, then the scissor flat out", m.star_strobe(RED, WHITE, 1)[:4] + busy(m.scissor(RED, WHITE, 1))[4:])
     s.pic(50, 0, "Drop 2: the thermometer boiling over", P("thermometer", 3, rw, 270), {11: 160}, names=("thermometer",))
     s.pic(50, 2, "Drop 2: it bursts: a comic-book burst", P("shock", 1, ("red", "yellow"), 290), {6: 200}, names=("shock",))
     s.after(51, "Drop 2: the lattice chase, red and white", m.lattice(RED, WHITE, 1))
@@ -719,7 +710,7 @@ def _breakdown(s: Score) -> None:
     s.rise(101, "Riser: violet stars, faster", lambda i: spec(m.STAR12, color=(VIOLET, WHITE)[i % 2], rotate=(64 - 7 * i) % 65, zoom=230),
            3, 0.3, 0.15, beat=1)
     s.rise(102, "Riser: faster, white: the stutter", lambda i: spec(m.STAR8, color=(WHITE, VIOLET)[i % 2], rotate=(64 - 7 * i) % 65, zoom=230), 6, 0.2, 0.1)
-    # the stutter into the drop (bar 103, beat 3) is left to the dark: the blackout before the drop starts as it does
+    # Leave the stutter at bar 103 beat 3 in the dark.
 
 
 def _drop3(s: Score) -> None:
@@ -728,9 +719,9 @@ def _drop3(s: Score) -> None:
     the stutter into the peak."""
     m = motion
     gy, rg = ("green", "yellow"), ("red", "green")
-    s.hit(104, "DROP 3: THE MIRAGE SUN clear of the horizon, with its rays, in thirty beams of green, gold and red",
+    s.flare(104, "Solar flare: green star to rushing gates", m.burst((GREEN, GOLD, RED, GOLD), 2)[:4] + busy(m.gate_rush(GREEN, RED, 0), "twist")[4:8])
+    s.pic(105, 0, "DROP 3: THE MIRAGE SUN clear of the horizon, with its rays, in thirty beams of green, gold and red",
           sun(3, ("yellow", "green"), 170, y=10) + m.radial(30, ("green", "yellow", "red"), 335, 250), {6: 190}, names=("mirage sun",))
-    s.lit(105, "Drop 3: the lattice chase, then gates rush past, green and red", m.lattice(GREEN, GOLD, 0)[:4] + busy(m.gate_rush(GREEN, RED, 0), "twist")[4:])
     s.pic(106, 0, "Drop 3: a pastry, steaming, turning", P("pastry", 1, gy, 250), {8: 180}, names=("pastry",))
     s.pic(106, 2, "Drop 3: three pastries in a row, swaying", P("pastry", 0, rg, 105, x=-220) + P("pastry", 0, gy, 105) + P("pastry", 0, rg, 105, x=220),
           {11: 140}, names=("pastry", "pastry", "pastry"))
@@ -764,9 +755,9 @@ def _peak(s: Score) -> None:
     """Bars 124-139: THE LAST DROP and the whole rainbow at last: the sun blazing in every colour, a pastry, the
     thermometer whole and green, sparkles, the crowd, a dancer; risers into the three beats without bass."""
     m, r = motion, motion.rainbow
-    s.hit(124, "THE LAST DROP: THE MIRAGE SUN blazing in every colour, in thirty beams of the whole rainbow",
+    s.flare(124, "Solar flare: rainbow star to curtains", m.burst(RAINBOW, 0)[:4] + busy(r(m.curtain, 0), "flip")[4:8])
+    s.pic(125, 0, "THE LAST DROP: THE MIRAGE SUN blazing in every colour, in thirty beams of the whole rainbow",
           R("mirage", 3, 160, y=10) + m.radial(30, SIX, 335, 240), {6: 210}, names=("mirage sun",))
-    s.lit(125, "The peak: starbursts and rings, then rainbow curtains", m.burst(RAINBOW, 0)[:4] + busy(r(m.curtain, 0), "flip")[4:])
     s.pic(126, 0, "The peak: a pastry in every colour, steaming", R("pastry", 1, 260), {8: 190}, names=("pastry",))
     s.pic(126, 2, "The peak: the thermometer, every colour, boiling over", R("thermometer", 3, 280), {11: 170}, names=("thermometer",))
     s.after(127, "The peak: strides running in every colour", busy(r(m.ladder, 0), "twist"))
@@ -793,9 +784,9 @@ def _girl(s: Score) -> None:
     dancer, strangers who multiply; in sunset colours, winding down. Her name and the jibe stay off the wall:
     pictures only."""
     m = motion
-    s.hit(140, "THE DROP CARRIES ON: fans from both corners, red, gold and violet, tumbling",
+    s.flare(140, "Sunset: a red and gold fan", m.fan_scan(RED, GOLD, 0)[:4] + m.lattice(RED, GOLD, 0)[:4])
+    s.pic(140, 3, "THE DROP CARRIES ON: fans from both corners, red, gold and violet, tumbling",
           art.combine(m.corner_fans(2, ("red", "yellow")), m.corner_fans(2, ("purple", "yellow"), 0.5, bottom=False)), {7: 190})
-    s.lit(140, "The girl: the lattice chase, red and gold", m.lattice(RED, GOLD, 0)[:6], 2, beat=3)
     looks = [
         (lambda c: P("person", 1, c, 250), {11: 60}, "a figure, waving", ("person",)),
         (lambda c: P("handbag", 1, c, 160, x=-150) + P("person", 0, c, 200, x=130), {11: 80}, "the figure and her handbag", ("handbag", "person")),

@@ -200,6 +200,52 @@ class DeafLink(unittest.TestCase):
             with self.assertRaises(TimeoutError):
                 asyncio.run(link.send(POWER_ON))
 
+    def test_unresponsive_reconnects_try_a_fresh_connection_then_discovery(self):
+        from unittest import mock
+        from lightelf import client as client_module
+
+        known_device = object()
+        routes = []
+        writes = []
+
+        class Client:
+            profile_name = "ff00"
+            ble = type("Ble", (), {"is_connected": True})()
+
+            def __init__(self, address, *, device, on_disconnect):
+                routes.append(device)
+                self.attempt = len(routes)
+
+            async def __aenter__(self): return self
+            async def __aexit__(self, *exc): pass
+
+            async def unlock(self):
+                if self.attempt in (2, 3):
+                    await asyncio.Future()
+                return type("Reply", (), {"device_type": 0})()
+
+            async def send(self, command): writes.append(command)
+
+        async def check():
+            link = live.BleLink("x")
+            link.sized = True
+            await link.open()
+            for _ in range(2):
+                started = asyncio.get_running_loop().time()
+                with self.assertRaises(TimeoutError):
+                    await link.open()
+                self.assertLess(asyncio.get_running_loop().time() - started, .15)
+                self.assertIsNone(link.client)
+            await link.open(power_on=False)
+            self.assertEqual(routes, [known_device, known_device, known_device, None])
+            self.assertEqual(writes, [POWER_ON, POWER_OFF])
+
+        with mock.patch.object(client_module, "LaserClient", Client), \
+                mock.patch.object(client_module, "known_device", return_value=known_device), \
+                mock.patch.object(live, "OPEN_TIMEOUT", .2), \
+                mock.patch.object(live, "RECONNECT_STATUS_TIMEOUT", .01):
+            asyncio.run(check())
+
 class RebootMidSong(unittest.TestCase):
     def test_the_projector_rebooting_mid_song_gets_the_song_look_back(self):
         """A power cut mid-song: the reconnect puts the song's current look back as a complete look, then the song

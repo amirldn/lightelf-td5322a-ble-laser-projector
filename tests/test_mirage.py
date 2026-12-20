@@ -42,8 +42,7 @@ TABLE = {s.role: s for s in mirage.slots(PAGE)[0]}
 LINES = ([f"a{k}" for k in range(8)] + [f"b{k}" for k in range(4)] + [f"c{k}" for k in range(4)] + [f"mc{k}" for k in range(8)] +
          [f"e{k}" for k in range(4)] + [f"tp{k}" for k in range(4)] + ["buy0", "buy1", "last"] + [f"g{k}" for k in range(8)])
 bar, BAR, BEAT = mirage.bar, mirage.BAR, mirage.BEAT
-DROPS = (104, 124, 140)                    # out of a blackout cue
-SLAMS = (24, 48)                           # a line is sung right up to them: the drop's own frame is dark first
+DROPS = (24, 48, 104, 124, 140)
 
 
 def colours(cue: show.Cue) -> set:
@@ -172,17 +171,14 @@ class Drops(unittest.TestCase):
         for n in DROPS:
             i = next(i for i, c in enumerate(SUNG) if abs(c.at - bar(n)) < 1e-6)
             drop, dark = SUNG[i], SUNG[i - 1]
-            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
-            self.assertGreaterEqual(drop.at - drop.seconds - dark.at, mirage.BLACKOUT - 0.05, f"bar {n}")
-
-    def test_the_drops_a_line_runs_up_to_come_out_of_a_frame_that_is_dark_first(self):
-        for n in SLAMS:
-            drop = next(c for c in SUNG if c.kind == show.FRAME and abs(c.at - bar(n)) < 0.02)
-            dark = next(i for i, p in enumerate(drop.points) if p[2]) - 1
-            self.assertGreaterEqual(dark / motion.WIRE, 0.3, f"bar {n}")
+            self.assertEqual(dark.kind, show.BLACKOUT)
+            self.assertAlmostEqual(drop.at - dark.at, mirage.BLACKOUT)
+            self.assertTrue(show.is_program(drop))
+            self.assertGreaterEqual(len(drop.scenes), 4)
+            self.assertGreaterEqual(SUNG[i + 1].send_start - drop.at, BEAT - .02)
 
     def test_the_motif_comes_back_on_every_drop_and_bigger_each_time(self):
-        hits = [at(SUNG, n)[0] for n in (24, 48, 104, 124)]
+        hits = [at(SUNG, n + 1)[0] for n in (24, 48, 104, 124)]
         for cue in hits:
             self.assertIn("mirage sun", cue.names, cue.label)
         self.assertEqual([len(colours(c)) for c in hits][-1], 6)               # the whole rainbow, at last

@@ -172,21 +172,29 @@ class Moves(unittest.TestCase):
 
 
 class Drops(unittest.TestCase):
-    def test_a_blackout_precedes_every_drop(self):
-        """About three quarters of a second, as in the reel; shorter where the hook is sung into the drop, so
-        the held last word keeps the wall until the last moment."""
-        for n in delilah.DROPS:
-            i = next(i for i, c in enumerate(OURS) if abs(c.at - delilah.bar(n)) < 1e-6)
-            drop, dark = OURS[i], OURS[i - 1]
-            self.assertEqual((dark.kind, drop.kind), (show.BLACKOUT, show.FRAME), f"bar {n}")
-            want = delilah.HOOK_BLACKOUT if n in delilah.HOOKED else delilah.BLACKOUT
-            self.assertAlmostEqual(drop.at - drop.seconds - dark.at, want, delta=0.05, msg=f"bar {n}")
+    def test_the_first_beam_lands_on_each_drop_after_black(self):
+        for cues in (OURS, SUNG):
+            for n in delilah.DROPS:
+                at = delilah.bar(n)
+                i = next(i for i, c in enumerate(cues) if c.label == f"blackout before bar {n}")
+                dark, drop = cues[i:i + 2]
+                self.assertEqual(dark.kind, show.BLACKOUT)
+                if n in delilah.HOOKED:
+                    self.assertAlmostEqual(at - dark.at, delilah.HOOK_BLACKOUT)
+                    self.assertEqual(drop.kind, show.FRAME)
+                    self.assertTrue(drop.points[1][2])
+                    self.assertAlmostEqual(drop.at - drop.seconds * (1 - 2 / len(drop.points)), at)
+                else:
+                    self.assertAlmostEqual(at - dark.at, delilah.BLACKOUT)
+                    self.assertTrue(show.is_program(drop))
+                    self.assertAlmostEqual(drop.at, at)
 
-    def test_the_drop_out_of_the_gasp_is_dark_first_and_whole_on_the_downbeat(self):
-        drop = next(c for c in OURS if c.kind == show.FRAME and abs(c.at - delilah.bar(59)) < 0.02)
+    def test_the_drop_out_of_the_gasp_starts_its_first_post_on_the_kick(self):
+        drop = next(c for c in OURS if c.label.startswith("DROP 3:"))
         dark = next(i for i, p in enumerate(drop.points) if p[2]) - 1
-        self.assertGreaterEqual(dark / motion.WIRE, 0.08)
-        self.assertGreaterEqual(len(drop.points) - dark, 18)             # nine posts
+        self.assertGreaterEqual(dark / motion.WIRE, 0.30)
+        self.assertEqual(len(drop.points) - dark, 18)
+        self.assertAlmostEqual(drop.at - drop.seconds * 16 / len(drop.points), delilah.bar(59))
 
     def test_the_hook_lands_on_the_vocal(self):
         """Before drop one the singer starts the hook on the downbeat of bar 18 and sings its last word on the

@@ -79,7 +79,7 @@ practice that no page we read documents.
     → "10:00" and "5:00" markers; the party title opens the last three minutes; the ring closes step by step.
 18. **Midnight is a stacked hit.** At zero the numerals light, confetti drops and fireworks start together, then
     familiar music. (Same source.)
-    → Half a second of black → a white star → every colour → HAPPY NEW YEAR → rainbow rings → gold 2027, inside 20 s.
+    → Half a second of black → a spinning rainbow wheel → one white accent → a spiral → HAPPY NEW YEAR → fireworks and 2027, inside 20 s.
 19. **Seed the evening.** Sydney runs a 9 pm show and timed light segments before the midnight show.
     (Sydney NYE.) → Hours-to-go anchors, plus short "ring" stings on the hour that preview the motif.
 20. **Fireworks grammar: opening, body, false finale, grand finale**, in single-colour sections with pauses, the

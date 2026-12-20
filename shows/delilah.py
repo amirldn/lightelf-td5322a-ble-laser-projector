@@ -24,7 +24,7 @@ This is the third version, and it is led by pictures (the second, led by text, i
     hand; heart, speaker, sun; box, door, sun), camera moves (an orbit round the cage, a flight down a tunnel, the
     pull back to the floor), a crouch before the jump, and a word that bursts into sparks.
   * The beams are the reel's (shows/motion.py): nothing holds still, a new configuration every half bar to a bar
-    in the drops, risers that accelerate into about 0.72 s of black and the densest look on the downbeat. The
+    in the drops, risers that accelerate into black and the first stroke or fan on the downbeat. The
     hook before a drop lands as it is sung (its first words as the singer starts, the last on its word) and the
     blackout there is the short one.
 
@@ -66,8 +66,8 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (99, "tension"), (107, "THE drop"), (121, "break"), (123, "last push"), (131, "outro")]
 DROPS = (19, 27, 43, 107, 123)              # bars whose downbeat lands out of a blackout cue
 HOOKED = (19, 43, 107)                      # the drops the hook is sung into
-BLACKOUT = 0.72                             # seconds of dark before a drop (the reel: 0.70-0.74)
-HOOK_BLACKOUT = 0.36                        # before a drop the hook is sung into: its last word lands two beats
+BLACKOUT = 1.05                             # room to load a fan sweep in the dark
+HOOK_BLACKOUT = 0.54                        # before a drop the hook is sung into: its last word lands two beats
                                             # before the drop and is held, so it keeps the wall until the last moment
 
 HOOK = "PULL ME OUT OF THIS"
@@ -214,10 +214,29 @@ class Score(motion.Score):
         roles = tuple(role) if isinstance(role, (list, tuple)) else (role,) * len(parts)
         return self.picture(label, timed, motion_, text=text, role=roles[0], roles=roles, names=tuple(names))
 
+    def first_stroke(self, n: int, label: str, beams, motion_) -> None:
+        """Leave the hook or gasp in place. Start the first diameter or post on the kick."""
+        if n in HOOKED:
+            self.dark(bar(n) - HOOK_BLACKOUT, f"blackout before bar {n}")
+            points = beams
+        else:
+            # After the gasp there is only room to blank inside the frame.
+            points = motion.rest(round(0.32 * WIRE), beams) + beams
+        cue = show.encode(show.frame(bar(n), label, points, motion_))
+        # The first line is visible at point two. The remaining lines draw after the kick.
+        cue.at += cue.seconds * (len(beams) - 2) / len(points)
+        self._add(cue, text=None)
+
+    def fan_hit(self, n: int, label: str, specs) -> None:
+        self.dark(bar(n) - BLACKOUT, f"blackout before bar {n}")
+        self.beams(n, label, specs[:6], 3)
+
     def after(self, n: int, label: str, specs: list[tuple]) -> None:
         """The bar after a drawn look at bar n: its pattern lands a beat early (a Program list needs three
         beats after a frame), its last beat first as a pickup, so its accents still fall on bar n + 1's beats."""
-        self.beams(n, label, motion.pickup(specs)[:16], 5, beat=3)
+        # Allow the spokes and posts to finish drawing before sending the chase.
+        steps = 8 if n == 59 else 12 if n in HOOKED else 16
+        self.beams(n, label, motion.pickup(specs)[:steps], 5, beat=3)
 
     def bar_of(self, n: int, label: str, first, second, motions, then: str | None = None, specs: list[tuple] | None = None,
                names=(), role=None, text: str | None = None, stage: tuple | None = ("blue", "white")) -> None:
@@ -314,7 +333,7 @@ def _intro(s: Score) -> None:
 def _drop1(s: Score) -> None:
     m = motion
     cw = ("white", "cyan")
-    s.drop(19, "DROP 1: a sixteen-beam star, spinning and pumping", m.radial(16, ("white", "cyan")), {6: 215, 5: 110}, blackout=HOOK_BLACKOUT)
+    s.first_stroke(19, "DROP 1: a spinning eight-beam star", m.radial(8, ("white", "cyan")), {6: 215})
     s.after(19, "Drop 1: the star strobes at a third of a beat", m.star_strobe(WHITE, BLUE, 0))
     s.beams(21, "Drop 1: the lattice chase", m.lattice(BLUE, WHITE, 0))
     s.bar_of(22, "Drop 1: pulled out: head and arms out of the hole, on the rope / up to the waist",
@@ -325,7 +344,7 @@ def _drop1(s: Score) -> None:
     out = word("OUT", "ice", 34, 150, 150, x=205, y=-20)
     s.pic("Hook 3: clear of the hole, kicking, 'OUT' beside it, turning like a coin (Futural, ice)", [(26, 0, P("rescue", 2, cw, 280, x=-110) + out)],
           {8: 200}, role="hook 3", names=("rescue",), text="OUT")
-    s.drop(27, "DROP 1 again: fans from both corners cross, tumbling", m.corner_fans(4, ("blue", "cyan", "white")), {7: 190})
+    s.fan_hit(27, "DROP 1 again: a blue and cyan fan swings across the floor", m.fan_scan(BLUE, CYAN, 0))
     s.after(27, "Drop 1: lattice, a new cut", m.lattice(BLUE, WHITE, 2))
     s.beams(29, "Drop 1: curtains of beams scanning", busy(m.curtain(BLUE, WHITE, 0), "flip"))
     s.bar_of(30, "Drop 1: high above the hole on the rope / free: arms thrown wide, rays round it",
@@ -409,7 +428,7 @@ def _refrain(s: Score) -> None:
 def _drop2(s: Score) -> None:
     m = motion
     vp = ("purple", "white")
-    s.drop(43, "DROP 2: violet joins: a magenta and violet star", m.radial(16, ("purple", "red", "purple", "blue")), {6: 150, 5: 110}, blackout=HOOK_BLACKOUT)
+    s.first_stroke(43, "DROP 2: violet joins: a violet, red and blue star", m.radial(8, ("purple", "red", "purple", "blue")), {6: 150})
     s.after(43, "Drop 2: the scissor opens and closes", busy(m.scissor(VIOLET, BLUE, 0)))
     s.beams(45, "Drop 2: octagons rushing at you", busy(m.gate_rush(BLUE, VIOLET, 0), "twist"))
     # the metamorphosis: a heart opens into a speaker's cone, which bursts into a sun; a spin and a pump hide the swaps
@@ -463,7 +482,7 @@ def _riser(s: Score) -> None:
 def _drop3(s: Score) -> None:
     m = motion
     rw = ("red", "white")
-    s.slam(59, "DROP 3: red and magenta curtains of beams", art.combine(
+    s.first_stroke(59, "DROP 3: red and magenta curtains of beams", art.combine(
         m.posts((-320, -240, -160, 160, 240, 320), "red"), m.posts((-80, 0, 80), "purple")), {8: 215})
     s.after(59, "Drop 3: red curtains scanning", busy(m.curtain(RED, WHITE, 1), "flip"))
     s.beams(61, "Drop 3: pinwheels flat out", busy(m.pinwheel(MAGENTA, WHITE, 0)))
@@ -606,7 +625,7 @@ def _the_drop(s: Score) -> None:
     m, r = motion, motion.rainbow
     R = lambda name, k, size, **how: P(name, k, SIX, size, each=True, **how)
     RF = lambda pose, size, **how: F(pose, SIX, size, each=True, **how)
-    s.drop(107, "THE DROP: the whole rainbow at last: a sixteen-beam star", m.radial(16, SIX + ("white", "cyan")), {6: 225, 5: 110}, blackout=HOOK_BLACKOUT)
+    s.first_stroke(107, "THE DROP: the whole rainbow at last: a twelve-beam star", m.radial(12, SIX + ("white", "cyan")), {6: 225})
     s.after(107, "The drop: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8])
     s.beams(109, "The drop: the rainbow star strobes", r(m.star_strobe, 0))
     s.bar_of(110, "The drop: the jump, in every colour / it lands dancing",
@@ -633,8 +652,7 @@ def _the_drop(s: Score) -> None:
 def _last_push(s: Score) -> None:
     m, r = motion, motion.rainbow
     R = lambda name, k, size, **how: P(name, k, SIX, size, each=True, **how)
-    s.drop(123, "LAST PUSH: gold and red fans from every corner", art.combine(
-        m.corner_fans(3, ("yellow", "red")), m.corner_fans(2, ("red", "yellow"), 0.5, bottom=False)), {7: 200})
+    s.fan_hit(123, "LAST PUSH: gold and red wedges open into a star", m.fan_scan(GOLD, RED, 2))
     s.after(123, "Last push: the lattice chase, red and gold", m.lattice(RED, GOLD, 0))
     s.beams(125, "Last push: gold curtains", busy(m.curtain(GOLD, WHITE, 1), "flip"))
     s.bar_of(126, "Last push: free: arms wide under the sun / birds across an open sky",

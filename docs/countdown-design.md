@@ -12,86 +12,108 @@ shows every cue in order).
 .venv/bin/python -u -m tools.countdown --send --address <id>                  # the real thing (next local 00:00:00)
 ```
 
-## Version 3: the reel
+## Version 8 · Eagle Rock
 
-The reference is a 47-second studio beam show cut to a track, in haze: one cyan beam out of the dark, dense mirrored
-lattices of blue beams, one burst of colour, a hard blackout, a radial star from a single point, then a "wall
-show" in which a logo sits still while beams frame it. Its energy comes from six things. This is where each one
-went (the looks live in `shows/reel.py`, so the all-night set can use them too):
+The [night runner](night-runbook.md) owns playback. Standalone countdown commands only send the visuals.
+The clock below uses the Mac's local time on New Year's Eve.
 
-| The reel | Here |
+| Time | What happens |
 |---|---|
-| **Locked to the beat** | There is no soundtrack at midnight (the DJ plays whatever), so the show keeps its own **120 BPM pulse**: a beat is 0.5 s, a countdown second is two beats, a bar is 2 s. From T-5:00 every beam look is a Program list that the projector steps by its own clock, one scene a beat (0.5 s) or two (0.2 + 0.3 s; the firmware counts in tenths). A new list lands on a bar every 8 s, which also re-syncs it. Drawn cues (digits, words, the wall show) land on the same grid. |
-| **Restraint: blue, with colour as an event** | Until midnight there is only blue, cyan, white and violet: 14 minutes, tested (`tests/test_countdown.py`). No built-in effects before midnight either (they bring their own rainbow). The first other colour is the 16-beam star at T+0:01. |
-| **One beam multiplies** | T-4:36: one blue sheet, turning a notch a beat. Every 8 s it multiplies: 2 (an X that scissors), 3, 5, 8, 16. The same idea carries the count: the gate round the digits gains a beam every two seconds. |
-| **Mirrored lattices** | One laser head cannot cross beams from several origins, so three stand-ins: two fans drawn from the bottom corners that cross on the wall (`lattice_frame`, 16 points, flipping); finger beams alternating upright / X / lying down / cross on the eighths (`weave`); the X that opens and closes (`scissor`). Every drawn beam frame is mirror-symmetric. |
-| **Hard blackout, then a star from one point** | Twice. At midnight: "1", **half a second of black**, then a white 8-beam star exactly on 00:00:00 (8 points, 0.13 s on the wire). At T+0:52: two seconds of black, then a star that grows from a point inside one beat and clicks round on the beat. |
-| **The wall show: a logo framed by beams** | The A-Knot stays in the middle and its framing changes every two bars (4 s): one violet beam, beams from both bottom corners, a wavy violet outline, an X behind curtains, a ring between posts, two parabolas, and last a curtain of every colour that turns blue. Part one before midnight (T-0:54, four framings), all of it after (T+0:58). The mark is sent first in each frame, so it appears and the beams join it. |
+| 23:50 | The first marker leads into EPILEPSY WARNING with a small pair of eyes that blink once. Minute markers, cool haze and the party signature follow. |
+| 23:54:33 | The hand sweeps round in four accelerating steps, tracing a blue clock rim. |
+| 23:55 | One beam becomes sixteen, then a loom, a lattice and a tunnel. |
+| 23:57 | The clock rises above the opening skyline, followed by the outgoing year. |
+| 23:58 | Repeat the warning for the two-minute start, then the chip clock, lightning, ticking dial and party seal. |
+| 23:58:36 | Large 2026! clears for a small italic *not for long* at 23:58:39.50. |
+| 23:58:40.48 | The five-second Spotify fade starts on the wired 60 ms setting. |
+| 23:58:45.54 | GATHER ROUND. lands at the start of 15 seconds of silence. |
+| 23:58:49.34 | NYE COUNTDOWN appears, followed by SHOW INCOMING. at 23:58:53.14. |
+| 23:58:57 | Three seconds of darkness lead to the 1:00 marker. |
+| 23:59:00.54 | The recording starts. The minute clock ticks through 0:59, 0:58 and 0:57. |
+| 23:59:03.70 | The chopped vocal assembles the mark. A house lights up on the home line. |
+| 23:59:30 | 30, 29, 28 in the same thin blue ring, one per second. The frame closes around the A-Knot. |
+| 23:59:40 | The question, blackout, then ten digits. The last three grow and hold still. |
+| 00:00 | Out of 0.56 s of darkness, a spinning seven-colour wheel hits the kick. A single white sunburst from +0.3 to +0.4 s gives way to colour, spokes and a spiral. The next three bars open and contract before HAPPY NEW YEAR. |
+| 00:00:16 | YOU MADE IT ANOTHER YEAR, then ALHUMDILLAH in gold. Two vocal accents answer the speedometer in the verse. |
+| 00:00:33.46 | Red and gold ignition, a rocket, a crescent moon and the A012 calendar countdown. |
+| 00:00:43.19 | Ten dancers in two staggered rows, then DANCE! |
+| 00:00:49.44 | THE REAL FIREWORKS / ARE BEHIND YOU! A yellow U-turn gives the direction. Leave the wall to a blue horizon and two drifting ribbons. |
+| 00:01:06.53 | Two hearts meet above HELLO. GO HUG YOUR MATES follows. |
+| 00:01:17.59 | Violet flare, iris, IT'S THE NEW YEAR! and YEAH BOI, then a beam vortex. |
+| 00:01:30.94 | OI! BACK HERE, the A046 hexagon tunnel, YOUR TURN... and darkness before the audience response. |
+| 00:01:41.17 | The audience prompt holds still for five clear seconds before MEOW starts drawing. |
+| 00:02:01.73 | Rainbow A-Knot, a gold volley and two shells above the skyline. |
+| 00:02:21.69 | The crowd jumps before WOOOO. The repeated sample cues a cube, a hexagon tunnel and a spiral before the palm chip flips to 2027. |
+| 00:02:56.29 | Credits with the Claude spark, centred official lettering and ChatGPT blossom. |
+| 00:03:13.04 | Two small cards carry the anonymous parenthetical credit across the sparse drum break. |
+| 00:03:22.35 | Gold pinwheel, rainbow chase and gate. |
+| 00:03:26.69 | Six personal thank-you cards include the prep pair, DJs, two decks and a red heart. |
+| 00:03:46.29 | BIG THANKS TO introduces the funding credit. |
+| 00:03:49.64 | The funder's name sits below the blue logo for 4.35 seconds, followed by FOR FUNDING THE PARTY at 00:03:53.99. |
+| 00:03:57.19 | A pair of green eyes appears above AND ALL OF YOU. |
+| 00:04:00.54 | A roaring lion and a small FOR sit above SAFARI in gold block capitals. |
+| 00:04:03.90 | A pair of paw prints tops OUTFIT EFFORT. |
+| 00:04:07.29 | The full party title and mark return. |
+| 00:04:10.85 | THANKS FOR CELEBRATING HERE stays up through the last notes. |
+| 00:04:16.77 | The wall goes dark as the recording ends. Leave ten seconds of silence. |
+| 00:04:23 | The visuals unlock. The rehearsal sends power-off here and stays open for the music. |
+| 00:04:26.77 | Spotify starts Firefly by Mura Masa and Nao in the NYE ’26 playlist with a three-second fade-in. |
 
-### The arc
+The live take's first kick is at 59.460 s. Other returns fall at 92.92, 137.05, 181.19 and
+261.81 s in the file. The repeated vocal phrases at 117.74, 123.26 and 128.78 s were matched
+by waveform correlation. The speed loop repeats at 214.53, 217.29 and 220.05 s before doubling.
+The complete event title comes from `PARTY_NAME`. The final card thanks the audience.
+For the six personal cards set `NYE_THANKS = (("PREP A", "PREP B"), ("DJ A", "DJ B"), "GUEST")`
+in the ignored `shows/settings_local.py`. Append 🐍 to the first prep name to draw a coiled snake beside it.
+An optional fourth entry gives the funder's name. The show draws `logos/funder.svg` in blue above it
+when available. BIG THANKS TO replaces the standalone heart. Leave at least three clear seconds
+for the name before the next transmission.
+Use short first names and check that the next send starts at
+least two seconds after each card lands. The previews and local cue logs include the names.
+With `NYE_THANKS = None` the longer fireworks encore fills the same time.
+The schedule above includes `NYE_SAFARI = True` in local settings. This moves fireworks, the year
+and the last two haze effects earlier to give the illustrated audience thanks three readable cards.
+The final party title and playlist return stay on the same clock in either version.
+Private vocal fragments use the `brake` and `gear` keys in `NYE_CAPTIONS` in `shows/settings_local.py`.
+Without captions, the speedometer carries those two beats.
+The private logos are `logos/claude/claude-spark.svg`, `logos/claude/claude-wordmark.svg`
+and `logos/chatgpt/blossom.svg`, a laser outline traced from the Mac app icon.
 
-**23:50:00 → 00:03:52**, 130 cues. Tightest slack 0.10 s (the half-second of black before midnight).
+The [Times Square schedule](https://www.timessquarenyc.org/nye/nye-live) inspired the visible final
+minute and two waves of celebration. [Ed Warren on the Madison Square Garden rave](https://edm.com/interviews/skrillex-fred-again-four-tet-msg-rave-how-ed-warren-designed-lighting-lasers/)
+inspired the single-colour sheet and a different reveal on each drop.
 
-| Time | Section | What you see | Reel idea / why |
-|---|---|---|---|
-| T-10:00 | **The Gathering** (kept from v2) | dark, "10:00"; one blue line held still, swelling, rising; one cyan ring, breathing, a tunnel, orbiting; eyes in the dark (now moonlit: cyan and white), a flock, a whirlwind; the party name round a ring; a spiral | One beam out of the dark. One shape and one colour at a time (B10, C13). Nothing keeps time yet. |
-| T-5:00 | **The pulse** | "5:00"; twelve markers tick once a second; **one beam** turns a notch a beat; it multiplies 2, 3, 5, 8, 16; the woven lattice; the corner lattice, then denser and faster; tunnel flight at two rings a beat; the tunnel collapses | One → many → lattice, on the beat. The half-time tick hands the room the tempo before anything moves to it. |
-| T-3:04 | **Act I: Goodbye 2026** | six seconds of dark; the **party title** traces in; 2026, slow coin; the A-Knot in ice colours; GOODBYE; a curtain of vertical beams; finger beams breathing on the beat; a wavy violet ring | Pictures after beams (C14: cut between the modes). Still cool colours only. |
-| T-2:00 | **Act II: The clock wakes up** | "2:00" (lands on 23:58:00); octagon gates and then rings on the **eighths**; the clock at 11:59; TIME FLIES; an eight-beam star punching on every beat; lightning; 6 s dark | The pulse doubles. |
-| T-1:00 | **Act III: The mark** | the A-Knot traces in from black (23:59:00), then **beams find it**: one violet beam, both corners, an X behind curtains, a ring between posts; 2026 melts (violet); "30" in a ring; **the ring closes faster and faster** | Wall show, part one. Then the one legible motion towards zero (D17). |
-| T-0:20 | **ARE YOU READY?** | dark; **ARE** / **YOU** / **READY?** one word a second, each between more sheets of light (1, 2, 3 pairs: in haze a floor and a ceiling closing in); all of it shaking; 2 s blackout | Kept, with beams. One → many again. |
-| T-0:10 | **The count** | 10 … 4 stand in a **gate of beams** rising from the bottom corners: 2, 2, 4, 4, 6, 6, 8 beams, still at 10 and trembling harder each second (one motion, rising); **3-2-1** alone, still, growing | Symmetry, multiplication, then stillness before the hit (B12). No red: it is still held back. |
-| T-0:00.54 | **Black** | nothing | Blackout before the hit (D22). |
-| T+0:00 | **Midnight** | a **white star from one point**; at +1 s a 16-beam star **in every colour**, turning; at +3 s HAPPY NEW YEAR (a slow wave, so it reads at once; the old coin flip showed it mirrored half the time); at +8 s starbursts on every bar with rainbow rings on the beats; gold 2027 | Radial star; colour as the event (A4, D18). |
-| T+0:20 | **The lattice, in colour** | gold and red shells; then the looks of the last five minutes on the same pulse in every colour: the cross (a colour a beat), the fan thrown over on every beat, stars on the eighths | The reprise (A6): the audience has already learned these shapes in blue. |
-| T+0:52 | **The Wall Show** | **hard blackout** (2 s); a white star explodes from a point; the A-Knot alone; six framings, one every two bars; **the party name one word per beat**, then whole; the mark in a curtain of every colour; finger beams in every colour, then blue; the white finish | The reel's second half. |
-| T+2:04 | **False finale → finale** (kept exactly) | dark, end card (A-Knot + 2027), dark; surprise starburst, giant burst, pinwheel, lightning, HAPPY NEW YEAR wave, **rainbow 2027 chaos spin**, the mark in every colour over 2027 | The arc the host liked. |
-| T+3:11 | **Credits** (kept) | *this laser show* / *was brought to you by*; a drum-roll of dark; the Claude spark appears, grows, spins in, bounces; its name, now **in beams from both corners** like the mark before it; a bow; a small spark over *Happy New Year* | Uses `logos/claude/claude-spark.svg` and `claude-wordmark.svg` if present (press-kit art, gitignored, never published); a drawn spark and a serif name otherwise. Frames stay near 100 points so they sit solid. |
-| T+3:40 | **Last look, run-on** | the A-Knot in every colour, slow coin; sparkles built-in | The night's `new_year` phase then opens with the `fireworks_show` scene. |
+### Preview and verification
 
-**Motifs:** the ring (hour stings → T-8:20 → the iris at T-0:26 → rainbow rings after midnight); the line that
-becomes a lattice; the A-Knot (ice at T-2:42, framed at T-0:54, framed again at T+0:58, every colour at T+3:01);
-2026 → 2027; the name (round a ring, the title, one word per beat); lightning (T-1:12, T+2:34).
+```bash
+.venv/bin/python -m tools.render_video --countdown-audio --from -600 --until 263 --fps 12 --out renders/Midnight-2027.mp4 --cues-json renders/Midnight-2027.json
+.venv/bin/python -m tools.render_video --countdown-audio --haze --from -74.46 --until -49.45 --fps 12 --out renders/NYE-invitation.mp4
+.venv/bin/python -m tools.render_video --countdown-audio --haze --from -60 --until 263 --fps 12 --out renders/Eagle-Rock-Live-Haze.mp4
+.venv/bin/python -m unittest tests.test_countdown tests.test_nye_audio tests.test_live
+```
 
-### How the pulse is sent
+The full preview has silence where the party playlist runs. Midnight is at 10:00 in that video and
+1:00 in the haze version. The preview models the completed frames. The projector can start tracing a
+drawing while the data is arriving. Haze density and firmware animation speed are approximations.
 
-- `choreo.locked()` builds a list of up to 16 beat steps and rotates it, because a list starts at its second
-  scene. Sixteen beats are 8 s, so a list never has to loop before the next one lands.
-- `show.chain()` drops the mode switch from a Program list that follows another one. The list then takes effect
-  the moment it lands and costs 0.45 s instead of 0.94 s. A list after a frame or a blackout needs about 1.3 s.
-  `show.standalone()` puts the switch back when a show starts part-way through or a look is re-sent after a
-  reconnect.
-- The projector steps the list by its own clock, so within 8 s the beats are as exact as that clock; the Mac
-  only decides when each list starts.
-- Only white (0), violet (32) and blue (48) are used as Program colours before midnight: they are the ones
-  verified on this unit.
+Keep direct and reflected beams out of guest areas. Check the entire scan envelope, including moving
+effects and the projector startup sequence, and rehearse the emergency stop before admitting guests.
+See [HSE guidance](https://www.hse.gov.uk/pubns/indg224.htm).
 
-## What the research says (and how the show uses it)
+### Timing on the projector
 
-The principles are in [show-craft.md](show-craft.md). The ones that shape this block:
-
-1. **Hold something back.** [Chauvet](https://chauvetprofessional.com/tech-talk-no-effect-before-its-time/)
-   → Colour, built-in effects and anything firework-like wait for midnight.
-2. **Blackout → hit → expand.** [Starshine](https://www.starshinelights.com/blogs/news/laser-lighting-show-epic-guide)
-   → 2 s of dark before "10", half a second before zero; the star, then colour, then words.
-3. **Breathers after peaks; darkness is a design element.** [Ticket Fairy](https://www.ticketfairy.com/blog/kinetic-festival-lighting-without-chaos-movement-cues-for-drops), [Learn Stage Lighting](https://learnstagelighting.com/blog/how-do-you-make-lasers-look-great%2F)
-   → Eighteen blackout cues, each placed; pictures between the beam sections.
-4. **A colour story, not a rainbow.** [Starshine](https://www.starshinelights.com/blogs/news/laser-shows-guide)
-   → Cool until midnight, everything after, blue again to close the wall show.
-5. **Lock the countdown to real time.** [GLA FOI](https://www.london.gov.uk/who-we-are/governance-and-spending/sharing-our-information/foi-disclosure-log/foi-new-years-eve-2023-24-jan-2024-0), [Times Square Ball](https://www.wikipedia.org/wiki/Ball_drop)
-   → Every cue is scheduled to *finish* sending on its beat, and the engine refuses overlaps.
-6. **False finale.** [NRPA](https://nrpa.org/parks-recreation-magazine/2019/december/anatomy-of-a-great-fireworks-display)
-   → T+2:04: dark, a quiet end card, dark, then the surprise starburst.
-7. **Anticipation, then snap; keep type readable.** [Linearity](https://www.linearity.io/blog/kinetic-typography/)
-   → 3-2-1 stop moving. Words that must be read at once are never coin-flipped.
+The Mac schedules each transmission to finish on its cue. Program lists step on the projector in
+tenths of a second. Song patterns round each boundary and restart every one or two bars. A list starts at
+its second scene. Chained lists skip the redundant mode switch. The countdown uses only the Line
+family for native effects to avoid family title cards. Before midnight the palette stays white, blue,
+cyan and violet.
 
 ## Engineering notes / unknowns
 
-- **One cue at a time.** No streaming. The client enforces a 0.3 s gap and the engine adds ≥0.05 s on top. The busiest stretch is the final ten seconds: one frame of at most 40 points per second (≥0.3 s spare each), then "1", the blackout and the star inside one second with 0.10 s and 0.12 s spare. This is the part to rehearse first (`--from -15 --until 12`). If the star ever lands late, delete the `blackout(-0.54, …)` line in `_count()`: the star then follows "1" with 0.57 s spare.
-- **Frames after built-ins.** The schedule assumes a draw frame replaces a running built-in effect. A draw sent after the projector reported animation mode did display on 2026-12-17. If a frame ever fails to show after a built-in, run with `--draw-mode-switch`. That sends the app's draw-mode command first; it still fits the timeline, but it may briefly flash the previous drawn frame.
+- **The midnight switch.** Load the five-scene list while the last 2 is on the wall. At T−1.588 s the upload begins. The 1 lands at T−1, the blank frame at T−0.56 and the Program switch at zero. This leaves 68 ms beyond the 300 ms inter-command gap for the final switch. The first played scene is slot two. The last spiral has a long hold so the accent cannot immediately repeat if the next cue is late. A missed preload or disconnect requires a complete list and switch, which can delay or skip the hit. Verify this split send and the actual first light on the projector before relying on it.
+- **Frames after built-ins.** Keep the default direct transition for this score. A draw sent after the projector reported animation mode did display on 2026-12-17. The optional `--draw-mode-switch` adds an extra command that overruns several cues, including the first greeting.
 - **Motion values are educated guesses.** The cnf indices are documented, but exact speeds (150 vs 230), how warp and scroll look, and how the combos (tumble, chaos) look have not been seen on this unit. Check them in rehearsal and adjust the dicts in `shows/nye_countdown.py`.
-- **Zero cue.** A drawn frame of 8 points (four diameters), not a built-in: it is on the wall 0.13 s after its first byte, and it lands on the beat. A frame draws while it arrives, so the star is complete at 00:00:00.00.
-- **Unseen on this unit.** The beat-locked lists reuse channels that are webcam-verified (rotate 0–64, size, colour, the graphic), but these exact sequences have not been filmed. Check first: that a chained list really starts at its second scene on arrival (the downbeat should be the white step); the finger-beam row (lines 18) at rotate 32; the 2D rotation value 150 on the rainbow star; warp 60–220 on the digit gates.
+- **Rehearsal checks.** Watch for any colour during 2, 1 or the blackout. The local simulation models a Program change at command completion. Measure actual motion, brightness and timing against the recording on a supervised wall test. A012, A046 and the cube use still photographs in the simulation.
 - **Connection.** The tool connects 45 s before the first cue (`--connect-lead`) and keeps the link open. If it drops, it reconnects and continues with the next cue that can still land on time. On a mid-show restart it re-sends the current look first if there is time.
 
 ## History
@@ -102,6 +124,6 @@ The principles are in [show-craft.md](show-craft.md). The ones that shape this b
   (family title cards: see [FINDINGS.md](FINDINGS.md)).
 * **v2:** fourteen minutes; The Gathering for haze (line, ring, eyes, the name), ARE YOU READY, four firework
   volleys, the credits.
-* **v3 (this one):** the reel. The pulse, the cool palette before midnight, beams that multiply, the half-second
+* **v3:** the reel. The pulse, the cool palette before midnight, beams that multiply, the half-second
   of black before zero, the wall show. The Gathering, the false finale, the finale and the credits are kept; the
   volleys of drawn fireworks, the warm Act I and the "ten digits, ten looks" count are gone.

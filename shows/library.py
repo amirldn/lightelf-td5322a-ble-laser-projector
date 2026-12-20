@@ -550,7 +550,7 @@ LOGO_LOOKS = {  # name -> (make(ask), motion, energy, tags, note, sample text)
     "party_ticker": (lambda q: brand.party_ticker(_pair(q.palette)[0]), "ticker", 3, {"party", "type"}, "the party name as a ticker", None),
     "name_ring": (lambda q: brand.name_ring("white", _pair(q.palette)[0]), "coin_slow", 2, {"party", "type"}, "the party name round a ring, like a record label", None),
     "name_crawl": (lambda q: brand.name_crawl(), "wave", 2, {"party", "type"}, "the party name as a title crawl, rippling", None),
-    "name_echo": (lambda q: brand.name_echo(q.palette), "flip", 3, {"party", "type"}, "the first word three times: a poster", None),
+    "name_echo": (lambda q: brand.name_echo(q.palette), "flip", 3, {"party", "type"}, "the full party title in three bands of colour", None),
     "initial_badge": (lambda q: brand.initial_badge("white", _pair(q.palette)[0]), "zoom", 3, {"party", "type"}, "the party's initial in a hexagon", None),
     "ring_text": (lambda q: brand.ring_text(q.text, "white", fill=0.9), "coin_slow", 2, {"type"}, "any words bent round a ring", "HELLO 2027"),
 }

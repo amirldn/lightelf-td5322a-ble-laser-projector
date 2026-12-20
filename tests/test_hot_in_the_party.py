@@ -182,15 +182,16 @@ class Moves(unittest.TestCase):
 
 class Drops(unittest.TestCase):
     def test_every_drop_lands_out_of_the_dark(self):
-        """A blackout cue before the downbeat, or (where a riser runs right up to it) a frame that is dark first."""
-        for n in song.DROPS:
-            i = next(i for i, c in enumerate(SUNG) if c.kind == show.FRAME and abs(c.at - bar(n)) < 1e-6)
-            drop, before = SUNG[i], SUNG[i - 1]
-            if before.kind == show.BLACKOUT:
-                self.assertGreaterEqual(drop.at - drop.seconds - before.at, song.BLACKOUT - 0.05, f"bar {n}")
-            else:
-                dark = next(k for k, p in enumerate(drop.points) if p[2]) - 1
-                self.assertGreaterEqual(dark / motion.WIRE, 0.3, f"bar {n}")
+        for cues in (SUNG, OURS):
+            for n in song.DROPS:
+                i = next(i for i, c in enumerate(cues) if abs(c.at - bar(n)) < 1e-6)
+                drop, before = cues[i], cues[i - 1]
+                self.assertEqual(before.kind, show.BLACKOUT)
+                self.assertAlmostEqual(drop.at - before.at, 1.05)
+                self.assertTrue(show.is_program(drop))
+                self.assertEqual(len(drop.scenes), 4)
+                self.assertEqual(drop.scenes[1].channels["size"], 0)
+                self.assertGreaterEqual(cues[i + 1].send_start - drop.at, 0.35)
 
     def test_a_riser_runs_into_every_drop_that_follows_a_beat(self):
         for n in song.DROPS[1:]:                       # the intro has no beat: drop 1 comes out of the laugh and the dark
@@ -198,7 +199,8 @@ class Drops(unittest.TestCase):
             self.assertEqual(len(risers), 1, f"bar {n}")
 
     def test_the_flame_comes_back_on_every_drop_and_bigger_each_time(self):
-        hits = [next(c for c in at(SUNG, n) if c.kind == show.FRAME) for n in song.DROPS]
+        hits = [next(c for c in at(SUNG, n, beat) if c.kind == show.FRAME)
+                for n, beat in zip(song.DROPS, (8, 4, 8, 4))]
         for cue in hits:
             self.assertIn("flame", cue.names, cue.label)
             self.assertIn("knot", cue.names, cue.label)                                # the A-Knot in its heart
@@ -310,7 +312,7 @@ class Sung(unittest.TestCase):
 
     def test_every_phrase_gets_a_picture_while_it_is_sung(self):
         """With the lyrics page and without it: each phrase has a frame (or the projector's own animation) of its own
-        that is whole on its onset (the drops' flame a beat and a quarter before it, on the downbeat), and stays
+        that is whole on its onset (the drops' heat shimmer a beat and a quarter before it, on the downbeat), and stays
         within the phrase."""
         for cues, table in ((SUNG, TABLE), (OURS, {s.role: s for s in song.slots("")[0]})):
             for role in song.LINES:
@@ -331,7 +333,7 @@ class Sung(unittest.TestCase):
         def lands(role, cues=SUNG):
             return [(round((c.at - song.BAR0) / BEAT % 4, 2), tuple(c.names)) for c in cues if getattr(c, "role", None) == role]
         self.assertEqual(lands("o.0"), [(2.75, ("moon", "wave"))])
-        self.assertEqual(lands("a0.0")[0], (0.0, ("flame", "knot")))
+        self.assertEqual(lands("a0.0")[0], (0.0, ("heat_shimmer",)))
         self.assertEqual(lands("a1.0"), [(1.25, ("flame",))])
         self.assertEqual(lands("b0.1"), [(1.0, ("note",))])
         self.assertEqual(lands("h.4"), [(2.5, ("dancer",))])
