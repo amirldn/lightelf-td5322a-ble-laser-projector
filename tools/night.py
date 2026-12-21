@@ -41,6 +41,7 @@ from pathlib import Path
 
 from lightelf import live, sheet, show
 from shows import settings
+from tools.keybar import KeyBar
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "previews" / "night"
@@ -203,7 +204,7 @@ async def simulate(args, module, plan_class) -> None:
     start = offset_of(args.at) if args.at else plan_start(plan)
     clock = live.VirtualClock(start, midnight_epoch, speed=args.speed)
     link = live.SimLink(clock, connect_seconds=1.0)
-    runner = live.LiveRunner(plan, clock, link, log=lambda m: print(m, flush=True),
+    runner = live.LiveRunner(plan, clock, link, log=BAR.print,
                              draw_mode_switch=args.draw_mode_switch, music=music_layer(args, clock, print, module))
     print(f"SIMULATION at {args.speed:g}x from {args.at or 'the start'}: fake laser, nothing is sent.")
     start_operator_thread(asyncio.get_running_loop(), runner)
@@ -228,7 +229,7 @@ async def perform(args, module, plan_class) -> None:
     log_file = log_path.open("a", buffering=1)
 
     def log(message: str) -> None:
-        print(message, flush=True)
+        BAR.print(message)
         log_file.write(message + "\n")
 
     preroll = args.countdown_only and args.at and args.rehearse is None and not resume
@@ -295,6 +296,7 @@ async def perform(args, module, plan_class) -> None:
         await runner.link.close()
 
 
+BAR = KeyBar()          # the operator keys, pinned under the log
 CRASH: dict = {"started": time.monotonic()}   # perform() keeps here what a relaunch after a crash needs
 CRASHES_ENV = "LASER_NIGHT_CRASHES"
 CRASH_QUIET = 600.0     # running this long before a crash: count it as the first in a row again
@@ -343,7 +345,7 @@ def relaunch_after_crash(error: BaseException) -> None:
     was: the same midnight, panic still on if it was. It picks up at the right cue."""
     import traceback
 
-    log = CRASH.get("log", print)
+    log = CRASH.get("log", BAR.print)
     for line in traceback.format_exception(error):
         for part in line.rstrip().splitlines():
             log(part)
@@ -496,6 +498,8 @@ def main() -> None:
         relaunch_after_crash(error)
     except KeyboardInterrupt:
         print("\nStopped. The current look stays on the projector.")
+    finally:
+        BAR.close()
 
 
 if __name__ == "__main__":

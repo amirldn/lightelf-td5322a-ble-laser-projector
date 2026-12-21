@@ -158,7 +158,8 @@ Start the runner before 21:30 so it can connect and keep the projector off in st
 for the warning and a quiet opening. A late start joins the schedule in progress. The Spotify playlist can run
 all evening. Synced track visuals become eligible at 22:30. The runner keeps the Mac awake and logs to
 `logs/night-*.log`.
-Type `!` in the runner's Terminal and press Return for panic OFF. Use `r` to resume.
+Type `!` in the runner's Terminal and press Return for panic OFF. Use `r` to resume. The keys stay on
+screen under the log. If you clear the window, they come back with the next log line.
 
 The Art Matrix countdown is installed, enabled and set to UK time, verified on the panel on 19 December.
 It and the laser target **00:00 GMT on 1 January 2027**. Keep the Mac's time automatic and its time zone on
