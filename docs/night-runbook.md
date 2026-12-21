@@ -3,6 +3,21 @@
 What to check, how to start the night, and what to do when something goes wrong. Commands run from the repo
 folder in a Terminal window (macOS gives Bluetooth permission to the terminal app, so use the same one each time).
 
+## Song identity preflight
+
+After adding music or scored tracks, refresh the relevant Spotify playlist export with
+`.venv/bin/python -m tools.playlist fetch <playlist link>`, then run:
+
+```bash
+.venv/bin/python -m tools.playlist identities
+```
+
+This checks the live registry using simulated Mix-shortened tracks, including new/unmapped Spotify IDs and
+local-file metadata. It does not start Spotify, send lasers or change playback. Review any failures before the
+night. Keep remix/edit labels in the score's TITLE and the lead artist in ARTIST, and keep DURATION equal to
+its source audio's full length (not Spotify Mix's shortened ending). The runner registers matching IDs from
+exports automatically and logs unverified possible Mix trims when it falls back to exact title/artist matching.
+
 ## Latest audio measurement — 19 December 2026
 
 Spotify playing **Run — MPH, EV & Chris Lorenzo** through the Sony amplifier over a **1 m 3.5 mm-to-RCA cable**:
@@ -70,7 +85,14 @@ per line. The runner checks the exact recording against this list. Look for `pla
 If the snapshot is missing or playback fails, check Spotify and start Firefly manually if needed.
 The optional `--nye-audio spotify` tries the URI first with the file as backup.
 
-If Spotify cannot be read or paused, the runner logs a warning and avoids starting a second audio source.
+In local mode the Mac schedules the MP3 about 27 seconds before playback, ahead of the Spotify
+fade. Look for `local MP3 scheduled from 0.000s`. Spotify control is best effort. The runner waits
+for a confirmed pause and retries once. If the playlist is still audible, pause it on the phone.
+Spotify errors cannot cancel the scheduled file. A completed fade stays down on a pause failure
+until the end of the ten-second gap or shutdown. Check Firefly manually if Spotify was unavailable.
+If the device misses the scheduled start, the runner tries once to join at the elapsed position.
+A muted or unavailable Spotify app leaves the file at its own default gain. The Mac output
+volume stays unchanged.
 The countdown stays on time even without audio. A launch after the fade window leaves playback alone.
 The show is timed to 00:00 GMT on 1 January 2027. The target audible start is 23:59:00.540.
 Start the night runner well before 23:50. The setting by itself does not start a process.

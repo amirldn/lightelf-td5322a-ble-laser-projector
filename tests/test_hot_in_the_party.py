@@ -5,8 +5,10 @@ its words, bring the flame back on every drop and bigger each time, keep the rai
 calls off the wall, and thank the artists, then the title. The lyric tests use neutral placeholder text shaped like
 the pasted lyrics page (no section headers; one aside): the song's words are not in this repo."""
 
+import hashlib
 import re
 import unittest
+from unittest.mock import patch
 
 from lightelf import art, show
 from shows import icons, motion
@@ -92,7 +94,7 @@ class Fits(unittest.TestCase):
 
     def test_the_lyrics_page_is_found_where_the_songs_live(self):
         self.assertEqual(song.LYRICS_FILE.parent.name, "music")
-        self.assertEqual(song.LYRICS_FILE.name, "hot-in-the-party-lyrics.txt")
+        self.assertEqual(song.LYRICS_FILE.name, "hot-in-the-party-captions.txt")
         self.assertTrue((song.LYRICS_FILE.parent.parent / "shows" / "tracks" / "hot_in_the_party.py").is_file())
 
 
@@ -304,11 +306,18 @@ class Sung(unittest.TestCase):
         self.assertEqual(TABLE["h.4"].text, line(50, 5))
         self.assertEqual(TABLE["c.4"].text, line(66, 3))
 
-    def test_the_real_page_fits_too_if_it_is_here(self):
-        if song.LYRICS_FILE.is_file():
-            table, notes = song.slots()
-            self.assertTrue(all(s.text for s in table))
-            self.assertEqual(song.score().missed, [])
+    def test_default_uses_only_pinned_words_for_this_recording(self):
+        self.assertEqual(song.LYRICS_FILE.name, "hot-in-the-party-captions.txt")
+        with patch.object(song, "lyrics_source", return_value="wrong page\nbar 5.75: SKY"):
+            self.assertEqual([(s.role, s.text) for s in song.slots()[0] if s.text], [("o.1", "SKY")])
+            self.assertIn(("o.1", "SKY"), [(getattr(c, "role", None), getattr(c, "text", None)) for c in song.cues()])
+            self.assertEqual(song.slots(), song.slots(song.lyrics_source()))
+        with patch.object(song, "WRONG_PAGE", hashlib.sha256(b"wrong page").hexdigest()):
+            with self.assertRaisesRegex(ValueError, "different recording"):
+                song.cues("Wrong   PAGE")
+        with patch.object(song, "lyrics_source", return_value=""):
+            self.assertEqual([c.at for c in song.cues()], [c.at for c in song.cues("")])
+        self.assertEqual(song.score().missed, [])
 
     def test_every_phrase_gets_a_picture_while_it_is_sung(self):
         """With the lyrics page and without it: each phrase has a frame (or the projector's own animation) of its own

@@ -181,23 +181,15 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertGreaterEqual(warnings[1][0], 260.0)  # applied only after the lock window
         self.assertFalse([s for s in runner.timeline if s.source == "soft" and 200 <= s.t < 260])
 
-    def test_midnight_list_is_stored_under_two_and_activated_after_black(self):
+    def test_midnight_list_arrives_one_white_tick_before_the_kick(self):
         from shows import night
-        from lightelf.program import enter_command
 
         runner, link, _ = simulate(night.NightPlan(), -4, end=2)
-        zero = next(c for c in runner.hard if c.at == 0)
-        one = next(c for c in runner.hard if c.at == -1)
+        final = [c for c in runner.hard if -1 <= c.at <= 0]
         sends = [(a, b, cmd) for a, b, cmd in link.sent if -1.9 < a < 0]
-        self.assertEqual([cmd for _, _, cmd in sends],
-                         [zero.loaded_program, one.commands[-1], show.encode(blackout(0)).commands[-1], enter_command()])
-        self.assertAlmostEqual(sends[-1][1], 0, places=5)
+        self.assertEqual([cmd for _, _, cmd in sends], [c.commands[0] for c in final])
+        self.assertEqual([round(b, 3) for _, b, _ in sends], [-1, -.56, -.1])
         self.assertTrue(all(b[0] - a[1] >= .3 - 1e-6 for a, b in zip(sends, sends[1:])))
-
-        # If the run joins after the upload, it must never enter an unknown Program.
-        _, link, _ = simulate(night.NightPlan(), -.87, end=2)
-        cmds = [cmd for _, _, cmd in link.sent]
-        self.assertEqual(cmds[cmds.index(enter_command()) - 1], zero.loaded_program)
 
     def test_link_drop_at_t_minus_10_still_lands_midnight(self):
         plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)])

@@ -1,7 +1,9 @@
 """DAYJOB by SVDKO: a laser show scored to the song, bar by bar.
 
-The song is NOT in the repo (put the MP3 at music/dayjob.mp3, which git ignores), and neither are its words (a pasted
-lyrics page at music/dayjob-lyrics.txt, also ignored: see shows/lyrics.py). What is here is the show.
+The recording and checked words are private files in music/ (dayjob.mp3 and dayjob-captions.txt).
+The opening is instrumental. Speech at 14.24, 19.61 and 22.30 s repeats about 121.79 s later.
+The original storyboard below describes the picture sequence and legacy page layout. The old lyric sheet
+belongs to a different vocal. Default playback uses only single words pinned to the relevant picture slots.
 
 THE GRID. 134.0 BPM, the first downbeat at 0.472 s, so bar n starts at 0.472 + 1.79104 n seconds. The kick grid
 (tools.beatgrid, told ~134: it guessed 89, two thirds of it) puts the first beat at 0.024 s and the tempo at 134.002;
@@ -94,14 +96,15 @@ from pathlib import Path
 from lightelf import art, show
 
 from .. import brand, icons, motion
-from ..lyrics import Slot, parse_lyrics
+from ..lyrics import Slot, matches_page, parse_lyrics, pin_captions
 from ..motion import (BLUE, CYAN, GOLD, GREEN, RAINBOW, RED, VIOLET, WHITE, WIRE, busy, spec)
 
 TITLE = "DAYJOB"
 ARTIST = "SVDKO"
 CREDITS = ("SVDKO",)
 AUDIO = "music/dayjob.mp3"
-LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "dayjob-lyrics.txt"
+LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "dayjob-captions.txt"
+WRONG_PAGE = "9bff76fb8c3702221e202b63ffb46975660ae852ea120a6aa0a01f0889b98501"
 DURATION = 159.403
 
 BPM = 134.0
@@ -166,18 +169,16 @@ def where(t: float) -> str:
 # --- the vocal phrases: where words go ------------------------------------------------------------------
 
 def lyrics_source() -> str:
-    """The pasted lyrics page at music/dayjob-lyrics.txt if it is there, else nothing."""
+    """Private bar-pinned words at music/dayjob-captions.txt if it is there, else nothing."""
     return LYRICS_FILE.read_text() if LYRICS_FILE.is_file() else ""
 
 
 def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
-    """The phrase slots with their words, and notes about anything that had no room. Roles: h0-h5 the hook in the
-    intro, v0-v4 the verse, r0-r3 the hook in the outro, w0-w4 the verse again in the outro. The page's lines are
-    taken by their place on the page (it has no headers; this edit sings its first eleven lines, the hook and the
-    verse's opening, and sings them again at the end).
-    lyrics: the pasted text ("" = none); None reads lyrics_source()."""
-    sections, _ = parse_lyrics(lyrics_source() if lyrics is None else lyrics, tags={})
-    page = [line.text for _, lines in sections for line in lines if line.text]
+    """Use checked bar pins by default. An explicit replacement page uses the original line layout."""
+    if lyrics is not None and matches_page(lyrics, WRONG_PAGE):
+        raise ValueError("This lyric sheet belongs to a different recording. Omit --lyrics to use checked captions.")
+    sections, pinned = parse_lyrics(lyrics or "", tags={})
+    page = [] if pinned else [line.text for _, lines in sections for line in lines if line.text]
     out, notes = [], []
     for letter, phrases in PHRASES.items():
         for k, (n, beat, beats, index) in enumerate(phrases):
@@ -187,6 +188,8 @@ def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
             elif page:
                 notes.append(f"{slot.role}: the page has no line {index + 1} (pictures only)")
             out.append(slot)
+    if lyrics is None or pinned:
+        return out, pin_captions(out, lyrics_source() if lyrics is None else lyrics)
     return out, notes
 
 
@@ -385,7 +388,7 @@ class Score(motion.Score):
 
     def key(self, role: str, n: int) -> str | None:
         """Word n of the line sung at `role`, clean, or None (no lyrics page, or a word that stays off the wall)."""
-        return key_word(self.said(role), n)
+        return key_word(self.said(role), 0 if self.slots[role].kind == "caption" else n)
 
     def onset(self, role: str) -> tuple[float, float]:
         """(bar, beat) of the phrase sung at `role`."""

@@ -48,7 +48,7 @@ THE STORY the pictures tell: a night that has been held in too tight, and lets g
     credits.
   * The drops are the night out letting go: a popper bursting, a pint raised and tipped, confetti, a balloon let go,
     birds flying, the projector's own bats (drop 1, the night), its galloping horse (drop 3, let loose) and, in the
-    outro, its dove (flown free).
+    outro, its parrot (flown free).
   * Bars 55-63 are THE HAZE SECTION: eight and a half bars with no picture and no word, only beams in the air, cyan
     and blue: one beam sweeping the room, a ceiling and a floor, scissoring planes, a corridor of triangles, a double
     helix, a swinging fan, a rolling swell, a vortex, a storm of helices, a portal.
@@ -63,7 +63,7 @@ rope's free end (`whip`), and bundles of beams knotted at the floor and splaying
     loosening knot (drop 1); in a badge (drop 1); inside the loose loop (drop 2); in a target (drop 2); on the wall
     framed (the build into drop 3); in a diamond (drop 3); in every colour (the peak); echoing (the outro); the plain
     mark at the very end;
-  * the projector's own animations, full size: its bats (drop 1), its galloping horse (drop 3), its dove (outro);
+  * the projector's own animations, full size: its bats (drop 1), its galloping horse (drop 3), its parrot (outro);
   * line looks from the library that the last songs did not lean on (see the labels: knots, crackle, a pulse grid, a
     vortex, a corridor of triangles, a rolling swell, ...).
   * HAZE: the breakdown is the haze section; each drop gets a haze sweep between its pictures on a 1-in-3 draw seeded
@@ -841,7 +841,7 @@ def _peak(s: Score) -> None:
 
 def _end(s: Score) -> None:
     """Bars 96-111: the dawn, gold and white. The rope lies untied on the floor under the sun coming up (the answer to
-    the intro's tight knot under the moon); a rope of light whipping slowly; the projector's own dove; the A-Knot
+    the intro's tight knot under the moon); a rope of light whipping slowly; the projector's own parrot; the A-Knot
     echoing; an infinity knot; the credits: MPH, then the title; the plain A-Knot; dark before the song stops."""
     gw = ("yellow", "white")
     m = motion
@@ -850,7 +850,7 @@ def _end(s: Score) -> None:
           P("sunset", 0, gw, 150, y=90) + P("loose_knot", 3, ("white", "yellow"), 130, y=-200), {11: 90, 10: 140},
           names=("sunset", "loose_knot"))
     s.lit(97, "Dawn, LOOSE ENDS: a rope of light whipping slowly, gold and white", whip(motion.VLINE, GOLD, WHITE, 3), 4.5, beat=2.0)
-    s.look(*PROGS[2], "prog:animation_a:37", "Dawn, flown free: the projector's own dove, full size", 8, names=("dove",), colors=gw)
+    s.look(*PROGS[2], "prog:animation_a:10", "Dawn, flown free: the projector's own parrot, full size", 8, names=("parrot",), colors=gw)
     s.look(100, 2.0, "logo:knot_echo", "Dawn: the A-Knot echoing, gold and white", 4, colors=gw, names=("knot",))
     s.look(101, 2.5, "geo:infinity", "Dawn, KNOTS: an infinity knot of light breathing, gold", 4, colors=gw, motion_={11: 120, 7: 150})
     s.look(102, 2.5, "haze:sunburst_breathe", "Dawn, in the haze: a sunburst breathing, gold", 4, colors=gw)

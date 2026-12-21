@@ -260,10 +260,20 @@ Spotify's position, and the log notes each "Mix handover". Spotify's position st
 match tempos, and the show follows. Measure how late the sound reaches the room with `.venv/bin/python -m tools.latency` while a song with a show
 plays (it listens with the Mac's mic; needs `pip install sounddevice`) and pass the result as `--audio-latency`:
 a Bluetooth amplifier measured 0.46 s.
-The show must be made for the same version of the track: a track found by its Spotify id may be shorter (Mix
-ending it early), but one found only by its title must be within 1.5 s of the show's length, so a radio edit or a
-sped-up version is not played out of time. Spotify is read in the background, so a slow or hung Spotify never
-delays a cue, and a song survives a few seconds of unreadable answers.
+The show must be made for the same version of the track. The registry automatically picks up Spotify IDs from
+all saved `music/playlist/*.json` exports when title, artist and full duration match within 1.5 s. An exact ID
+or a local-file URI with a matching original length may end early (Mix); the cues still use Spotify's own
+position. Live Spotify also accepts a previously unseen stream ID with a unique, edition-aware title and artist
+match and a trim of at most 60 s / 35% of the track, whichever is smaller. It logs that as an unverified possible
+Mix trim, rather than permanently trusting the ID. Longer versions, explicit different edits and ambiguous
+matches do not get this exception. A full-length exact match learns the ID for the current run. No catalogue or
+file lookup happens in the live cue loop: playlist exports and optional local MP3 tags are loaded up front.
+Spotify is read in the background, so a slow or hung Spotify never delays a cue, and a song survives a few
+seconds of unreadable answers. Refresh playlist exports when tracks are added (`python -m tools.playlist fetch
+<playlist link>`) for the strongest version checks. Run `.venv/bin/python -m tools.playlist identities`
+before a rehearsal to audit Mix matching for all loaded scores. New `tools.lite --new` imports use the
+MP3 title/artist tags even when no playlist export is available and only register catalogue IDs with a
+matching full length.
 
 **Run it from your phone.** Add `--console` and the night serves a control page for Safari on your phone:
 

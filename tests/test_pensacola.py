@@ -10,7 +10,7 @@ import hashlib
 import random
 import re
 import unittest
-from pathlib import Path
+from unittest.mock import patch
 
 from lightelf import art, show
 from shows import icons, library, motion, songs
@@ -233,14 +233,18 @@ class Sung(unittest.TestCase):
         self.assertEqual(len(notes), len(song.UNSUNG))
         self.assertEqual(len(set(song.PAGE.values())) + len(song.UNSUNG), song.PAGE_LINES)
 
-    def test_the_real_page_is_found_and_fits_if_it_is_here(self):
-        repo = Path(__file__).resolve().parents[1]
-        self.assertEqual(song.LYRICS_FILE, repo / "music" / "pensacola-lyrics.txt")
-        if song.LYRICS_FILE.is_file():
-            self.assertTrue(song.lyrics_source())
-            self.assertTrue(all(s.text for s in song.slots()[0]))
-            self.assertEqual(len(song.slots()[1]), len(song.UNSUNG))
-            self.assertEqual(song.score().missed, [])
+    def test_default_uses_only_pinned_words_for_this_recording(self):
+        self.assertEqual(song.LYRICS_FILE.name, "pensacola-captions.txt")
+        with patch.object(song, "lyrics_source", return_value="wrong page\nbar 42: SKY"):
+            self.assertEqual([(s.role, s.text) for s in song.slots()[0] if s.text], [("e1", "SKY")])
+            self.assertIn(("e1", "SKY"), [(getattr(c, "role", None), getattr(c, "text", None)) for c in song.cues()])
+            self.assertEqual(song.slots(), song.slots(song.lyrics_source()))
+        with patch.object(song, "WRONG_PAGE", hashlib.sha256(b"wrong page").hexdigest()):
+            with self.assertRaisesRegex(ValueError, "different recording"):
+                song.cues("Wrong   PAGE")
+        with patch.object(song, "lyrics_source", return_value=""):
+            self.assertEqual([c.at for c in song.cues()], [c.at for c in song.cues("")])
+        self.assertEqual(song.score().missed, [])
 
     def test_every_line_gets_a_picture_on_its_onset(self):
         """With the lyrics page and without it: every line has a cue of its own on the line's measured onset, and

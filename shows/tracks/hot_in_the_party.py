@@ -1,8 +1,9 @@
 """Hot In The Party by Osmosis Jones and KAISUI: a laser show scored to the song, bar by bar.
 
-The song is NOT in the repo (put the MP3 at music/hot-in-the-party.mp3, which git ignores), and neither are its words
-(a pasted lyrics page at music/hot-in-the-party-lyrics.txt, also ignored: see shows/lyrics.py). What is here is the
-show.
+The recording and checked words are private files in music/ (hot-in-the-party.mp3 and hot-in-the-party-captions.txt).
+The vocal is dancehall. Checked the title fragment at 10.24 and 109.57 s and the verb at 62.68 s.
+The original storyboard below describes the picture sequence and legacy page layout. The old lyric sheet
+belongs to a different vocal. Default playback uses only single words pinned to the relevant picture slots.
 
 THE GRID. 135.001 BPM, the first downbeat at 0.017 s, so bar n starts at 0.017 + 1.77776 n seconds. Measured on the
 track: the kick-fitted grid (tools.beatgrid) puts its first beat at 0.017 s with a downbeat score of 7.1 on that beat
@@ -108,7 +109,7 @@ from pathlib import Path
 from lightelf import art, show
 
 from .. import brand, icons, motion
-from ..lyrics import Slot, parse_lyrics
+from ..lyrics import Slot, matches_page, parse_lyrics, pin_captions
 from ..motion import (BLUE, CYAN, GOLD, RED, VIOLET, WHITE, spec)
 
 if __name__ == "__main__":   # as a script: the library has already loaded this file as shows.tracks.*, so use that copy
@@ -122,7 +123,8 @@ ARTIST = "Osmosis Jones, KAISUI"
 CREDITS = ("OSMOSIS JONES", "KAISUI")
 CREDIT_TITLE = "HOT IN THE PARTY"
 AUDIO = "music/hot-in-the-party.mp3"
-LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "hot-in-the-party-lyrics.txt"
+LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "hot-in-the-party-captions.txt"
+WRONG_PAGE = "e67e67c725a19b4088346a61070442cf35c4f48787498fd48e8b262ee43fa1fb"
 DURATION = 215.745
 
 BPM = 135.001
@@ -204,17 +206,18 @@ PAGE = {f"{part}.{k}": row[3] for part, rows in ONSETS.items() for k, row in enu
 
 
 def lyrics_source() -> str:
-    """The pasted lyrics page at music/hot-in-the-party-lyrics.txt if it is there, else nothing."""
+    """Private bar-pinned words at music/hot-in-the-party-captions.txt if it is there, else nothing."""
     return LYRICS_FILE.read_text() if LYRICS_FILE.is_file() else ""
 
 
 def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
-    """The phrase slots with their words, and notes about the page. The page has no section headers and is the whole
-    record; its lines are dealt by their place on the page (PAGE), the repeats of a phrase sharing its lines, and the
-    lines this edit does not sing are noted (as one note). lyrics: the pasted text ("" = none); None reads
-    lyrics_source()."""
+    """Use checked bar pins by default. An explicit replacement page uses the original line layout."""
     out = _slots()
-    sections, _ = parse_lyrics(lyrics_source() if lyrics is None else lyrics, tags={})
+    if lyrics is not None and matches_page(lyrics, WRONG_PAGE):
+        raise ValueError("This lyric sheet belongs to a different recording. Omit --lyrics to use checked captions.")
+    sections, pinned = parse_lyrics(lyrics or "", tags={})
+    if lyrics is None or pinned:
+        return out, pin_captions(out, lyrics_source() if lyrics is None else lyrics) + list(UNDER)
     lines = [line.text for _, part in sections for line in part if line.text]
     for s in out:
         k = PAGE[s.role]
@@ -449,7 +452,7 @@ class Score(motion.Score):
         return self.slots[role].text
 
     def key(self, role: str, n: int = -1) -> str | None:
-        return key_word(self.said(role), n)
+        return key_word(self.said(role), 0 if self.slots[role].kind == "caption" else n)
 
     def on(self, role: str, beats: float = 0.0) -> tuple[int, float]:
         """(bar, beat) of a phrase's measured onset, plus `beats`."""

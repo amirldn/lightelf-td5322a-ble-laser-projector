@@ -31,28 +31,37 @@ The clock below uses the Mac's local time on New Year's Eve.
 | 23:58:57 | Three seconds of darkness lead to the 1:00 marker. |
 | 23:59:00.54 | The recording starts. The minute clock ticks through 0:59, 0:58 and 0:57. |
 | 23:59:03.70 | The chopped vocal assembles the mark. A house lights up on the home line. |
+| 23:59:25.96 | Small cyan “the” and “is” frame PLACE TO BE. RIGHT HERE follows at 23:59:27.28, then the full party title and logo at 23:59:29. |
 | 23:59:30 | 30, 29, 28 in the same thin blue ring, one per second. The frame closes around the A-Knot. |
 | 23:59:40 | The question, blackout, then ten digits. The last three grow and hold still. |
-| 00:00 | Out of 0.56 s of darkness, a spinning seven-colour wheel hits the kick. A single white sunburst from +0.3 to +0.4 s gives way to colour, spokes and a spiral. The next three bars open and contract before HAPPY NEW YEAR. |
+| 23:59:59.44 | The last digit clears. A single white sunburst starts 100 ms before midnight. |
+| 00:00 | A full-size spinning seven-colour wheel hits the kick. After 0.7 s it opens into a fast spiral. Three more bars lead into HAPPY NEW YEAR. |
+| 00:00:11.03 | The rainbow A-Knot and 2027 pulse upright with a slight ripple before the gold volley. A shorter pulse returns at 00:02:15.49 before the skyline. |
 | 00:00:16 | YOU MADE IT ANOTHER YEAR, then ALHUMDILLAH in gold. Two vocal accents answer the speedometer in the verse. |
 | 00:00:33.46 | Red and gold ignition, a rocket, a crescent moon and the A012 calendar countdown. |
-| 00:00:43.19 | Ten dancers in two staggered rows, then DANCE! |
-| 00:00:49.44 | THE REAL FIREWORKS / ARE BEHIND YOU! A yellow U-turn gives the direction. Leave the wall to a blue horizon and two drifting ribbons. |
-| 00:01:06.53 | Two hearts meet above HELLO. GO HUG YOUR MATES follows. |
-| 00:01:17.59 | Violet flare, iris, IT'S THE NEW YEAR! and YEAH BOI, then a beam vortex. |
-| 00:01:30.94 | OI! BACK HERE, the A046 hexagon tunnel, YOUR TURN... and darkness before the audience response. |
+| 00:00:42.79 | Ten dancers in two staggered rows, then DANCE! |
+| 00:00:47.79 | Three rising Zs above the small two-line message “(okay lasers are taking a break)”. |
+| 00:00:51.28 | GO WATCH FIREWORKS / BEHIND YOU! with a yellow U-turn arrow. |
+| 00:00:57.52 | The wall goes dark for about 17.07 seconds while the music continues. Leave the room lights under manual control. |
+| 00:01:14.59 | “ok back here” starts drawing. The full phrase is visible at 00:01:15.39, 2.2 seconds before the drop. |
+| 00:01:17.59 | A rotating white sunburst opens into gold and then colour on the drop. A violet iris, tunnel and bloom follow. |
+| 00:01:24.19 | “ITS 2027,” sets up TIME TO GO TO THE GYM at 00:01:27.64 with two cyan dumbbells. YEAH BOI follows. |
+| 00:01:34.34 | The A046 hexagonal tunnel runs for five seconds, then darkness before the audience response. |
 | 00:01:41.17 | The audience prompt holds still for five clear seconds before MEOW starts drawing. |
-| 00:02:01.73 | Rainbow A-Knot, a gold volley and two shells above the skyline. |
-| 00:02:21.69 | The crowd jumps before WOOOO. The repeated sample cues a cube, a hexagon tunnel and a spiral before the palm chip flips to 2027. |
-| 00:02:56.29 | Credits with the Claude spark, centred official lettering and ChatGPT blossom. |
+| 00:01:54.83 | Four coloured close-ups trace the A-Knot from different angles, one per bar. The wall cuts to black before the reveal. |
+| 00:02:01.73 | The full A-Knot lands on the kick, twists through five stepped 3D views and gives way to rainbow beams, a gold volley and two shells above the skyline. |
+| 00:02:18.29 | The sticks strike left, right and left. At 00:02:21.05 the roll accelerates through twelve moving rims and spirals. |
+| 00:02:23.55 | WOOOO, a crowd jump, a cyan sheet and crossing beams lead into the cube, tunnel and spiral. |
+| 00:02:42.07 | The green chip turns to show 2027. Two green cards read MAKE SURE YOU'VE COLLECTED / YOUR TRINKET CHIP. A miniature spinner sits beneath CHIP. |
+| 00:02:56.29 | Credits with the Claude spark and lettering, the ChatGPT blossom and a ringed planet above ChatGPT Astra. |
 | 00:03:13.04 | Two small cards carry the anonymous parenthetical credit across the sparse drum break. |
 | 00:03:22.35 | Gold pinwheel, rainbow chase and gate. |
-| 00:03:26.69 | Six personal thank-you cards include the prep pair, DJs, two decks and a red heart. |
+| 00:03:26.69 | Six personal thank-you cards include the prep pair, DJ names in slanted cyan and gold serif capitals, twin decks and a magenta guest name above a red heart. |
 | 00:03:46.29 | BIG THANKS TO introduces the funding credit. |
 | 00:03:49.64 | The funder's name sits below the blue logo for 4.35 seconds, followed by FOR FUNDING THE PARTY at 00:03:53.99. |
 | 00:03:57.19 | A pair of green eyes appears above AND ALL OF YOU. |
-| 00:04:00.54 | A roaring lion and a small FOR sit above SAFARI in gold block capitals. |
-| 00:04:03.90 | A pair of paw prints tops OUTFIT EFFORT. |
+| 00:04:00.54 | FOR, gold block SAFARI and a green COSTUME EFFORTS line appear together. |
+| 00:04:03.90 | The lion and two green paw prints fill the wall without more text. |
 | 00:04:07.29 | The full party title and mark return. |
 | 00:04:10.85 | THANKS FOR CELEBRATING HERE stays up through the last notes. |
 | 00:04:16.77 | The wall goes dark as the recording ends. Leave ten seconds of silence. |
@@ -72,7 +81,7 @@ Use short first names and check that the next send starts at
 least two seconds after each card lands. The previews and local cue logs include the names.
 With `NYE_THANKS = None` the longer fireworks encore fills the same time.
 The schedule above includes `NYE_SAFARI = True` in local settings. This moves fireworks, the year
-and the last two haze effects earlier to give the illustrated audience thanks three readable cards.
+and the last two haze effects earlier to fit two audience thank-you cards and a final lion graphic.
 The final party title and playlist return stay on the same clock in either version.
 Private vocal fragments use the `brake` and `gear` keys in `NYE_CAPTIONS` in `shows/settings_local.py`.
 Without captions, the speedometer carries those two beats.
@@ -110,10 +119,10 @@ cyan and violet.
 
 ## Engineering notes / unknowns
 
-- **The midnight switch.** Load the five-scene list while the last 2 is on the wall. At T−1.588 s the upload begins. The 1 lands at T−1, the blank frame at T−0.56 and the Program switch at zero. This leaves 68 ms beyond the 300 ms inter-command gap for the final switch. The first played scene is slot two. The last spiral has a long hold so the accent cannot immediately repeat if the next cue is late. A missed preload or disconnect requires a complete list and switch, which can delay or skip the hit. Verify this split send and the actual first light on the projector before relying on it.
+- **Midnight.** The 1 lands at T−1.00 and the blank frame at T−0.56. Send one three-scene list at T−0.196. This leaves 64 ms of slack beyond the 300 ms command gap. The projector starts on slot two at T−0.10. After one white tick it starts the rainbow in slot three at zero. Slot one carries the long spiral so a late next bar will not immediately repeat the accent.
 - **Frames after built-ins.** Keep the default direct transition for this score. A draw sent after the projector reported animation mode did display on 2026-12-17. The optional `--draw-mode-switch` adds an extra command that overruns several cues, including the first greeting.
 - **Motion values are educated guesses.** The cnf indices are documented, but exact speeds (150 vs 230), how warp and scroll look, and how the combos (tumble, chaos) look have not been seen on this unit. Check them in rehearsal and adjust the dicts in `shows/nye_countdown.py`.
-- **Rehearsal checks.** Watch for any colour during 2, 1 or the blackout. The local simulation models a Program change at command completion. Measure actual motion, brightness and timing against the recording on a supervised wall test. A012, A046 and the cube use still photographs in the simulation.
+- **Rehearsal checks.** The camera previously caught the wheel between 2 and 1 when a list was sent early. The revised white pickup and faster rainbow have been checked in simulation only. Verify the first colour against the audible kick in a supervised rehearsal. The simulator uses stills for A012, A046 and the cube.
 - **Connection.** The tool connects 45 s before the first cue (`--connect-lead`) and keeps the link open. If it drops, it reconnects and continues with the next cue that can still land on time. On a mid-show restart it re-sends the current look first if there is time.
 
 ## History

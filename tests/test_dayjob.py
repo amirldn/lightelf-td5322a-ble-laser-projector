@@ -8,7 +8,7 @@ to the haze, and thank the artist. The lyric tests use neutral placeholder text 
 import hashlib
 import random
 import unittest
-from pathlib import Path
+from unittest.mock import patch
 
 from lightelf import art, show
 from shows import icons, motion
@@ -306,17 +306,18 @@ class Sung(unittest.TestCase):
         short, notes = song.slots("\n".join(line(n) for n in range(8)))
         self.assertTrue(notes)                                   # a short page: the missing lines are pictures only
 
-    def test_the_real_page_is_found_and_fits_if_it_is_here(self):
-        repo = Path(__file__).resolve().parents[1]
-        self.assertEqual(song.LYRICS_FILE, repo / "music" / "dayjob-lyrics.txt")
-        if song.LYRICS_FILE.is_file():
-            self.assertTrue(song.lyrics_source())
-            table, notes = song.slots()
-            self.assertTrue(all(s.text for s in table))
-            self.assertEqual(notes, [])
-            self.assertEqual(song.score().missed, [])
-            worded = [c for c in song.cues() if getattr(c, "text", None) and role(c)[:1] in "hvrw"]
-            self.assertGreaterEqual(len(worded), 16)              # all but the line whose word is too dear to draw
+    def test_default_uses_only_pinned_words_for_this_recording(self):
+        self.assertEqual(song.LYRICS_FILE.name, "dayjob-captions.txt")
+        with patch.object(song, "lyrics_source", return_value="wrong page\nbar 7.6875: SKY"):
+            self.assertEqual([(s.role, s.text) for s in song.slots()[0] if s.text], [("v0", "SKY")])
+            self.assertIn(("v0", "SKY"), [(getattr(c, "role", None), getattr(c, "text", None)) for c in song.cues()])
+            self.assertEqual(song.slots(), song.slots(song.lyrics_source()))
+        with patch.object(song, "WRONG_PAGE", hashlib.sha256(b"wrong page").hexdigest()):
+            with self.assertRaisesRegex(ValueError, "different recording"):
+                song.cues("Wrong   PAGE")
+        with patch.object(song, "lyrics_source", return_value=""):
+            self.assertEqual([c.at for c in song.cues()], [c.at for c in song.cues("")])
+        self.assertEqual(song.score().missed, [])
 
     def test_every_sung_phrase_gets_a_picture_while_it_is_sung(self):
         """With the lyrics page and without it: every phrase has a frame of its own whole on the phrase's measured

@@ -186,6 +186,12 @@ class SongFollowingTests(unittest.TestCase):
         self.assertEqual(song_sends(runner), [])
         self.assertTrue([m for _, m in logs if "another edit" in m])
 
+    def test_time_goes_by_allows_mix_trim_for_far_away_release(self):
+        released = PlayerState(True, "7fhg7ofLpD5Maiy9Iy2PJC", "Time Goes By", "Take Van", 118.9)
+        unknown = PlayerState(True, "unknown", "Time Goes By", "Take Van", 118.9)
+        self.assertIs(LIB.find(released), LIB.shows["time-goes-by"])
+        self.assertIsNone(LIB.find(unknown))
+
     def test_audio_latency_moves_every_cue_later(self):
         start = -3 * H + 60
         runner, _ = simulate([play(start + 20)], start, start + 80, latency=0.2)

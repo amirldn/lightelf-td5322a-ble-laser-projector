@@ -303,9 +303,8 @@ def stampede() -> list[Scene]:
 
 
 def flock() -> list[Scene]:
-    """Birds overhead: a parrot crosses, a dove, the eagle turns, the raptor swoops, bats scatter."""
+    """Birds overhead: a parrot crosses, the eagle turns, the raptor swoops, bats scatter."""
     return [Scene("animation_a", 10, 6, {"hmove": 165}),
-            Scene("animation_a", 37, 5, {"hmove": 170}),
             Scene("animation_a", 6, 5, {"vflip": 140}),
             Scene("animation_a", 20, 6, {"hmove": 150}),
             Scene("animation_a", 38, 5, {"hmove": 190})]

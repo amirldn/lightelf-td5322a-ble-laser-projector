@@ -13,10 +13,9 @@ bass at all), and the bass stops on the bar line at 161.17 s (bar 94). The song 
 
 THE SONG, as whole bars (a UK garage cut: a sung verse over pads, a chopped chant, two drops on the hook):
 
-    bars   0-1   pads
-    bars   2-9   the verse, one line a bar (each line starts on the second eighth of its bar)
-    bars  10-17  the hats come in; the verse again
-    bars  18-25  the build: the verse a third time, the drums up
+    bars   0-9   instrumental keys, a short vocal pickup just before bar 10
+    bars  10-17  first four lines of the verse
+    bars  18-25  last four lines of the verse over the build
     bars  26-33  the chopped chant (one bar a line), no bass from bar 30, a riser in bar 33
     bars  34-57  DROP 1: the full beat; the hook (34-41, 50-57) and the verse chopped up (42-49)
     bars  58-61  the break: no bass, the chant again (four bars), a riser in bar 61
@@ -25,11 +24,10 @@ THE SONG, as whole bars (a UK garage cut: a sung verse over pads, a chopped chan
     bars  94-100 the beat gone: a vocal stab on every other bar (on the last beat of bars 95, 97 and 99)
     bars 101-109 a voice note over the pads: someone asking what this tune is (the words stay off the wall)
 
-WHERE THE WORDS GO. Measured on the harmonic part of the mix band-passed to the voice (librosa hpss, 250-3500 Hz):
-in bars 2-9 every bar has the same syncopated run of onsets (beats 0.55, 1.5, 2.05, 3.0: six or seven syllables, a
-line a bar) whose first strong onset is on beat 0.5 (the analyser's vocal finder agrees: 0.46-0.48 in every bar);
-from bar 10 the onsets move earlier (0.1-0.3: beat 0.25 is used). The chroma of each bar repeats in fours (bars 2,
-6, 10, 14, 18, 22 alike; 3-5, 7-9, ... alike): the verse sung three times over bars 2-25. Bars 26-32 match bars
+WHERE THE WORDS GO. The repeating attacks in bars 2-9 are keys. Listening to cropped clips
+puts the first full vocal around 17 seconds. Each line lasts two bars, with pictures for its
+opening and answer. The caption slots follow individual words inside those lines.
+Bars 26-32 match bars
 58-60 (the chant, both times). In the drops the voice is buried; the analyser's onsets sit on beat 2.25-2.4 of the
 hook's bars (34, 39, 44, 46, 62, 63, 65, 67, 70), so the hook's lines land there, a line every two bars; bars 42-49
 match bars 79-87 and start on beat 0.25 (the verse, chopped). The outro's stabs come in on the last beat of bars
@@ -41,16 +39,9 @@ THE STORY the pictures tell: someone learning to stand on their own. They trust 
 the door, march to their own drum, grow up and take their own keys, and end the night dancing alone in their own
 spotlight, crowned, in every colour. Then a voice note: somebody in the crowd asking what the tune is (a phone, a
 question, a record): one person's song, travelling.
-  * Intro (bars 0-9), PURPLE: THE MOTIF, small: one figure in a narrow cone of two beams; a cone of light breathing.
-    The verse, a picture a line: an ear hearing (listening); two fingers (said twice); a megaphone shouting (being
-    told); a box opening into a doorway (walking out); a drummer marching (to their own drum); a flower grown
-    (grown up); a hand held up (go away); the figure alone in its cone (the title).
-  * Verse again (10-17), BLUE: headphones (advice); a telephone off the hook (being told, the first time);
-    drumsticks striking (marching); a door shut (go away); between them a metronome, lissajous figures,
-    nested triangles; the projector's own COMET crossing the sky alone.
-  * The build (18-25), CYAN, by addition: one beam, two, the A-Knot drawing itself in, a fan building, the A-Knot
-    in a viewfinder, a lattice; the odd lines get their own pictures: two arrows chasing (said twice), a figure at a
-    fork in the road (their own way), wings (grown up), THE MOTIF a second time (the figure waving, five beams).
+  * Intro (0-9), purple. A small figure in a cone, then the keys drive the metronome and geometry.
+  * Verse (10-17), blue. An ear and headphones, two fingers, a telephone, a door opening.
+  * Build (18-25), cyan. Drumsticks and a marcher, a sprout and wings, a raised hand and the spotlight.
   * THE HAZE (26-33), WHITE: the chant gets eight bars of beams in the air and no picture: one beam sweeping the
     room, a sheet of light, a fan swinging, a harp, searchlights, beams sweeping, a lighthouse, a riser.
   * Drop 1 (34-57), RED: THE MOTIF lands, arms up, in a cone of seven beams. The hook's word (the title's last word)
@@ -86,7 +77,7 @@ a gradient, every colour, a ring of the wall); the projector's comet, eagle and 
 haze sweep between its pictures one time in three by a seeded roll (`haze_drops`): this song's dice gave it to the
 peak (bar 78) only.
 
-COLOUR, a plan per section: purple (intro), blue (verse again), cyan (build), white (haze), red (drop 1), green
+COLOUR, a plan per section: purple (intro), blue (verse), cyan (build), white (haze), red (drop 1), green
 (break), gold (drop 2); THE WHOLE RAINBOW only from bar 78 (PEAK); blue (the stabs), every colour (the end of the
 story), green (the voice note, a phone's glow), white and gold for the credits.
 
@@ -121,7 +112,7 @@ BAR0 = 0.022                     # the first downbeat: the kick grid's first bea
 G = motion.Grid(BPM)
 
 SECTIONS = [  # (first bar, name), for the video caption and the notes
-    (-1, "intro: purple, the verse"), (10, "the verse again: blue"), (18, "the build: cyan"),
+    (-1, "intro: purple keys"), (10, "the verse: blue"), (18, "the build: cyan"),
     (26, "the haze: white"), (34, "DROP 1: red"), (58, "the break: green"), (62, "DROP 2: gold"),
     (78, "THE PEAK: RAINBOW"), (94, "the stabs"), (101, "the voice note"), (104, "credits")]
 DROPS = (34, 62, 78)                         # the hits a drop lands on out of the dark
@@ -157,9 +148,10 @@ BLOCKED: set[str] = {"99754106", "e5d14b9f", "e42b93cc", "091e87c7"}
 # the chant, 15-22 the hook, 23 a cut-off, 24-31 the verse again, 32-35 the chant, 36-51 the hook four times, 52 a
 # cut-off, 53-55 the stabs, 56-60 the voice note (never shown). See the docstring for how each was placed.
 PHRASES = {
-    "v": [(n, 0.5, 4, i) for i, n in enumerate(range(2, 10))],                     # the verse, bars 2-9
-    "u": [(10, 0.25, 4, 0), (12, 0.25, 4, 2), (14, 0.25, 4, 4), (16, 0.25, 4, 6)],  # again: its even lines
-    "t": [(18, 0.25, 4, 1), (20, 0.25, 4, 3), (22, 0.25, 4, 5), (24, 0.25, 4, 7)],  # the build: its odd lines
+    "v": [(9, 3.75, 4, 0), (12, 3.75, 4, 1), (13, 3.75, 4, 2), (16, 3.75, 4, 3),
+          (18, 2, 4, 4), (20, 0.25, 4, 5), (22, 3.5, 4, 6), (25, 0, 4, 7)],
+    "u": [(10, 3.25, 4, 0), (14, 3.5, 4, 2), (17, 2.75, 4, 4), (22, 0, 4, 6)],
+    "t": [(12, 0, 4, 1), (16, 0, 4, 3), (21, 0, 4, 5), (24, 0.25, 4, 7)],
     "o": [(n, 0.25, 4, 8 + i) for i, n in enumerate(range(26, 33))],              # the chant: beams in the haze
     "h": [(34, 2.25, 6, 15), (36, 2.25, 6, 16), (38, 2.25, 6, 17), (40, 2.25, 6, 18)],   # drop 1: the hook
     "c": [(42, 0.25, 4, 24), (44, 0.25, 4, 26), (46, 0.25, 4, 28), (48, 0.25, 4, 30)],   # the verse, chopped
@@ -194,7 +186,7 @@ def lyrics_source() -> str:
 
 def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
     """The phrase slots with their words, and notes about anything that had no room. Roles: v0-v7 the verse, u0-u3
-    and t0-t3 its second and third time, o0-o6 the chant, h0-h3 and j0-j3 drop 1's hook, c0-c3 the verse chopped,
+    and t0-t3 its paired pictures, o0-o6 the chant, h0-h3 and j0-j3 drop 1's hook, c0-c3 the verse chopped,
     b0-b1 the break, k0-k7 drop 2's hook, q0-q3 the peak's, e0-e2 the stabs. The page's lines are taken by their
     place on it (it has no headers). lyrics: the pasted text ("" = none); None reads lyrics_source()."""
     sections, _ = parse_lyrics(lyrics_source() if lyrics is None else lyrics, tags={})
@@ -587,24 +579,24 @@ def _p(name, k, cols, size=80, x=0, y=165):
 
 
 PURPLE = ("purple", "white")
-VERSE = (        # the intro, the verse: purple and white
-    ("v0", 0, [_p("ear", 1, PURPLE)], "white", {11: 150}, "an ear, sound coming in (listening)"),
-    ("v1", -1, [_p("fingers", 1, ("white", "purple"))], "purple", {11: 160}, "two fingers up (said twice)"),
-    ("v2", None, [_p("megaphone", 1, PURPLE)], "white", {11: 160}, "a megaphone shouting (being told)"),
-    ("v3", -1, [_p("way_out", 1, ("white", "purple"))], "purple", {11: 160}, "a box opening into a doorway (walking out)"),
-    ("v4", 4, [_p("marcher", 0, PURPLE)], "white", {11: 160}, "a drummer marching (to their own drum)"),
-    ("v5", None, [_p("sprout", 2, ("white", "purple"), 85)], "white", {11: 160}, "a flower grown (grown up)"),
-    ("v6", -1, [_p("hand", 0, PURPLE)], "purple", {11: 170}, "a hand held up (go away)"),
-    ("v7", None, [_p("person", 0, ("white", "purple"), 85)], "white", {11: 170}, "the figure on its own"),
-)
 BLUES = ("blue", "white")
-AGAIN = (        # the verse again: blue and white; then the build: cyan and white
-    ("u0", -1, [_p("headphones", 1, BLUES)], "blue", {11: 160}, "headphones, sound out (advice)"),
-    ("u1", None, [_p("telephone", 3, ("white", "blue"))], "white", {11: 160}, "a telephone off the hook (being told)"),
-    ("u2", 1, [_p("drumsticks", 2, BLUES)], "white", {11: 170}, "drumsticks striking (marching)"),
-    ("u3", None, [_p("door", 0, ("white", "blue"))], "white", {11: 170}, "a door shut (go away)"),
-    ("t0", None, [_p("repeat", 1, ("cyan", "white"))], "white", {11: 170}, "two arrows chasing round (said twice)"),
-    ("t1", None, [_p("crossroads", 1, ("white", "cyan"))], "white", {11: 170}, "a figure at a fork in the road (their own way)"),
+VERSE = (
+    ("v0", 0, [_p("ear", 1, PURPLE)], "white", {11: 150}, "an ear, sound coming in"),
+    ("v1", -1, [_p("fingers", 1, ("white", "blue"))], "blue", {11: 160}, "two fingers up"),
+    ("v2", None, [_p("megaphone", 1, BLUES)], "white", {11: 160}, "a megaphone shouting"),
+    ("v3", -1, [_p("way_out", 1, ("white", "blue"))], "blue", {11: 160}, "a box opening into a doorway"),
+    ("v4", 4, [_p("marcher", 0, ("cyan", "white"))], "white", {11: 160}, "a drummer marching"),
+    ("v5", None, [_p("sprout", 2, ("white", "cyan"), 85)], "white", {11: 160}, "a flower grown"),
+    ("v6", -1, [_p("hand", 0, ("cyan", "white"))], "cyan", {11: 170}, "a hand held up"),
+    ("v7", None, [_p("person", 0, ("white", "cyan"), 85)], "white", {11: 170}, "the figure on its own"),
+)
+AGAIN = (
+    ("u0", -1, [_p("headphones", 1, BLUES)], "blue", {11: 160}, "headphones, sound out"),
+    ("u1", None, [_p("telephone", 3, ("white", "blue"))], "white", {11: 160}, "a telephone off the hook"),
+    ("u2", None, [_p("drumsticks", 2, BLUES)], "white", {11: 170}, "drumsticks striking"),
+    ("u3", None, [_p("door", 0, ("white", "cyan"))], "white", {11: 170}, "a door shut"),
+    ("t0", None, [_p("repeat", 1, BLUES)], "white", {11: 170}, "two arrows chasing round"),
+    ("t1", None, [_p("crossroads", 1, ("white", "blue"))], "white", {11: 170}, "a figure at a fork in the road"),
     ("t2", -1, [_p("wings", 1, ("cyan", "white"))], "cyan", {11: 180}, "wings beating (grown)"),
 )
 REDS = ("red", "white")
@@ -697,47 +689,28 @@ def title_card(colour: str, budget: int = 110) -> list[list[int]]:
 
 
 def _intro(s: Score) -> None:
-    """Bars 0-9: purple: THE MOTIF, small; a cone breathing; a picture on every line of the verse."""
+    """Instrumental keys in purple. Leave the vocal entrance clear."""
     s.pic(0, 0, "Intro: THE MOTIF, small: one figure in a narrow cone of two purple beams",
-          the_spot(("person", 0), 2, ("purple", "white"), 90), {8: 140, 11: 150}, names=("person",))
-    for role, *_ in VERSE:
+          the_spot(("person", 0), 2, PURPLE, 90), {8: 140, 11: 150}, names=("person",))
+    s.lit(2, "Intro: a metronome swinging", "seq:metronome", 4, colors=PURPLE)
+    s.look(3, 0, "geo:lissajous_3_2", "Intro: a lissajous figure turning", colors=PURPLE)
+    s.look(4, 0, "geo:nested_triangles", "Intro: nested triangles", colors=PURPLE)
+    s.lit(5, "Intro: the fan grows", "seq:fan_build", 4, colors=PURPLE)
+    s.look(6, 0, "geo:infinity_flip", "Intro: infinity", colors=PURPLE)
+    s.look(7, 0, "prog:animation_a:23", "Intro: A COMET crossing the sky alone", 6)
+    s.pic(8, 2, "Intro: the A-Knot drawing itself in",
+          brand.knot_partial(0.7, "purple") + low_fans(("white",), 3, -260), {11: 200}, names=("knot",))
+
+
+def _verse(s: Score) -> None:
+    """Two pictures per line, the second answering the first."""
+    for role in ("v0", "u0", "t0", "v1", "v2", "u1", "t1", "v3"):
         sing(s, role, "The verse")
-
-
-def _again(s: Score) -> None:
-    """Bars 10-17: blue: the even lines again, with new pictures; a metronome, lissajous figures, triangles; the
-    projector's own comet."""
-    m = motion
-    sing(s, "u0", "The verse again")
-    s.lit(10, "Verse again: a metronome swinging, blue", "seq:metronome", 4, beat=3, colors=("blue",))
-    s.look(11, 1.5, "geo:lissajous_3_2", "Verse again: a lissajous figure turning, blue and white", colors=("blue", "white"))
-    sing(s, "u1", "The verse again")
-    s.lit(12, "Verse again: rings closing, blue and white", busy(m.iris(BLUE, WHITE, 0), "twist")[:12], 4, beat=3)
-    s.look(13, 1.5, "geo:nested_triangles", "Verse again: triangles nested, turning", colors=("blue", "white"))
-    sing(s, "u2", "The verse again")
-    s.lit(14, "Verse again: a grid pulsing, blue and white", "seq:pulse_grid", 4, beat=3, colors=("blue", "white"))
-    s.look(15, 1.5, "geo:infinity_flip", "Verse again: an infinity flipping, blue and white", colors=("blue", "white"))
-    sing(s, "u3", "The verse again")
-    s.look(16, 3, "prog:animation_a:23", "Verse again: A COMET crossing the sky alone (the projector's own)", 7)
-
-
-def _build(s: Score) -> None:
-    """Bars 18-25: cyan: the build by addition (one beam, two, the A-Knot drawing itself in, a fan building, the
-    A-Knot in a viewfinder, a lattice, a ring); the odd lines, and THE MOTIF a second time."""
-    m = motion
-    sing(s, "t0", "The build")
-    s.lit(18, "The build: ONE beam, turning, cyan", busy(m.beam(CYAN, 0), "twist")[:8], 4, beat=3)
-    s.lit(19, "The build: TWO beams, cyan and white", busy(m.twin(CYAN, WHITE, 0), "twist")[:8], 4, beat=1.5)
-    sing(s, "t1", "The build")
-    s.pic(21, 0, "The build: the A-Knot drawing itself in, over beams across the floor",
-          brand.knot_partial(0.7, "cyan") + low_fans(("white",), 3, -260), {11: 200}, names=("knot",))
-    sing(s, "t2", "The build")
-    s.lit(22, "The build: a fan building beam by beam, cyan", "seq:fan_build", 4, beat=3, colors=("cyan",))
-    s.look(23, 1.5, "logo:knot_viewfinder", "The build: the A-Knot in a viewfinder, focusing", colors=("white", "cyan"))
+    for role in ("u2", "v4", "v5", "t2", "u3", "v6"):
+        sing(s, role, "The build")
     s.pic(24, 0.25, "The build: THE MOTIF again: the figure waving, in a cone of five cyan beams",
           the_spot(("person", 1), 5, ("cyan", "white"), 110), {8: 120, 11: 100}, role="t3", names=("person",))
-    s.lit(24, "The build: a ring closing, cyan", "seq:iris", 4, beat=3, colors=("cyan",))
-    s.lit(25, "The build: two orbits round each other, cyan and white", busy(m.orbit(CYAN, WHITE, 0), "twist")[:12], 4, beat=1.5)
+    sing(s, "v7", "The build")
 
 
 def _haze(s: Score) -> None:
@@ -913,7 +886,7 @@ def _credits(s: Score) -> None:
 
 
 def _title(s: Score) -> None:
-    """The title in lights once at the start, in the bar before the verse (bar 1)."""
+    """The title in lights once at the start, over the first chords."""
     s.pic(1, 0, f"Intro: the title, '{TITLE_WORD}', purple ({PLAIN})", title_card("purple"), {11: 150}, text=TITLE_WORD)
 
 
@@ -945,7 +918,7 @@ def steady(built: list[show.Cue]) -> None:
         cue.cnf = c
 
 
-SCORE = (_intro, _title, _again, _build, _haze, _drop1, _break, _drop2, _peak, _outro, _credits)
+SCORE = (_title, _intro, _verse, _haze, _drop1, _break, _drop2, _peak, _outro, _credits)
 
 
 def score(lyrics: str | None = None) -> Score:

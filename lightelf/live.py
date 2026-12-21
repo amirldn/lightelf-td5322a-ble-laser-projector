@@ -340,7 +340,6 @@ class LiveRunner:
         self.bias_until = -math.inf
         self.recent: list[str] = []
         self.last_kind = BUILTIN
-        self._loaded_program = None
         self.last_traffic = -math.inf
         self.last_hard_at = -math.inf
         self.next_resync = -math.inf
@@ -525,8 +524,6 @@ class LiveRunner:
         now = self.clock.now()
         self.timeline.append(Sent(now, cue, source, late, self._phase_name(now)))
         self.last_kind = cue.kind
-        if cue.load_program or show.is_program(cue):
-            self._loaded_program = cue.load_program
         self.recent.append(cue.key)
         del self.recent[:-50]
         if self.music is not None and not source.startswith("song"):
@@ -548,12 +545,10 @@ class LiveRunner:
             self.log(f"hard     {cue.label}: suppressed (panic is on; 'r' to resume)")
             return
         start = self._ready(self.clock.now())
-        commands = cue.playback_commands(self._loaded_program)
-        late = start + show.cue_seconds(commands) - cue.at
-        if late > show.LATE_TOLERANCE_SECONDS:
-            self.log(f"hard     {cue.label}: SKIPPED, would land {late:+.2f}s late")
+        if start + cue.seconds > cue.at + show.LATE_TOLERANCE_SECONDS:
+            self.log(f"hard     {cue.label}: SKIPPED, would land {start + cue.seconds - cue.at:+.2f}s late")
             return
-        if await self._send(commands):
+        if await self._send(cue.commands):
             self.landed.add(id(cue))
             self.last_hard_at = cue.at
             self._record(cue, "hard", self.clock.now() - cue.at)
@@ -707,7 +702,6 @@ class LiveRunner:
         """The projector may have rebooted into its own mode, or lost what was sent while the link was deaf: put the
         night's look back (the current hard look, or the song's, or a fresh fill look)."""
         self.last_kind = BUILTIN
-        self._loaded_program = None
         self.soft_due = min(self.soft_due, self.clock.now())
         if self.music is not None:
             self.music.dirty = True
@@ -722,7 +716,6 @@ class LiveRunner:
 
     def _link_failed(self, error: Exception) -> None:
         self.link_up = False
-        self._loaded_program = None
         if self.panicked:
             self.panic_delivery = "failed"  # it may have rebooted lit; reconnect must send OFF again
         text = repr(error)

@@ -13,6 +13,12 @@ IDS = Path(__file__).with_name("library_ids.txt")
 
 
 class Registry(unittest.TestCase):
+    def test_glary_dove_is_out_of_rotation(self):
+        self.assertNotIn("prog:animation_a:37", library.LIBRARY)
+        self.assertNotIn("prog:animation_a:37", {item.id for item in night.load_items()})
+        for name, (build, *_) in choreo.SEQUENCES.items():
+            self.assertNotIn(("animation_a", 37), [(s.group, s.picture) for s in build()], name)
+
     def test_everything_reusable_is_registered(self):
         sources = {"icon": icons.ICONS, "beam": motion.PATTERNS, "text": motion.STYLES, "haze": beams.LOOKS,
                    "geo": geometry.LOOKS, "seq": choreo.SEQUENCES, "scene": scenes.SCENES}
@@ -110,7 +116,7 @@ class InTheShows(unittest.TestCase):
 
     def test_the_night_fills_from_the_library(self):
         items = {i.id: i for i in night.load_items()}
-        ours = [i for i in items if i.partition(":")[0] not in ("line", "prog")]
+        ours = [i for i in items if not i.startswith("prog:")]
         self.assertTrue(ours)
         for id_ in ours:
             self.assertEqual(items[id_].energy, library.get(id_).energy)
@@ -126,6 +132,8 @@ class InTheShows(unittest.TestCase):
         self.assertTrue(all(c.id == "icon:heart" and c.hold == 4.0 for c in cues))
         show.build(cues)
         self.assertEqual(plan._sting(items["reel:scissor"], phase).hold, 16.0)
+        for item in items.values():
+            self.assertIsNone(plan._item_cue(item, phase, phase.start, hold=25).effect, item.id)
 
 
 if __name__ == "__main__":

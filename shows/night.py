@@ -1,7 +1,7 @@
 """The party laser, dark until 21:30 and running until 05:00. See docs/night-design.md.
 
 Layers
-  * curation   shows/night_picks.json: energy 1-5 + tags + gates per built-in effect; every look of our own
+  * curation   shows/program_picks.json: energy 1-5 + tags + gates per Program look; every look of our own
                comes from the shared library (shows/library.py), picked by kind, tags and energy
   * hard cues  anchors at exact times (welcome, hours-to-go, minutes-to-go, the countdown, 2027, goodbye)
   * soft cues  generated live, one at a time, by next_soft(). The night is built from authored SCENES
@@ -28,20 +28,19 @@ from pathlib import Path
 
 from lightelf import art, show
 from lightelf.program import Scene
-from lightelf.show import Cue, blackout, builtin, frame, program
+from lightelf.show import Cue, blackout, frame, program
 from shows import beams, brand, choreo, library, nye_countdown, settings, signage
 from shows.scenes import SCENES, SceneDef
 from shows.nye_countdown import fine_words, split_name, words
 
 EVENT_MIDNIGHT = datetime(2027, 1, 1, 0, 0)   # local; never inferred
-HAZE = True                                    # haze machine confirmed: beam looks + outdoor effects on
+HAZE = True                                    # haze machine confirmed: enable beam looks
 HAZE_WEIGHT = 2                                # haze-tagged picks are this many times likelier with haze on
 SEED = 2027
 STINGS = True                                  # short library looks (icons, beam patterns, reel sequences) in the fill
 STING_WEIGHT = 0.5                             # how likely a sting is next to a full-length look of the same energy
 STING_SECONDS = {"icon": 4.0, "beam": 8.0, "reel": 16.0}   # icon: per step (three at most); the others: in all
 FILL_KINDS = ("seq", "haze", "geo")            # library kinds that fill the gaps between scenes at full length
-PICKS_FILE = Path(__file__).with_name("night_picks.json")
 H = 3600.0
 
 
@@ -67,30 +66,24 @@ class Phase:
     hold: tuple[float, float]
     tags: set | None = None          # effect must have one of these (None = any)
     exclude: set = field(default_factory=set)
-    sound: float = 0.0               # chance a sound-OK built-in runs sound-reactive
-    jump: float = 0.0                # chance a high-energy built-in uses colour jump
-    speed: int = 60
-    size: int = 60
     palette: str = "ice"             # brand / gradient palette for this stretch
     moments: int | None = 15         # minutes between brand/haze moments
-    families: tuple = ("line",)   # built-in families allowed (Line only: see BANNED_FAMILIES)
     kinds: tuple = ("beam", "geometry", "knot", "type", "safari", "fire")   # scene kinds this phase plays
 
 
 PHASES = [
     Phase("sundowner", LASER_START, clock("22:00"), (1, 2), (60, 100), palette="ice", moments=None),
     Phase("into_the_wild", clock("22:00"), SONG_SHOWS_START, (2, 3), (40, 60), palette="ice", moments=None),
-    Phase("build", SONG_SHOWS_START, clock("23:00"), (2, 3), (25, 40), sound=0.1, speed=55, size=60,
-          palette="ice"),
+    Phase("build", SONG_SHOWS_START, clock("23:00"), (2, 3), (25, 40), palette="ice"),
     Phase("peak", clock("23:00"), clock("23:50"), (3, 5), (20, 30), exclude={"reserved", "festive"},
-          sound=0.6, jump=0.3, speed=80, size=75, palette="neon", kinds=("beam", "geometry", "knot", "type")),
+          palette="neon", kinds=("beam", "geometry", "knot", "type")),
     # 23:50-00:04:23 belongs to the countdown (hard, locked): The Gathering, the count, the celebration
-    Phase("new_year", clock("00:00"), clock("01:30"), (3, 5), (20, 30), sound=0.7, jump=0.4, speed=80, size=75,
+    Phase("new_year", clock("00:00"), clock("01:30"), (3, 5), (20, 30),
           palette="neon", kinds=("beam", "geometry", "knot", "type", "fire")),
-    Phase("deep_night", clock("01:30"), clock("03:30"), (2, 4), (20, 35), sound=0.7, jump=0.3, speed=70, size=70,
+    Phase("deep_night", clock("01:30"), clock("03:30"), (2, 4), (20, 35),
           palette="royal", kinds=("beam", "geometry", "knot", "safari")),
     Phase("sunrise", clock("03:30"), clock("04:58"), (1, 2), (60, 100), {"calm", "safari", "animal", "beam", "haze"},
-          speed=40, size=55, palette="sunset", moments=30),
+          palette="sunset", moments=30),
 ]
 # Returned by phase_at() inside the countdown's lock window, so logs and contact sheets say "countdown".
 # next_soft() never generates anything for it: the countdown's own hard cues own that stretch.
@@ -106,15 +99,7 @@ FOCUS = {
 OVERRIDE_HOLD = {1: (60, 100), 2: (40, 60), 3: (25, 40), 4: (20, 30), 5: (15, 25)}   # seconds a look stays, by energy
 MIN_LOOK_SECONDS = 15   # don't start a soft look that an anchor would cut off sooner than this
 INTERLUDES = (1, 2)     # single looks between two scenes (alternates)
-# Changing built-in family makes the projector flash that family's title card ("线条 Line",
-# "动画 Animation", ...); it cannot be masked (darkness, double-send and blank frames all tested
-# 2026-12-17). Our own frames never change family. So the night stays in one family per block.
-FAMILY_BLOCK_SECONDS = 45 * 60
-# Program mode (lightelf.program) shows built-in graphics with no title card and never changes the remembered
-# family. Drawn and Program looks open the night. The first later Line look can show its title card if the
-# projector last used another family. The animation/outdoor picks live on as their
-# Program-mode equivalents in shows/program_picks.json.
-BANNED_FAMILIES = {"christmas", "animation", "outdoor"}
+# Program graphics and drawn looks work from any remembered family without a firmware title card.
 PROGRAM_FILE = Path(__file__).with_name("program_picks.json")
 
 
@@ -146,42 +131,24 @@ def sign_slots() -> list[tuple[float, str]]:
 
 @dataclass
 class Item:
-    id: str                          # "line:25" (built-in), or a library id: "haze:fan_swing", "icon:heart"
+    id: str                          # a Program pick or library id
     energy: int
     tags: set
-    sound_ok: bool = True
     not_before: float | None = None
     note: str = ""
 
-    @property
-    def family(self) -> str | None:
-        """Built-in family ("line", ...), or None for our own frames (which never change family)."""
-        family = self.id.partition(":")[0]
-        return family if family in ("line", "animation", "christmas", "outdoor") else None
-
 
 def load_items() -> list[Item]:
-    data = json.loads(PICKS_FILE.read_text())["effects"]
     items = []
-    for key, e in data.items():
-        family, _, index = key.partition(":")
-        if family not in ("line", "animation", "christmas", "outdoor") or not index.isdigit():
-            raise ValueError(f"{PICKS_FILE.name}: unknown effect id {key!r}")
-        if not 1 <= e["energy"] <= 5:
-            raise ValueError(f"{PICKS_FILE.name}: {key} energy must be 1-5")
-        if family in BANNED_FAMILIES:
-            continue
-        items.append(Item(key, e["energy"], set(e["tags"]), e.get("sound_ok", True),
-                          clock(e["not_before"]) if "not_before" in e else None, e.get("note", "")))
     for key, e in json.loads(PROGRAM_FILE.read_text())["looks"].items():
-        items.append(Item(key, e["energy"], set(e["tags"]), False,
+        items.append(Item(key, e["energy"], set(e["tags"]),
                           clock(e["not_before"]) if "not_before" in e else None, e["note"]))
     for kind in FILL_KINDS:                          # keyframed loops, haze looks, geometry: our own looks
         for entry in library.find(kind=kind):
-            items.append(Item(entry.id, entry.energy, set(entry.base), False, note=entry.note))
+            items.append(Item(entry.id, entry.energy, set(entry.base), note=entry.note))
     if STINGS:                                       # no flashing: an all-night fill is not a drop
         for entry in library.find(kind=tuple(STING_SECONDS), tags={"sting"}, exclude={"strobe"}):
-            items.append(Item(entry.id, entry.energy, set(entry.base), False, note=entry.note))
+            items.append(Item(entry.id, entry.energy, set(entry.base), note=entry.note))
     return items
 
 
@@ -303,9 +270,6 @@ class NightPlan:
         self.level: int | None = None
         self.high_streak = 0
         self.phase_name: str | None = None
-        self.family: str | None = None          # the projector's current built-in family, if known
-        self.family_until = -float("inf")
-        self.family_switches: list[tuple[float, str]] = []
         self.next_moment = -float("inf")
         self.moment_count = 0
         self.fill_since_piece = 0
@@ -342,8 +306,6 @@ class NightPlan:
             return None   # an anchor is about to cut in: keep the current look rather than flash a new one
         if phase.name != self.phase_name:
             self._enter(phase, t)
-        elif not self.queue and t >= self.family_until and len(phase.families) > 1:
-            self._choose_family(phase, t, change=True)   # block over: one title card, then a new family
         if not self.queue and self._sign_due(t) and self.signage and self.focus is None:
             self._queue_sign(phase, t, room)
         if not self.queue and t < SONG_SHOWS_START and self.focus is None and self.energy_override is None:
@@ -438,9 +400,6 @@ class NightPlan:
         self.queue = []
         if t < SONG_SHOWS_START:
             return
-        if phase.name == "new_year":
-            self.family = nye_countdown.FAMILY   # the countdown left the projector in this family
-        self._choose_family(phase, t)
         if phase.moments:
             minutes = phase.moments
             mark = (int((t - clock("00:00")) // (minutes * 60)) + 1) * minutes * 60
@@ -556,27 +515,9 @@ class NightPlan:
                    for s in pool]
         return self.rng.choices(pool, weights)[0]
 
-    def _choose_family(self, phase: Phase, t: float, change: bool = False) -> None:
-        """Keep the current family while allowed (no title card); otherwise switch once, for a block."""
-        def usable(family):
-            return sum(1 for i in self._eligible(phase, t, family=family) if i.family) >= 6
-        if not change and self.family in phase.families and usable(self.family):
-            if t >= self.family_until:
-                self.family_until = t + FAMILY_BLOCK_SECONDS
-            return
-        options = [f for f in phase.families if f != self.family and usable(f)] or \
-                  [f for f in phase.families if usable(f)] or list(phase.families)
-        new = self.rng.choice(options) if change else options[0]
-        if new != self.family:
-            self.family_switches.append((t, new))
-        self.family, self.family_until = new, t + FAMILY_BLOCK_SECONDS
-
-    def _eligible(self, phase: Phase, t: float, family: str | None = "current") -> list[Item]:
-        family = self.family if family == "current" else family
+    def _eligible(self, phase: Phase, t: float) -> list[Item]:
         out = []
         for item in self.items:
-            if item.family is not None and family is not None and item.family != family:
-                continue
             if self.focus is not None:
                 if not item.tags & FOCUS[self.focus][1]:
                     continue
@@ -623,16 +564,9 @@ class NightPlan:
             look = cue.label.partition(": ")[2]
             cue.label = f"{phase.name}: haze {look}" if kind == "haze" else f"{phase.name}: {look}"
             return cue
-        if item.id.startswith("prog:"):
-            e = self.program_looks[item.id]
-            scene = Scene(e["group"], e["picture"], 25, e.get("channels", {}))
-            return program(0, f"{phase.name}: {item.note}", scene, hold=hold, id=item.id, energy=item.energy)
-        family, index = item.id.split(":")
-        jump = item.energy >= 3 and self.rng.random() < phase.jump
-        sound = item.sound_ok and self.rng.random() < phase.sound
-        return builtin(0, f"{phase.name}: {item.note or item.id}", family, int(index),
-                       color="jump" if jump else "original", size=phase.size, speed=phase.speed,
-                       sound=sound, hold=hold, id=item.id, energy=item.energy)
+        e = self.program_looks[item.id]
+        scene = Scene(e["group"], e["picture"], 25, e.get("channels", {}))
+        return program(0, f"{phase.name}: {item.note}", scene, hold=hold, id=item.id, energy=item.energy)
 
     def _sting(self, item: Item, phase: Phase) -> Cue:
         """A short look from the library between two longer ones: a pictogram stepping through its animation in

@@ -186,6 +186,13 @@ class Drops(unittest.TestCase):
 
 
 class Sung(unittest.TestCase):
+    def test_opening_captions_land_on_the_recorded_words(self):
+        # Isolated clips from the opening verse, in seconds.
+        expected = {"verse 1": 5.36, "verse 2": 11.09, "verse 5": 21.76}
+        for role, onset in expected.items():
+            cue = next(c for c in SUNG if getattr(c, "role", None) == role and c.text)
+            self.assertAlmostEqual(cue.at, onset, delta=0.03, msg=role)
+
     def test_every_line_of_the_page_has_a_phrase(self):
         table, notes = lg.slots(PAGE)
         self.assertEqual(notes, [])
@@ -223,7 +230,7 @@ class Sung(unittest.TestCase):
         """Pinned, so rework cannot drift them: (beat in the bar, pictures) of some lines."""
         def lands(role):
             return [(round((c.at - lg.BAR0) / BEAT % 4, 2), c.names) for c in SUNG if getattr(c, "role", None) == role]
-        self.assertEqual(lands("verse 0"), [(1.78, ("hourglass",)), (0.5, ("cracked heart",))])
+        self.assertEqual(lands("verse 0"), [(2, ("hourglass",)), (0.8, ("cracked heart",))])
         self.assertEqual(lands("verse 3"), [(1.79, ("rocket",)), (0.3, ("battery",)), (2.3, ("battery",))])
         self.assertEqual(lands("drop 0"), [(3.32, ("hourglass",)), (2.0, ("cracked heart",))])
         self.assertEqual(lands("breakdown 5"), [(0.0, ("star",))])

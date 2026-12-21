@@ -85,13 +85,27 @@ tags, plus short icon, beam and reel "stings" between them; `STINGS = False` tur
   the small italic aside. A single stroke with a slight slant keeps lowercase counters open. Hold the
   audience call still for five fully readable seconds. Keep the agreed wording, casing and punctuation.
 - Split long credits at natural phrase boundaries. Keep small print face-on and give each part two seconds
-  clear of the next transmission. Work back from the next music return. Leave space to watch the real fireworks during the middle of the song.
+  clear of the next transmission. Work back from the next music return.
+- Frame PLACE TO BE with small lowercase “the” and “is”. Follow with RIGHT HERE, then the full party title.
+  After BEHIND YOU!, keep the music running through the blackout. Bring up “ok back here”
+  first. Start drawing three seconds before the drop so the whole phrase is readable for at least two.
+  Land the sunburst on the kick. Keep the visuals moving into the two-card gym joke.
   A012 is the calendar countdown. A046 is the hexagon tunnel. Use these instead of the elf-like dancer
   and repeated speed captions in the midnight show. Bring the room back before the shout.
 - For a supplied SVG lockup, inspect which paths belong to the lettering. Recompute the view box from
   those paths after removing the symbol. Otherwise invisible padding shrinks and shifts the wordmark.
   For a small knot beside type, try two steps per segment before removing corners. Spend the remaining
   points on the letters and reduce decorative detail first.
+- For a stepped 3D logo, use the original contours and clip magnified edges at the frame boundary.
+  Reveal more of the mark on each bar. Let the first full perspective finish drawing on the kick.
+  Budget the preceding blackout and each finished pose against the next send start. In
+  `shows/knot_reveal.py`, an 82-point pose takes about 0.70 s of a 1.38 s bar. Preview the
+  progressive drawing with `trace_in=True` and check both the personal SVG and the fallback.
+
+- Match a live drum break to measured strikes. Use distinct stick poses and moving coloured rims
+  through the roll. Check the next word's first stroke against the end of the fill.
+- Keep spinner instructions green and still after the flip. Simplify the chip to a rim, palm and
+  gold mark when it shares a frame with YOUR TRINKET CHIP. Check all the letters at the final point count.
 
 ## Haze
 
@@ -112,13 +126,18 @@ People notice a countdown that's two seconds out, so timing is designed backward
   and rejects overlaps (0.3 s command gap included). Let it tell you; don't paper over an overlap.
 - Keep the digits short. After 30, 29, 28 return to the effects. Only the last ten count all the way down.
   Preserve the first kick for a spinning colour wheel and one accent. Check the first visible light,
-  the second-slot start, the wheel continuing through the following bars and recovery after a missed upload.
+  the second-slot start and the motion through the following bars. The wall test showed that sending
+  a list can start it even over a drawn digit. For midnight, finish the list 100 ms before zero. Let its white pickup run for one firmware tick so the first colour arrives on the kick.
+  Never use a later mode switch to hide an early upload. Check camera frames alongside send times.
 - The real night uses the fixed local event midnight in `shows/night.py`. Its rehearsal and production
   plans share `shows/nye_countdown.py`. Standalone `tools.countdown` defaults to the next midnight and
   runs visuals only. Use `--rehearse SECONDS` with `--from/--until` for a short practice.
 - Score Eagle Rock in file seconds minus `track.DROP`. Preserve the first kick at zero, the measured
   returns and the blackout before each one. Keep the recording, playlist fade and lock on the same
   clock. Verify the last hold against `night.COUNTDOWN_END`, including the rehearsal power-off.
+- The direct MP3 owns the NYE clock. Schedule it before attempting the Spotify fade, confirm any pause
+  before logging success and keep the local player alive through Spotify errors. Simulate a refused
+  pause and an unavailable app. Check the file position against the original clock in both cases.
 - `--simulate` runs against a fake laser in real or scaled time; run it after every change.
 
 ## The all-night set (`shows/night.py`, `lightelf/live.py`)

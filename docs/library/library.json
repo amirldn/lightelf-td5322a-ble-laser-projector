@@ -16200,28 +16200,6 @@
   "anim": null
  },
  {
-  "id": "prog:animation_a:37",
-  "kind": "prog",
-  "note": "dove",
-  "energy": 2,
-  "tags": [
-   "animal",
-   "program",
-   "safari",
-   "still",
-   "vendor"
-  ],
-  "points": null,
-  "steps": 1,
-  "seconds": 20.0,
-  "animates": "still",
-  "source": "shows/program_picks.json",
-  "sample": null,
-  "view": "wall",
-  "img": null,
-  "anim": null
- },
- {
   "id": "prog:animation_b:9",
   "kind": "prog",
   "note": "giraffe-like grazer",

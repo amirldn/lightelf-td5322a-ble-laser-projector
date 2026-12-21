@@ -7,6 +7,7 @@ placeholder text (a page with no section headers, like the real one): the song's
 import hashlib
 import re
 import unittest
+from unittest.mock import patch
 
 from lightelf import art, show
 from shows import icons, motion
@@ -176,6 +177,20 @@ class Drops(unittest.TestCase):
 
 
 class Sung(unittest.TestCase):
+    def test_unrelated_sheet_cannot_supply_words_even_as_a_renderer_override(self):
+        opening = " ".join(PAGE.lower().split()[:8])
+        with patch.object(song, "UNRELATED_OPENING", hashlib.sha256(opening.encode()).hexdigest()[:16]):
+            table, notes = song.slots(PAGE)
+            self.assertFalse(any(s.text for s in table))
+            self.assertIn("unrelated", notes[0])
+            self.assertEqual([c.commands for c in song.cues(PAGE)], [c.commands for c in OURS])
+
+    def test_recorded_hook_landings(self):
+        for at, title in [(96.24, "BLUE"), (97.23, "LETTER"), (104.29, "LETTER")]:
+            cue = next(c for c in OURS if abs(c.at - at) < 0.02)
+            self.assertEqual(cue.text, title)
+            self.assertEqual(cue.lands, [(cue.at, len(cue.points) - 1, "whole")])
+
     def test_the_page_is_dealt_out_in_order_and_the_unsung_rest_is_noted(self):
         table, notes = song.slots(PAGE)
         self.assertEqual(TABLE["intro 0"].text, line(0))
@@ -211,11 +226,11 @@ class Sung(unittest.TestCase):
             self.assertIsNotNone(cue, f"bar {n} beat {b}")
             self.assertTrue(cue.names, cue.label)
 
-    def test_the_title_comes_back_seven_times_never_the_same_way(self):
+    def test_the_title_comes_back_nine_times_never_the_same_way(self):
         mine = [c for c in OURS if getattr(c, "text", None) in song.OWN_WORDS]
-        self.assertEqual(len(mine), 7)
+        self.assertEqual(len(mine), 9)
         looks = {(tuple(c.cnf), tuple(sorted(colours(c))), len(c.points)) for c in mine}
-        self.assertEqual(len(looks), 7)
+        self.assertEqual(len(looks), 9)
 
     def test_words_that_should_not_be_shown_stay_off_the_wall(self):
         target = song.key_word(TABLE["break 3"].text)

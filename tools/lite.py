@@ -38,21 +38,8 @@ def _norm(text: str) -> str:
 def playlist_tracks() -> list[dict]:
     """Tracks from any playlist export in music/playlist/*.json, as {title, artist, spotify, duration (seconds)}.
     Reads both shapes an export comes in: {title, artist, id, duration s} and {title, subtitle, uri, duration ms}."""
-    out = []
-    for path in sorted((MUSIC / "playlist").glob("*.json")):
-        try:
-            data = json.loads(path.read_text())
-        except ValueError:
-            continue
-        for t in (data if isinstance(data, list) else data.get("tracks", [])):
-            if not isinstance(t, dict) or not t.get("title"):
-                continue
-            artist = (t.get("artist") or t.get("subtitle") or "").replace("\u00a0", " ")
-            duration = float(t.get("duration") or 0)
-            out.append({"title": t["title"], "artist": ", ".join(p.strip() for p in artist.split(",") if p.strip()),
-                        "spotify": t.get("id") or t.get("uri", "").rpartition(":")[2] or None,
-                        "duration": (duration / 1000 if duration > 10000 else duration) or None})
-    return out
+    return [{"title": t["title"], "artist": t["artist"], "spotify": t["id"], "duration": t["duration"]}
+            for t in songs.playlist_tracks(MUSIC / "playlist")]
 
 
 def lookup(slug: str) -> dict:
@@ -81,19 +68,31 @@ def add(slug: str, title: str | None = None, artist: str | None = None, log=prin
     if not (MUSIC / f"{slug}.mp3").is_file():
         raise SystemExit(f"Put the song at music/{slug}.mp3 first (it is not in the repo).")
     found = lookup(slug)
-    title = title or found.get("title") or slug.replace("-", " ").title()
-    artist = artist or found.get("artist") or ""
+    # The file's own tags are the source of truth when a new track is not yet in an exported playlist.
+    audio = MUSIC / f"{slug}.mp3"
+    tagged_title, tagged_artist = songs.read_audio_tags(str(audio))
+    title = title or tagged_title or found.get("title") or slug.replace("-", " ").title()
+    artist = artist or tagged_artist or found.get("artist") or ""
     if not artist:
         log(f"{slug}: no artist known (pass --artist, or edit music/lite_songs.json): the credits will be the title only")
     entry = {"title": title, "artist": artist}
-    if found.get("spotify"):
-        entry["spotify"] = found["spotify"]
+    matching = [t for t in playlist_tracks() if songs.strict_match(title, artist, t["title"], t["artist"])]
+    if matching:
+        from tools.playlist import audio_length
+        length = audio_length(audio)
+        verified = next((t for t in matching if length is not None
+                         and abs(length - t["duration"]) <= songs.LENGTH_TOLERANCE), None)
+        if verified:
+            entry["spotify"] = verified["spotify"]
+            songs.SPOTIFY.setdefault(verified["spotify"], slug)
+        else:
+            log(f"{slug}: playlist ID not registered: verify the audio version and title/artist first")
     entries[slug] = entry
     songs.LITE[slug] = entry                                  # (the registry was read when this process started)
     songs.SONGS.setdefault(slug, "shows.lite")
     lite.MY_SONGS_FILE.write_text(json.dumps(entries, indent=1, ensure_ascii=False) + "\n")
     log(f"{slug}: added to music/{lite.MY_SONGS_FILE.name} as {title!r} by {artist or '?'}"
-        + (f" (Spotify {found['spotify']})" if found.get("spotify") else ""))
+        + (f" (Spotify {entry['spotify']})" if entry.get("spotify") else ""))
 
 
 def run(slug: str, force: bool = False, render: bool = False, words: bool = False, log=print) -> list[str]:

@@ -10,6 +10,7 @@ import hashlib
 import random
 import re
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from lightelf import art, show
@@ -220,6 +221,20 @@ class Drops(unittest.TestCase):
 
 
 class Sung(unittest.TestCase):
+    def test_unrelated_sheet_cannot_supply_words_even_as_a_renderer_override(self):
+        opening = " ".join(PAGE.lower().split()[:8])
+        with patch.object(song, "UNRELATED_OPENING", hashlib.sha256(opening.encode()).hexdigest()[:16]):
+            table, notes = song.slots(PAGE)
+            self.assertFalse(any(s.text for s in table))
+            self.assertIn("unrelated", notes[0])
+            self.assertEqual([c.commands for c in song.cues(PAGE)], [c.commands for c in OURS])
+
+    def test_recorded_hook_landings(self):
+        for at, title in [(64.31, "BLUE"), (67.73, "BLUE"), (132.88, "BLUE"), (136.30, "BLUE")]:
+            cue = next(c for c in OURS if abs(c.at - at) < 0.02)
+            self.assertEqual(cue.text, title)
+            self.assertEqual(cue.lands, [(cue.at, len(cue.points) - 1, "whole")])
+
     def test_every_line_of_the_page_has_a_phrase(self):
         table, notes = song.slots(PAGE)
         self.assertEqual([TABLE[r].text for r in LINES], [line(n, 8) for n in range(17)])
@@ -230,7 +245,7 @@ class Sung(unittest.TestCase):
         self.assertEqual(song.LYRICS_FILE, repo / "music" / "cura-ao-blue-lyrics.txt")
         if song.LYRICS_FILE.is_file():
             self.assertTrue(song.lyrics_source())
-            self.assertTrue(all(s.text for s in song.slots()[0]))
+            self.assertEqual(song.slots(), song.slots(song.lyrics_source()))
             self.assertEqual(song.score().missed, [])
 
     def test_every_sung_line_gets_a_picture_on_its_first_syllable(self):
@@ -270,10 +285,10 @@ class Sung(unittest.TestCase):
 
     def test_the_title_word_never_looks_the_same_twice(self):
         words = [c for c in SUNG if getattr(c, "text", None) == song.WORD]
-        self.assertEqual(len(words), 4)
-        self.assertEqual(len({c.label.split("' ", 1)[1] for c in words}), 4)
-        self.assertEqual(len({(tuple(c.cnf), tuple(sorted(colours(c)))) for c in words}), 4)
-        self.assertEqual(len([c for c in OURS if getattr(c, "text", None) == song.WORD]), 4)     # our own word: there without the page too
+        self.assertEqual(len(words), 6)
+        self.assertEqual(len({c.label.split("' ", 1)[1] for c in words}), 6)
+        self.assertEqual(len({(tuple(c.cnf), tuple(sorted(colours(c)))) for c in words}), 6)
+        self.assertEqual(len([c for c in OURS if getattr(c, "text", None) == song.WORD]), 6)     # our own word: there without the page too
 
     def test_the_two_questions_come_back_with_the_door_the_other_way(self):
         doors = [c for c in SUNG if getattr(c, "role", None) in ("v2", "v3", "d2") and "door" in c.names]

@@ -17,10 +17,13 @@ from lightelf.nye_audio import firefly_context, load_local
 
 if bt.CBManager.authorization() in (bt.CBManagerAuthorizationDenied, bt.CBManagerAuthorizationRestricted):
     raise SystemExit("Bluetooth unavailable. Check System Settings → Privacy & Security → Bluetooth → Terminal.")
-state = SpotifyApp().read()
+spotify = SpotifyApp()
+spotify.allowed = True  # Bound the optional check even if Spotify is unresponsive.
+state = spotify.read()
 if state.status.startswith("error") or state.status == "not running":
-    raise SystemExit(f"Spotify {state.status}. No rehearsal started.")
-print(f"Spotify {state.status} {state.title}")
+    print(f"WARNING: Spotify {state.status}. The MP3 will still play. Pause Spotify manually if needed.")
+else:
+    print(f"Spotify {state.status} {state.title}")
 print(f"Eagle Rock ready ({load_local().duration():.2f} s)")
 try:
     firefly_context()

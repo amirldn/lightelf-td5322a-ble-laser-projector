@@ -9,13 +9,13 @@ This file is the contract between `shows/night.py` (the plan) and `lightelf/live
 - The connected projector stays off until 21:30. The wake-up opens with EPILEPSY WARNING and one blink, then a dark beat, a sparse line and a breathing cone. The wall-only version assembles the knot in place of those two haze looks.
 - The welcome opens with YOU HAVE FOUND YOURSELF, the configured party title and year, then a thank-you. A dark beat leads into the large A-Knot and the host's explanation. The party messages and optional parrot card lead into the later shows and countdown teaser. A small A-Knot hands back to quiet ambience at 21:32.
 - Until 22:30, long blue and cyan haze cues alternate with a small still or gently animated A-Knot. Draw Yourself signs lead this hour. Spotify audio can play throughout, with the first poll for synced visuals at 22:30.
-- From 22:30 the ambient rotation starts at energy 2–3. The 23:00 phase opens the full pre-midnight range of 3–5. A Line title card can appear on the first Line effect if the projector was last left in another family.
+- From 22:30 the ambient rotation starts at energy 2–3. The 23:00 phase opens the full pre-midnight range of 3–5. The rotation uses drawn looks and Program scenes, both of which work without firmware title cards.
 
 ## Decisions
 
 | Topic | Decision | Why |
 |---|---|---|
-| Source of truth | `shows/night_picks.json` in the repo is the only thing the show reads. The picker is an editor; Claude syncs it to the JSON on request (db → JSON), and the runner prints what it loaded and rejects unknown ids. | No silent drift between two copies; the show runs offline. |
+| Source of truth | `shows/program_picks.json` and the shared look library supply the rotation. | The show runs offline. |
 | Midnight | `EVENT_MIDNIGHT = 2027-01-01 00:00 local`, hard-coded. `--rehearse` / `--at HH:MM` shift it for practice. | "Nearest midnight" is ambiguous and could fire a real countdown on a rehearsal night. |
 | Curation primitive | Per effect: `energy` 1–5 + a few `tags` + optional gates (`not_before`, `sound_ok`, `max_per_hour`, `pinned_only`). Phases ask for an energy range + tag filters. | One slot per effect is too rigid (lightning fits build *and* peak). |
 | Shape | Fill is mostly **set pieces** (3–6 cue mini-sequences with their own arc) plus single-effect fill; energy does a bounded random walk inside the phase range with a forced breather after ~4 high cues. | Random picks give a slideshow; authored contrast gives a show. |
@@ -121,9 +121,8 @@ Deviations from / additions to the interface above, as built in `lightelf/live.p
 * The projector plays it whenever it **changes family**. Our own frames never change family, and switches
   inside one family never show it. Not maskable: laser-off for 2-4 s, sending the effect twice, and covering
   with a blank frame all failed (the card plays as soon as light is back). The stop-picture command is not the cause.
-* So: the countdown uses only the LINE family plus our own frames (`nye_countdown.FAMILY`, enforced in `cues()`);
-  the 23:50 gather phase switches the night to LINE; the night keeps one family per ~45 min block
-  (`FAMILY_BLOCK_SECONDS`), giving ~15 cards in 11 hours; the Christmas family is banned.
+* The night and the countdown use drawn frames and Program scenes so title-card behavior never depends on which
+  family the projector last remembered. `program lines` is a Program graphics group.
 * **Program mode (mode 7) shows NO title cards** (tested 2026-12-17, tools/program_test.py). Four stored scenes from
   four different groups (lines #3, Animation A #2, arcs #5, Animation B #0) looped for 20 s with no card on entry or
   between scenes. Seen: winged lion (Anim A #2), circles (arcs #5), woman opening hands (Anim B #0), a big line
@@ -161,7 +160,7 @@ Deviations from / additions to the interface above, as built in `lightelf/live.p
 * Webcam stills of all 65 animated graphics (picker/program/, not published). Names in shows/program_picks.json.
 * **Night rehearsal (tools.night --send --at 21:27, 5.5 min):** Line effects, Program looks and our frames mixed
   freely with no title card at any change. Dots group dropped (too faint).
-* Line effects, Program looks and drawn frames share the night. The quiet opening uses drawn frames.
+* The current night uses Program looks and drawn frames. The quiet opening uses drawn frames.
 
 ## Version 2: scenes, energy waves, the ring (2026-12-18)
 

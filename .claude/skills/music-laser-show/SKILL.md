@@ -11,8 +11,8 @@ can't receive a picture per beat, so the trick is to let the projector run the f
 scene lists on its own clock) and to send a new list only every bar or two, timed so it lands on a downbeat.
 
 Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels), and the projector skill
-`lightelf-laser` before sending anything. Finished examples to copy from are `shows/delilah.py` and `shows/run.py` (words-led, faster)
-(Fred again.., "Delilah"), played by `tools/music.py`.
+`lightelf-laser` before sending anything. For picture-led scores, see `shows/run.py`. For full story shows, see
+Fred again..'s Delilah (`shows/delilah.py`) and YAZ's Anymore (`shows/tracks/anymore.py`).
 
 ## Workflow
 
@@ -31,20 +31,21 @@ Read `docs/FINDINGS.md` first if you haven't (hardware facts, Program channels),
    motion; stills hide the most important property (constant movement). See `references/reel-lessons.md` for
    what one strong reference taught us.
 5. **Storyboard the pictures before writing cues.** Lay out the lyrics by section and index and, for each sung
-   line, write down the word that can be drawn, its picture (an existing icon, or a new one to draw), how that
+   line, pick the word or short phrase that carries its meaning. Plan its picture, how that
    picture changes on each repeat, and the beams that sit between the lines. Map the song's story onto pictures
    across passes (in Run! the heart beats, then breaks, then becomes a skull on the line that asks if they're
    dead). It's far cheaper to fix a storyboard than a scored show. See `references/run-pictures.md` for how
    the first picture-led show was made. Aim high on design: a world with a recurring character, continuous-line figures,
-   morphs, fake 3D camera moves and animation principles (`references/illustration-craft.md`).
+   morphs, fake 3D camera moves and animation principles (`references/illustration-craft.md`). For a Delilah-style
+   rewrite, read the Anymore case study in that reference before building the new score. Give each act a change
+   in the character or situation that the viewer can see, and use the strongest musical returns to reveal those changes.
    **Read `references/famous-craft.md` before you storyboard**: it is how the best show so far was planned (the
    storyboard in the docstring, one energy arc with a motif that escalates, a rotator for a word that keeps coming
    back, a colour plan with the rainbow kept for one peak, ad-libs scored literally, and a `missed` list a test
    keeps empty).
 6. **Write the show module** (`shows/tracks/<song_slug>.py`, found automatically by its file name: draft it as
-   `shows/tracks/_draft_<song>.py` so a half-built file can't break other work, and register any new pictures with
-   `icons.add(...)` so the library can reuse them; modelled on `shows/run.py` for a picture-led show or
-   `shows/delilah.py` for a text-led one): constants for the grid,
+   `shows/tracks/_draft_<song>.py` so a half-built file can't break other work). Keep scene-specific drawings with
+   the score. Register a new picture with `icons.add(...)` when it is reusable by the library. Include constants for the grid,
    `bar(n, beat)`, the section list, then `cues()` returning the cue list. Keep text that belongs to the user
    (party name, logo) in `shows/settings_local.py`, never in the module.
 7. **Render and measure**:
@@ -262,9 +263,10 @@ picture, or goes. Aim for pictures to outnumber text-only frames by a wide margi
   and a richer one (or picture plus key word) on its last; or one paced frame holding both when the second needs
   all the points (a word seen double). A Program list still needs three beats after any frame, so in a drop a
   bar of pictures is: frame on the downbeat, frame on the half bar, beams back on beat 1 of the next bar.
-- **Find the picture word, then measure it**: per line, pick the noun or verb that can be drawn and note its place
-  in the line by section and index (never its text). Measure its onset like a line's (below); inside a line it is
-  only good to about a quarter of a beat, so say so.
+- **Choose the phrase before choosing the picture.** Prefer the action, emotional turn or hook. If a lone word
+  loses its meaning out of context, use a short phrase or let the picture carry the line. Make a requested word
+  or pairing a story beat, and reference the lyric by section and index in code. Then measure the selected word
+  inside the line. An estimate within a quarter beat is often the limit in a dense mix.
 - **Repeats come back different**: another picture, the next step of the same one, or the same in hotter colours.
   Let a picture tell the line's story across passes (the heart beats, then breaks, then pounds).
 - **Seeing double** (`icons.double_vision`): any frame printed twice in two colours, out of register; a word needs
@@ -301,6 +303,9 @@ pre-drop hook half a bar early. Measure the singing instead:
 - A text frame should **finish arriving as the word starts**. Its send begins about its send time earlier
   (≈ 1 s for a full line), and it traces itself in meanwhile, which looks right: the word writes itself as it's
   sung. A second word group can sit on a quarter beat when the 0.3 s command gap needs the room.
+- A synced lyric file often timestamps the **line**. For a featured word inside it, listen and check the next
+  consonant or vowel in the local audio. Use repeated phrases to corroborate the offset. Test the chosen landing
+  and inspect the finished lettering through the next cue's trace-in to check usable reading time.
 - When the word must stay up into a drop, shorten the pre-drop blackout (0.36 s worked) rather than cutting the
   word early.
 - Pin every fixed landing with a test, so later rework can't drift it.
@@ -373,8 +378,10 @@ out of sync" reports.
 ## Before calling it done
 
 - [ ] Per-section lit motion and changes per second measured, and in the reference's range.
-- [ ] Every drop: a blackout of about 0.75 s, then the downbeat look lands within a frame.
-- [ ] Frames checked by eye around every drop and text moment; no garbled or unreadable text.
+- [ ] Every drop has deliberate contrast before the hit, with first visible light within a frame of the measured
+      musical attack. Check which sound earns the main hit when a pickup and the full drums arrive separately.
+- [ ] Check rendered frames by eye around each drop and text moment. Read the completed word and check how long it
+      stays unobstructed between the incoming draw and the next cue's trace.
 - [ ] Every sung line has a picture landing within 0.1 s of its word (a test holds it), and pictures outnumber
       text-only frames in every section.
 - [ ] Tests pass; the show builds with no overlap; a fake-laser run lands every cue.

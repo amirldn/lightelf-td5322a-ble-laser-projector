@@ -56,6 +56,26 @@ Let abstract beam looks resolve into figures and dissolve back: wavy lines that 
 other won recognition at the ILDA awards. Two beams that reach across the room and become two hands touching is
 exactly the kind of moment a lyric about touch should get.
 
+## 8. A Delilah-style rewrite in practice
+
+[Anymore](../../../../shows/tracks/anymore.py) follows a passenger in a red scarf through a rainy street. The
+headlights establish the place, the glass and a ticket for two suggest an absent companion, and the camera
+returns to the shelter to reveal an empty seat. At the end the passenger walks away and the scarf becomes the
+horizon. The repeated props make the ending readable without an explanatory caption.
+
+- **Storyboard the decisions.** Give each act an action and a visual consequence. On a repeated hook, change the
+  character's posture, the object or the camera angle so the viewer learns something new. Sketch the bookend
+  early so the opening plants what the ending pays off.
+- **Let the words belong in the scene.** Use a destination board, thought cloud or similar story object when it
+  suits the phrase. In Anymore, the same thought returns over a reaching, crouched and finally released figure.
+  Set the lettering and its clear space first. Simplify the contour and figure before shrinking important glyphs.
+  The finished thought cards held fully drawn for about 0.5 to 0.8 seconds before the next send began.
+- **Give separate musical events distinct jobs.** A vocal return without the kick can reveal an empty seat. Save
+  the biggest burst for the measured full-band attack and let the following phrase develop the story.
+- **Review the sequence as well as the still.** Render a small contact sheet before committing to the full render.
+  Inspect the actual haze frames after the word finishes and before the next frame starts to draw. Then check a
+  short excerpt with the source audio to confirm the word, the reaction and the next attack read in order.
+
 ## Sources
 
 - [Motion Design School: morphing study](https://motiondesign.school/blog/morphing-study-how-to-create-animated-transition/)

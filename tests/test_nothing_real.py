@@ -11,6 +11,7 @@ import random
 import re
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from lightelf import art, show
 from shows import icons, library, motion, songs
@@ -245,12 +246,18 @@ class Sung(unittest.TestCase):
         self.assertEqual(len(set(song.PAGE.values())), song.PAGE_LINES)
         self.assertEqual(sorted(song.PAGE.values()), list(range(song.PAGE_LINES)))
 
-    def test_the_real_page_is_found_and_fits_if_it_is_here(self):
+    def test_default_captions_are_sparse_and_bar_pinned(self):
         repo = Path(__file__).resolve().parents[1]
-        self.assertEqual(song.LYRICS_FILE, repo / "music" / "nothing-real-lyrics.txt")
+        self.assertEqual(song.LYRICS_FILE, repo / "music" / "nothing-real-captions.txt")
+        target = TABLE["b2"]
+        with patch.object(song, "lyrics_source", return_value=f"bar {target.bar}: SKY"):
+            table, notes = song.slots()
+            self.assertEqual(notes, [])
+            self.assertEqual([s.role for s in table if s.text], [target.role])
+            self.assertEqual(song.slots(song.lyrics_source()), (table, notes))
+            self.assertEqual([c.text for c in song.cues() if getattr(c, "role", None) == target.role
+                              and getattr(c, "text", None)], ["SKY"])
         if song.LYRICS_FILE.is_file():
-            self.assertTrue(song.lyrics_source())
-            self.assertTrue(all(s.text for s in song.slots()[0]))
             self.assertEqual(song.slots()[1], [])
             self.assertEqual(song.score().missed, [])
 

@@ -253,10 +253,10 @@ class Literal(unittest.TestCase):
             both = next(c for c in cues if role(c) == "d7")
             self.assertEqual(set(both.names), {"eiffel_tower", "temple"})
 
-    def test_the_projectors_world_map_is_the_trip_and_its_dove_the_flight(self):
+    def test_the_projectors_world_map_is_the_trip_and_its_parrot_the_flight(self):
         looks = {c.look: c for c in SUNG if builtin(c)}
         self.assertAlmostEqual(looks["prog:animation_a:1"].at, bar(36, 0.8), places=3)
-        self.assertAlmostEqual(looks["prog:animation_a:37"].at, bar(61, 0.8), places=3)
+        self.assertAlmostEqual(looks["prog:animation_a:10"].at, bar(61, 0.8), places=3)
 
 
 class Variety(unittest.TestCase):
@@ -353,7 +353,7 @@ class Sung(unittest.TestCase):
         self.assertLessEqual(len(song.COVERED), 11)
         looks = {c.look for c in SUNG if getattr(c, "look", None)}
         self.assertIn("prog:animation_a:1", looks)               # d8-d10
-        self.assertIn("prog:animation_a:37", looks)              # e1-e2
+        self.assertIn("prog:animation_a:10", looks)              # e1-e2
         self.assertTrue([c for c in SUNG if bar(40) <= c.at < bar(42) and show.is_program(c)])   # d13-d16: beams
         self.assertTrue(any(show.is_program(c) and abs(c.at - bar(20)) < 0.001 for c in SUNG))   # b7: dark into the hit
 

@@ -10,6 +10,7 @@ import hashlib
 import random
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from lightelf import art, show
 from shows import icons, motion
@@ -311,17 +312,20 @@ class Sung(unittest.TestCase):
         short, notes = song.slots("\n".join(line(n) for n in range(8)))
         self.assertTrue(notes)                                   # a short page: the missing lines are pictures only
 
-    def test_the_real_page_is_found_and_fits_if_it_is_here(self):
+    def test_default_captions_are_sparse_and_bar_pinned(self):
         repo = Path(__file__).resolve().parents[1]
-        self.assertEqual(song.LYRICS_FILE, repo / "music" / "it-was-never-a-waste-lyrics.txt")
-        if song.LYRICS_FILE.is_file():
-            self.assertTrue(song.lyrics_source())
+        self.assertEqual(song.LYRICS_FILE, repo / "music" / "it-was-never-a-waste-captions.txt")
+        target = TABLE["c0"]
+        with patch.object(song, "lyrics_source", return_value=f"bar {target.bar}: SKY"):
             table, notes = song.slots()
-            self.assertTrue(all(s.text for s in table))
             self.assertEqual(notes, [])
+            self.assertEqual([s.role for s in table if s.text], [target.role])
+            self.assertEqual(song.slots(song.lyrics_source()), (table, notes))
+            self.assertEqual([c.text for c in song.cues() if getattr(c, "role", None) == target.role
+                              and getattr(c, "text", None)], ["SKY"])
+        if song.LYRICS_FILE.is_file():
+            self.assertEqual(song.slots()[1], [])
             self.assertEqual(song.score().missed, [])
-            worded = [c for c in song.cues() if getattr(c, "text", None) and role(c) != "-"]
-            self.assertGreaterEqual(len(worded), 20)
 
     def test_every_sung_line_gets_a_picture_while_it_is_sung(self):
         """With the lyrics page and without it: every line not scored otherwise (COVERED) has a cue on its measured

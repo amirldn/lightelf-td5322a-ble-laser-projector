@@ -87,14 +87,38 @@ def load_local():
     return player
 
 
-async def _cue_spotify(clock, desktop, start):
+async def _pause(clock, desktop, log):
+    """Spotify may acknowledge pause before its player state catches up."""
+    await desktop.command("pause")
+    began = clock.now()
+    first = await desktop.read()
+    state = first
+    retried = False
+    while state.playing:
+        elapsed = clock.now() - began
+        if state.track_id != first.track_id:
+            raise RuntimeError("Spotify selection changed while waiting for pause")
+        if elapsed >= 4:
+            raise RuntimeError(f"Spotify did not pause after {elapsed:.1f}s")
+        if elapsed >= 1 and not retried:
+            log("NYE      Spotify still playing. Retrying pause once.")
+            await desktop.command("pause")
+            retried = True
+        await clock.sleep(.15)
+        state = await desktop.read()
+    if state.status not in ("paused", "stopped"):
+        raise RuntimeError(f"Spotify pause unconfirmed ({state.status})")
+    return state
+
+
+async def _cue_spotify(clock, desktop, start, log):
     """Audition muted so an unsupported local URI can fall back before the first sample."""
     await desktop.launch()
     for _ in range(5):
         await clock.sleep(.10)
         state = await desktop.read()
         if song.matches(state) and state.playing:
-            await desktop.command("pause")
+            await _pause(clock, desktop, log)
             await desktop.seek(0)
             held = await desktop.read()
             if song.matches(held) and not held.playing:
@@ -105,18 +129,12 @@ async def _cue_spotify(clock, desktop, start):
     raise RuntimeError("Spotify did not cue the Eagle Rock URI")
 
 
-async def _local(clock, desktop, player, start, log):
-    # Never layer two copies if Spotify is still starting or couldn't be paused.
-    await desktop.command("pause")
-    held = await desktop.read()
-    if held.playing:
-        raise RuntimeError("Spotify did not pause")
+def _local(clock, player, start, log):
     when = max(start, clock.now() + .20)
     player.setCurrentTime_(when - start)
     if not player.playAtTime_(player.deviceCurrentTime() + when - clock.now()):
         raise RuntimeError("Mac could not schedule the MP3")
     log(f"NYE      local MP3 scheduled from {when - start:.3f}s")
-    return held
 
 
 async def _return_music(clock, desktop, original, held, context, log):
@@ -202,14 +220,11 @@ async def handover(clock, mode, latency, log=print, *, desktop=None, load=load_l
             log(f"NYE      Firefly ready in playlist, {RETURN_DELAY:g}s after Eagle Rock ends.")
         except (OSError, ValueError) as error:
             log(f"WARNING: NYE playlist unavailable ({error}). Firefly will need a manual start.")
+    original = None
+    restore = None
     try:
-        original = await desktop.read()
-        volume = await desktop.volume()
         try:
             player = await asyncio.to_thread(load)
-            # Open the output before fading. Preparing it during the 1:00 frame
-            # can block the BLE loop just as the last packets are due.
-            player.setVolume_(volume / 100)
             if not await asyncio.to_thread(player.prepareToPlay):
                 raise RuntimeError("Mac could not prepare the MP3")
         except Exception as error:
@@ -217,10 +232,18 @@ async def handover(clock, mode, latency, log=print, *, desktop=None, load=load_l
                 raise
             player = None
             log(f"NYE      MP3 backup unavailable ({error})")
-        if clock.now() > fade_start:
-            raise RuntimeError("Insufficient time for handover")
-        await clock.sleep_until(fade_start)
+
+        # The Mac's audio clock owns the countdown. No Spotify request, including
+        # a slow first read, gets to delay the direct file or cancel its player.
+        if mode == "local":
+            _local(clock, player, start, log)
         try:
+            original = await desktop.read()
+            volume = await desktop.volume()
+            if player is not None and volume > 0:
+                player.setVolume_(volume / 100)
+            await clock.sleep_until(fade_start)
+            restore = volume
             if original.playing:
                 log(f"NYE      fading Spotify at T{clock.now():+.3f}s")
                 for step in range(1, 21):
@@ -228,11 +251,11 @@ async def handover(clock, mode, latency, log=print, *, desktop=None, load=load_l
                     await desktop.set_volume(round(volume * (20 - step) / 20))
             else:
                 await desktop.set_volume(0)
-            await desktop.command("pause")
-            log(f"NYE      Spotify paused. {start - clock.now():.2f}s quiet before Eagle Rock.")
+            paused = await _pause(clock, desktop, log)
+            log(f"NYE      Spotify paused. {max(0, start - clock.now()):.2f}s until Eagle Rock.")
             if mode == "spotify":
                 try:
-                    await _cue_spotify(clock, desktop, start)
+                    await _cue_spotify(clock, desktop, start, log)
                     await desktop.set_volume(volume)
                     await clock.sleep_until(start - .04)
                     await desktop.command("play")
@@ -245,14 +268,22 @@ async def handover(clock, mode, latency, log=print, *, desktop=None, load=load_l
                     if player is None:
                         raise
                     log(f"NYE      {error}. Switching to the MP3 on the same clock.")
+                    _local(clock, player, start, log)
                     mode = "local"
+                    paused = await _pause(clock, desktop, log)
             if mode == "local":
-                held = await _local(clock, desktop, player, start, log)
-        finally:
-            try:
-                await desktop.set_volume(volume)
-            except Exception as error:
-                log(f"WARNING: Check Spotify volume, could not restore {volume} ({error})")
+                held = paused
+            await desktop.set_volume(volume)
+            restore = None
+        except Exception as error:
+            if mode != "local":
+                raise
+            # Leave any completed fade in place until the recording is over.
+            # Never unwind the local player's lifetime on a Spotify failure.
+            log(f"WARNING: Spotify handover failed ({error}). MP3 scheduled. "
+                "Pause Spotify on your phone if you still hear it.")
+            held = original
+
         if mode == "spotify":
             await _check(clock, desktop, start, log)
             if not context:
@@ -262,7 +293,13 @@ async def handover(clock, mode, latency, log=print, *, desktop=None, load=load_l
             await clock.sleep_until(start + song.DURATION - .04)
             await desktop.command(f'if (id of current track) is "{song.URI}" then pause')
         else:
-            await clock.sleep_until(start + 2)
+            # A device change can invalidate a previously accepted schedule.
+            # Recover once at the elapsed position, keeping the kick fixed.
+            await clock.sleep_until(max(start, clock.now()) + .5)
+            if not player.isPlaying() and clock.now() < 0:
+                log("WARNING: MP3 did not start. Retrying on the same clock.")
+                _local(clock, player, start, log)
+            await clock.sleep_until(max(start + 2, clock.now() + .5))
             if not player.isPlaying():
                 log("WARNING: NYE local player is not playing. Check the audio output.")
             else:
@@ -272,12 +309,26 @@ async def handover(clock, mode, latency, log=print, *, desktop=None, load=load_l
             await clock.sleep_until(start + song.DURATION)
             return
         await clock.sleep_until(start + song.DURATION + RETURN_DELAY)
-        await _return_music(clock, desktop, original, held, context, log)
+        try:
+            if restore is not None:
+                await desktop.set_volume(restore)
+                restore = None
+            if original is not None:
+                await _return_music(clock, desktop, original, held, context, log)
+            elif context:
+                log("WARNING: Spotify unavailable at fade. Start Firefly manually.")
+        except Exception as error:
+            log(f"WARNING: Could not return to Spotify ({error}). Check playback.")
     except Exception as error:
         log(f"WARNING: NYE audio failed ({error}). Countdown continues on the clock.")
     finally:
         if player is not None:
             player.stop()
+        if restore is not None:
+            try:
+                await desktop.set_volume(restore)
+            except Exception as error:
+                log(f"WARNING: Check Spotify volume, could not restore {restore} ({error})")
 
 
 if __name__ == "__main__":

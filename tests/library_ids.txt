@@ -451,7 +451,6 @@ prog:animation_a:20
 prog:animation_a:19
 prog:animation_a:38
 prog:animation_a:40
-prog:animation_a:37
 prog:animation_b:9
 prog:animation_a:27
 prog:animation_a:42

@@ -99,8 +99,8 @@ through and loops by itself. Step the graphic, colour, size or a fixed rotate an
 animation with no streaming: a heart that beats, rings that ripple out, a starburst rushing at you, a firework
 shell. See `shows/choreo.py`.
 
-A show mixes all three. Keep built-ins to **one family** (the night uses LINE only, primed once before guests
-arrive) and use Program scenes for the other animated content.
+Use drawn frames and Program scenes for a show that must run without firmware title cards. If a standalone show
+uses firmware family effects, keep them to one family and prime it before the audience arrives.
 
 ## Pictograms
 

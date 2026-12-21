@@ -55,7 +55,7 @@ wants is at home in Finsbury and isn't interested.
   * The second chorus is the tour again in the heat (cyan, gold, red), every picture a step on: the tower leaning
     further, the Zs of sleep, the bag swung, the suitcase, the sun turning, the lips puckered, the clock tower ringing,
     the heart falling in two.
-  * The second verse is Spain, red and gold: photos fanned out (the past), the projector's own DOVE flying, a pin on Spain's capital, a handshake, a beating heart, a couple twirling, the jet flying away.
+  * The second verse is Spain, red and gold: photos fanned out (the past), the projector's own PARROT flying, a pin on Spain's capital, a handshake, a beating heart, a couple twirling, the jet flying away.
   * The wind-down is the night flight through the haze: EIGHT BARS (68-75) with no picture, only beams in the air (an
     airport beacon, a sheet of light sweeping, a liquid sky, contrails twisting, a vortex, a riser into the dark).
   * Drop 3 is THE RAINBOW: the globe with a heart pinned on home in thirty beams of every colour; the jet landing;
@@ -74,7 +74,7 @@ red and gold); words in Script, a postcard hand (sentence case, one colour, the 
 it); the motif is a globe, and the signature family is ROUTES: orbits, loops and arcs like flight paths round a globe
 (geo: torus, atom, lissajous loops, spirographs; seq: galaxy, flock of birds, lighthouse beacon). Shared looks: five
 A-Knot forms (drawing itself in, in a halo, beside the motif, as a badge, in a target, in every colour), two of the
-projector's own animations (the world map, the dove), seq:, geo:, reel: and haze: looks none of the last songs leaned
+projector's own animations (the world map, the parrot), seq:, geo:, reel: and haze: looks none of the last songs leaned
 on. A drop gets a haze sweep between its pictures one time in three, by a seeded roll (`haze_drops`): this song's dice
 gave it to drop 1 only.
 
@@ -174,8 +174,8 @@ COVERED = {
     "b7": "the dark before drop 1 (the bridge's last line repeats the one before)",
     "d8": "the projector's own world map (the journey)", "d9": "the projector's own world map (a word kept off the wall)",
     "d10": "the projector's own world map", "d13": "beams", "d14": "beams", "d15": "beams",
-    "d16": "beams", "e1": "the projector's own dove (flying)",
-    "e2": "the projector's own dove (a line with a swear in it)",
+    "d16": "beams", "e1": "the projector's own parrot (flying)",
+    "e2": "the projector's own parrot (a line with a swear in it)",
     "f0": "drop 3's hit: the globe with a heart pinned on home, in thirty rainbow beams",
 }
 
@@ -784,12 +784,12 @@ def _break(s: Score) -> None:
 
 def _heat(s: Score) -> None:
     """Bars 52-67: drop 2, the chorus in the heat (cyan, gold, red), every picture a step on, every other line
-    spinning in a ring of rays; then Spain, red and gold: photos, the projector's own dove, a pin on Spain's capital,
+    spinning in a ring of rays; then Spain, red and gold: photos, the projector's own parrot, a pin on Spain's capital,
     a handshake, a heart, a couple twirling, the jet flying away."""
     for role, *_ in CHORUS_AGAIN:
         sing(s, role, "The chorus in the heat")
     sing(s, "e0", "Spain")
-    s.look(61, 0.8, "prog:animation_a:37", "Spain: A DOVE FLYING (the projector's own)", 7.6)
+    s.look(61, 0.8, "prog:animation_a:10", "Spain: A PARROT FLYING (the projector's own)", 7.6)
     for role in ("e3", "e4", "e5", "e6", "e7"):
         sing(s, role, "Spain")
 

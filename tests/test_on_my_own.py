@@ -338,6 +338,13 @@ class Variety(unittest.TestCase):
 
 
 class Sung(unittest.TestCase):
+    def test_opening_captions_land_on_the_recorded_words(self):
+        # Isolated clips from the opening verse, in seconds.
+        expected = {"v0": 17.06, "u0": 18.56, "v1": 22.2, "v3": 29.06, "v4": 31.74, "t2": 36.02, "v6": 39.24}
+        for role, onset in expected.items():
+            cue = next(c for c in SUNG if getattr(c, "role", None) == role and c.text)
+            self.assertAlmostEqual(cue.at, onset, delta=0.03, msg=role)
+
     def test_the_page_is_dealt_out_by_its_place(self):
         table, notes = song.slots(PAGE)
         for letter, phrases in song.PHRASES.items():
@@ -379,9 +386,9 @@ class Sung(unittest.TestCase):
             c = next(c for c in SUNG if role(c) == r)
             b = (c.at - song.BAR0) / BAR
             return int(b + 1e-6), round(b % 1 * 4, 2) % 4
-        self.assertEqual(first("v0"), (2, 0.5))
-        self.assertEqual(first("v7"), (9, 0.5))
-        self.assertEqual(first("u0"), (10, 0.25))
+        self.assertEqual(first("v0"), (9, 3.75))
+        self.assertEqual(first("v7"), (25, 0))
+        self.assertEqual(first("u0"), (10, 3.25))
         self.assertEqual(first("t3"), (24, 0.25))
         self.assertEqual(first("h0"), (34, 2.25))
         self.assertEqual(first("c0"), (42, 0.25))
@@ -449,7 +456,7 @@ class Sung(unittest.TestCase):
 
     def test_the_report_places_every_line_without_its_words(self):
         report = song.slot_report(PAGE, words=False)
-        self.assertIn("0:03.7", report)                 # the first line, bar 2, its second eighth
+        self.assertIn("0:17.1", report)                 # first full vocal after the pickup
         for w in SHORT:
             self.assertNotRegex(report.lower(), rf"\b{w}\b")
         self.assertIn(line(0), song.slot_report(PAGE))

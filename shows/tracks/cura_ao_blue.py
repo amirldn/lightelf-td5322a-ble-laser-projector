@@ -10,16 +10,14 @@ exactly on the bar line at 54.88 s (bar 32, beat 128 of the kick grid) and 123.4
 multiples of four beats from the first kick, so the first kick is a downbeat: bar one is 0.020 s. The playlist
 analysis agrees (140.0 BPM, 0.020 s); the tempo is not doubled or halved (the snare is on 2 and 4 at 140).
 
-THE SONG, as whole bars (a 140 BPM garage-house cut of an indie ballad: a sung verse in a breakdown, the second verse
-over the first drop, the bridge in the second breakdown, a last drop and a long drum tail):
+THE SONG, as whole bars (a 140 BPM garage-house track with a brass riff and a rap over each drop):
 
     bars   0-7    intro: the beat and pads, one vocal chop (bars 4-5), no lines
     bars   8-14   the riff comes in over the beat (it comes back, note for note, at bars 48-55 and 88-95)
-    bars  15-31   the breakdown: no sub; the first verse, eight lines, two bars a line from bar 16 (the melody
-                  climbs to C#5 and falls to C#4 every two bars: measured with pyin on the centre channel)
-    bars  32-47   DROP 1: the second verse sung over the drop, five lines (32-39); the chopped vocal riff (40-47)
+    bars  15-31   breakdown with brass and chopped vocals
+    bars  32-47   DROP 1: rap over the drop, then the chopped riff
     bars  48-55   the groove: the riff again, lighter
-    bars  56-71   the second breakdown: the bridge, four long lines, then a long rising sweep (64-71)
+    bars  56-71   the second breakdown: vocal chops, then a long rising sweep (64-71)
     bars  72-87   DROP 2, the peak: the drop again, with the chopped vocal answering
     bars  88-95   the groove again (the riff)
     bars  96-101  drums and bass alone
@@ -53,13 +51,13 @@ daylight: the television switched off, the glass empty on the sand, the sun over
   * The daylight (88-95), gold and white, answers the night of the intro: the sun over the sea, the television
     switched off, the empty glass on the sand, the A-Knot in a gradient of light.
   * THE MOTIF: THE GLASS OF CURAÇAO (our own picture: a cocktail glass with a straw and a paper umbrella). Far off
-    and small beside the A-Knot (bar 10); full, inside thirty beams (bar 32); under the title word (bar 36); half
+    and small beside the A-Knot (bar 10); full, inside thirty beams (bar 32); under the title word (bar 37); half
     drunk in a ring of rays (bar 46); tipped over and spilt in red (bar 57); full again in every colour inside
     thirty beams at the peak (bar 72); clinking a pint in every colour (bar 74); empty on the sand in the daylight
     (bar 90); empty, beside the title, at the very end (bar 102).
-  * The title word (our own word: the title's last) comes back five times, never the same way and always ONE colour
-    a word, so it reads (`the_word`): a cyan neon sign over the bar; frost over the full glass in a ring of rays;
-    gold over a sea line at sunset; white between fans of rainbow beams; the whole title in the credits.
+  * The title word (our own word: the title's last) comes back six times before the final credit, never the same way and always ONE colour
+    a word, so it reads (`the_word`): a cyan neon sign over the bar; frost over the full glass, then cyan alone;
+    gold over the sea, white between rainbow fans, then white above a glass.
   * The two questions of the first verse come back in the second, the door the other way (`door_word`).
 
 WHAT MAKES IT ITS OWN (next to the other songs in shows/tracks/): the palette is curaçao: blue, cyan and white,
@@ -80,14 +78,8 @@ gold and cyan.
 CREDITS: DRINKS ON ME (two bars, then again on two lines as the drums run on), then the title, CURAÇAO BLUE, over
 the empty glass; dark before the song stops on bar 104.
 
-Where the words go was measured on the song: the pitch (pyin) and the onsets of the harmonic part of the centre
-channel with the sides taken off, in the voice band, on the grid, a quarter of a beat at a time. The first verse is
-in a breakdown and its melody is plain, so its lines are good to about a quarter of a beat. The second verse is
-sung under the drop to the first verse's two-bar melody, a bar later in its phrase: its lines start just after the
-odd bar lines (voiced onsets in the centre channel at bars 33, 35 and 37, the playlist analysis's strongest at 37:3.2
-and 39:0). The bridge is under a rising sweep: its lines are anchored on the first clear onset of each phrase (the
-playlist analysis found the same phrases). Both are good to about half a beat. The chopped vocal riff of
-bars 40-47 and 80-87 is not a line and gets beams.
+The brass riff and chopped sample occupy several old verse slots. The title's last word
+lands twice in the rap at 64.3 and 67.7 seconds and repeats forty bars later.
 `.venv/bin/python -m shows.tracks.cura_ao_blue --slots --no-words` prints where each line lands without printing it.
 """
 
@@ -133,7 +125,7 @@ SECTIONS = [  # (first bar, name), for the video caption and the notes
     (96, "credits"), (100, "the title")]
 DROPS = (32, 72)                             # bars the music drops into, out of the dark
 PEAK = 72                                    # the rainbow waits for this bar
-MOTIF = (10, 32, 36, 46, 57, 72, 74, 90, 102)   # where THE GLASS comes back
+MOTIF = (10, 32, 37, 46, 57, 72, 74, 90, 102)   # where THE GLASS comes back
 HAZE_BARS = (0, 8)                           # the haze section: beams in the air, no picture
 BLACKOUT = 1.02
 WORD = TITLE.split()[-1].upper()             # the title word
@@ -154,11 +146,11 @@ CREDIT_BUDGET = 112                          # points for a credit's lettering
 BLOCKED = {"964d72e7", "316928e0", "bbf4cf5c", "5b83a5f9", "7f55a0ed", "99754106", "2fdaed48", "8561b0da", "fd3c5173",
            "4229d691", "30403192", "e3558552", "8d70e0d1", "06e9b41f", "9271d6ee", "3d3817de", "acc6f277", "3c3662bc", "1223b8c3"}
 
-# Where the voice is, measured on the song: (bar, beat, beats sung) of each line, in the order of the lyrics page.
+# Picture slots for optional custom pages (bar, beat, duration in beats). The title hook is scored separately.
 ONSETS = {
     "verse": [(16, 0.75, 7.0), (18, 0.5, 7.0), (20, 0.5, 2.5), (20, 3.25, 3.0), (22, 0.75, 7.0), (26, 1.5, 9.0),
               (29, 2.25, 5.0), (31, 0.5, 3.0)],
-    "drop": [(33, 0.5, 6.0), (35, 0.25, 6.0), (37, 0.25, 2.5), (37, 3.25, 3.0), (39, 0.0, 6.0)],
+    "drop": [(33, 0.5, 6.0), (35, 0.25, 6.0), (36, 2.5, 2.5), (38, 0.5, 3.0), (39, 0.0, 6.0)],
     "bridge": [(56, 2.5, 10.0), (60, 3.0, 9.5), (63, 3.25, 6.0), (67, 2.5, 8.0)],
 }
 ROLE = {"verse": "v", "drop": "d", "bridge": "b"}
@@ -190,6 +182,9 @@ def _slots() -> list[Slot]:
 LINES = tuple(s.role for s in _slots())
 
 
+UNRELATED_OPENING = "261eb96f3e1358fa"
+
+
 def lyrics_source() -> str:
     """The pasted lyrics page at music/cura-ao-blue-lyrics.txt if it is there, else nothing."""
     return LYRICS_FILE.read_text() if LYRICS_FILE.is_file() else ""
@@ -199,7 +194,13 @@ def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
     """The phrase slots with their words, and notes about anything that had no room.
     lyrics: the pasted text ("" = none); None reads lyrics_source()."""
     out = _slots()
-    sections, pinned = parse_lyrics(lyrics_source() if lyrics is None else lyrics, tags={})
+    page = lyrics_source() if lyrics is None else lyrics
+    # The legacy local sheet belongs to another song. Recognise its opening
+    # even after whitespace changes or a partial paste, without storing lyrics.
+    opening = " ".join(page.lower().split()[:8])
+    if hashlib.sha256(opening.encode()).hexdigest()[:16] == UNRELATED_OPENING:
+        return out, ["Ignored an unrelated lyric sheet. Using the recorded title hook."]
+    sections, pinned = parse_lyrics(page, tags={})
     return out, assign(out, sections, pinned)
 
 
@@ -609,16 +610,15 @@ def _drop1(s: Score) -> None:
           m.weave(CYAN, WHITE, 1)[:8], 3.25, "Drop 1: beams weaving, cyan and white")
     s.pic(*s.on("d1"), "Drop 1, line 2: the sea air and a pint: two lines of swell, a pint of beer",
           P("pint", 0, ("white", "cyan"), 130, x=150, y=10) + P("wave", 1, cb, 150, x=-120, y=-40), {11: 140}, role="d1", names=("pint", "wave"))
-    points, motion_, how, names = the_word(1, s.room(bar(*s.on("d1", 4.5))) - SLACK)
-    s.pic(*s.on("d1", 4.5), f"Drop 1, line 2: '{WORD}' {how}", points, motion_, role="d1", names=names, text=WORD)
+    s.lit(35, "Drop 1: four stars chasing, blue and white", busy(m.star_chase(BLUE, WHITE, 0))[:8], 3, beat=3.25)
     points, motion_, how, names = door_word(1, s.key("d2"), s.room(bar(*s.on("d2"))) - SLACK, False)
     s.pic(*s.on("d2"), f"Drop 1, line 3: {how}", points, motion_, role="d2", names=names, text=s.key("d2") if "word" in how else None)
+    points, motion_, how, names = the_word(1, s.room(bar(37, 2)) - SLACK)
+    s.pic(37, 2, f"Drop 1: '{WORD}' {how}", points, motion_, names=names, text=WORD)
     s.pic(*s.on("d3"), "Drop 1, line 4: a palm tree swaying: the place", P("palm", 0, ("white", "cyan"), 250), {11: 150},
           role="d3", names=("palm",))
-    s.lit(38, "Drop 1: four stars chasing, blue and white", busy(m.star_chase(BLUE, WHITE, 0))[:12], 2, beat=2)
     s.pic(*s.on("d4"), "Drop 1, line 5: two eyes looking", P("eyes", 0, ("white", "cyan"), 250), {11: 110}, role="d4", names=("eyes",))
-    s.say(*s.on("d4", 2.5), "d4", 7, "Drop 1, line 5", "cyan",
-          ("Drop 1, line 5: the eyes look the other way", P("eyes", 2, ("cyan", "white"), 260), {11: 150}, ("eyes",)), {11: 200})
+    s.pic(39, 2, f"Drop 1: '{WORD}' in cyan", word(WORD, "cyan", 62, 200, 300), {11: 150}, role="d4", text=WORD)
     # bars 40-47: the chopped riff
     s.lib(40, 1.5, "geo:lissajous_5_4", "Drop 1: a lissajous of light turning, blue and cyan", colors=cb)
     s.lit(41, "Drop 1: rails rushing, cyan and white", busy(m.rails(CYAN, WHITE, 1), "twist")[:12], 2.5, beat=0)
@@ -703,14 +703,15 @@ def _drop2(s: Score) -> None:
     s.pic(74, 0, "Rainbow: THE MOTIF in a toast: the glass and a pint leaning together, every colour",
           R("cocktail", 0, 140, x=-110, turn=-14) + R("pint", 0, 130, x=120, turn=14), {11: 150}, names=("cocktail", "pint"))
     s.lit(74, "Rainbow: starbursts and rings, a colour an eighth", m.burst(RAINBOW, 0)[:8], 2.5, beat=2.5)
-    points, motion_, how, names = the_word(3, s.room(bar(75, 2)) - SLACK)
-    s.pic(75, 2, f"Rainbow: '{WORD}' {how}", points, motion_, names=names, text=WORD)
-    s.lib(76, 2, "prog:animation_a:46", "Rainbow: a flight down a hexagon tunnel (the projector's own animation)", beats=7,
+    s.lib(75, 2, "prog:animation_a:46", "Rainbow: a flight down a hexagon tunnel (the projector's own animation)", beats=7,
           recolor=(CYAN,), names=("hexagon tunnel",))
-    s.lit(78, "Rainbow: gates rushing past in every colour", busy(r(m.gate_rush, 0), "twist")[:12], 2, beat=2)
-    s.pic(79, 0, "Rainbow: the television, a heart on its screen, every colour", R("television", 2, 230), {11: 120}, names=("television",))
-    s.lib(80, 0, "logo:wall_ring", "Rainbow: the A-Knot in a ring of beams, every colour", colors=SIX, names=("knot",))
-    sweep(s, 72, 80, 2.5, "haze:corkscrew", "Rainbow: a corkscrew of beams turning through the room, every colour",
+    points, motion_, how, names = the_word(3, s.room(bar(77, 2)) - SLACK)
+    s.pic(77, 2, f"Rainbow: '{WORD}' {how}", points, motion_, names=names, text=WORD)
+    s.pic(78, 2, "Rainbow: the television, a heart on its screen, every colour", R("television", 2, 230), {11: 120}, names=("television",))
+    s.pic(79, 2, f"Rainbow: '{WORD}' above the glass", word(WORD, "white", 80, 170, 300, y=110) +
+          R("cocktail", 1, 110, y=-150), {11: 180}, names=("cocktail",), text=WORD)
+    s.lib(80, 1, "logo:wall_ring", "Rainbow: the A-Knot in a ring of beams, every colour", colors=SIX, names=("knot",))
+    sweep(s, 72, 80, 3.5, "haze:corkscrew", "Rainbow: a corkscrew of beams turning through the room, every colour",
           ("red", "gold", "green", "cyan", "blue", "violet"), busy(r(m.tunnel, 1), "twist")[:12], 4,
           "Rainbow: rings rushing out in every colour")
     s.pic(81, 2.5, "Rainbow: two people twirling, every colour", R("couple", 1, 250), {8: 170}, names=("couple",))

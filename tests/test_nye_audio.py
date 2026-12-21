@@ -126,6 +126,96 @@ class AudioTest(unittest.TestCase):
         self.assertFalse(self.app.levels or self.app.pauses)
         self.player.playAtTime_.assert_not_called()
 
+    def test_stale_playing_reports_do_not_cancel_the_countdown_track(self):
+        async def delayed_read():
+            if self.app.pauses and self.clock.now() < self.app.pauses[0] + .55:
+                self.assertFalse(any("Spotify paused" in line for line in self.log))
+                self.assertEqual(self.app.levels[-1], 0)
+                return PlayerState(True, self.app.track, status="playing")
+            return await Spotify.read(self.app)
+
+        self.app.read = delayed_read
+        self.check_firefly("local")
+        self.assertEqual(len(self.app.pauses), 1)
+        self.player.setCurrentTime_.assert_called_once_with(0)
+        self.assertAlmostEqual(self.player.playAtTime_.call_args.args[0] - 500, -59.52)
+        self.assertTrue(any("Spotify paused" in line for line in self.log))
+
+    def test_lost_pause_retries_after_a_delay(self):
+        async def ignore_first(action):
+            if action == "pause" and not self.app.pauses:
+                self.app.pauses.append(self.clock.now())
+                return
+            await Spotify.command(self.app, action)
+
+        self.app.command = ignore_first
+        self.perform("local")
+        self.assertEqual(len(self.app.pauses), 2)
+        self.assertGreaterEqual(self.app.pauses[1] - self.app.pauses[0], .5)
+        self.assertAlmostEqual(self.player.playAtTime_.call_args.args[0] - 500, -59.52)
+
+    def test_persistent_spotify_playback_does_not_cancel_the_mp3(self):
+        async def ignore_pause(action):
+            self.assertEqual(action, "pause")
+            self.app.pauses.append(self.clock.now())
+
+        self.app.command = ignore_pause
+        self.perform("local")
+        self.assertFalse(any("Spotify paused" in line for line in self.log))
+        self.assertTrue(any("Spotify did not pause" in line and "phone" in line for line in self.log))
+        self.assertEqual(self.app.levels[-2:], [0, 63])
+        self.assertGreaterEqual(self.app.volume_times[-1], song.DURATION - song.DROP - .06 + 10)
+        self.assert_on_time_file()
+
+    def assert_on_time_file(self):
+        self.player.playAtTime_.assert_called_once()
+        self.assertAlmostEqual(self.player.playAtTime_.call_args.args[0] - 500, -59.52)
+        self.player.setCurrentTime_.assert_called_once_with(0)
+        self.assertGreaterEqual(self.clock.now(), song.DURATION - song.DROP - .06)
+        self.assertTrue(any("MP3 position error" in line for line in self.log))
+
+    def test_mp3_is_scheduled_before_first_spotify_read_even_if_spotify_is_closed(self):
+        async def unavailable():
+            self.player.playAtTime_.assert_called_once()
+            await self.clock.sleep(30)
+            raise RuntimeError("not running")
+
+        self.app.read = unavailable
+        self.perform("local")
+        self.assertTrue(any("not running" in line for line in self.log))
+        self.assert_on_time_file()
+        self.assertEqual(self.app.levels, [])
+
+    def test_spotify_failures_cannot_stop_scheduled_local_file(self):
+        async def fail(*args):
+            raise TimeoutError("Spotify timed out")
+
+        for method in ("volume", "set_volume", "command"):
+            with self.subTest(method=method):
+                self.setUp()
+                setattr(self.app, method, fail)
+                self.perform("local")
+                self.assert_on_time_file()
+                self.assertTrue(any("Pause Spotify on your phone" in line for line in self.log))
+
+    def test_muted_spotify_does_not_mute_the_countdown_file(self):
+        async def muted():
+            return 0
+
+        self.app.volume = muted
+        self.perform("local")
+        self.player.setVolume_.assert_not_called()
+        self.assert_on_time_file()
+
+    def test_missed_device_start_rejoins_at_elapsed_position(self):
+        self.player.isPlaying.side_effect = [False, True]
+        self.perform("local")
+        self.assertEqual(self.player.playAtTime_.call_count, 2)
+        offset = self.player.setCurrentTime_.call_args.args[0]
+        retry = self.player.playAtTime_.call_args.args[0] - 500
+        self.assertGreater(offset, 0)
+        self.assertAlmostEqual(retry - offset + song.DROP + .06, 0)
+
     def test_slow_spotify_corrects_once_before_the_count(self):
         self.app.delay = .73
         self.perform()

@@ -14,6 +14,7 @@ its vocal phrases as `Slot`s (where in the song, which section of the lyrics); `
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -92,6 +93,25 @@ def parse_lyrics(text: str, tags: dict | None = None) -> tuple[list[tuple[str | 
         sung = re.sub(r"\s+", " ", re.sub(r"\([^)]*\)", " ", line)).strip()
         sections[-1][1].append(Line(sung, asides))
     return [s for s in sections if s[1]], pinned
+
+
+def matches_page(text: str, digest: str) -> bool:
+    """Identify a known wrong recording's sheet even after changes in spacing or case."""
+    return hashlib.sha256(" ".join(text.casefold().split()).encode()).hexdigest() == digest
+
+
+def pin_captions(slots: list[Slot], text: str) -> list[str]:
+    """Place private single-word captions at exact slot bars. Ignore unpinned page text."""
+    _, pinned = parse_lyrics(text, tags={})
+    by_bar = {slot.bar: slot for slot in slots}
+    notes = []
+    for bar, word in pinned.items():
+        slot = by_bar.get(bar)
+        if slot is None or len(word.split()) != 1:
+            notes.append(f"bar {bar:g} needs a matching slot and a single word (not shown)")
+            continue
+        slot.text, slot.yours, slot.kind = word, True, "caption"
+    return notes
 
 
 def same(a: str | None, b: str | None) -> bool:

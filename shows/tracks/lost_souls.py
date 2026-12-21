@@ -35,7 +35,7 @@ IMPACTS = (
     (92, 122.717, "Second orbit opens white", motion.STAR8, (WHITE, BLUE)),
 )
 NATIVE = (
-    (18, "prog:animation_a:37", 3, "white"),
+    (18, "prog:animation_a:10", 3, "white"),
     (46, "prog:animation_b:13", 3, "blue"),
 )
 PHRASES = (

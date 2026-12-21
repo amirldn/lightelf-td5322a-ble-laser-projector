@@ -91,6 +91,10 @@ More behaviour:
 - **Hot-swap**: sending a new scene list while Program mode runs changes the output at once (a 1-scene list is a
   26-byte command, ~0.05 s). You don't need to re-enter the mode. Swaps every 0.5 s all landed. Each new graphic
   draws itself in over ~0.25 s.
+- **A list can go live from Draw mode.** In the NYE wall test on 2026-12-20, uploading a five-scene
+  list during the 2 put colour on the wall before the 1. At the later Program switch the list had already
+  reached its spiral. For the midnight cue, time the list itself to finish at zero. A later switch cannot
+  be relied on to hold the reveal. Verify first light separately from the command log.
 - **A multi-scene playlist starts at its *second* scene**, then loops in order (heart → HNY → triangle → heart).
   Put the scene you want first in slot 2, or send 1-scene lists.
 - The *animation family* effects are a different set from Program's Animation A/B graphics, with some overlap.

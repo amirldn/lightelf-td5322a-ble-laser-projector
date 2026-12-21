@@ -2,6 +2,7 @@
 
   .venv/bin/python -m tools.playlist fetch <playlist link>   # save its track list to music/playlist/ (private)
   .venv/bin/python -m tools.playlist                         # the status table: what's there, what's missing
+  .venv/bin/python -m tools.playlist identities              # check Spotify Mix matching for all loaded scores
 
 Each track wants its audio at music/<slug>.mp3, the SAME version as on Spotify (the table checks the length,
 within songs.LENGTH_TOLERANCE), and optionally its lyrics, pasted as-is from a lyrics site, at
@@ -126,9 +127,50 @@ def status(path: Path | None) -> None:
           f"{counts['show']} with a show.")
 
 
+def identities() -> None:
+    """Preflight the same offline identity resolver used by the live night, without playing audio or lasers."""
+    from lightelf.spotify import PlayerState
+    from shows import songs
+
+    lib = songs.Library(mix=True)
+    lib.log = lambda _: None
+    registered = set(lib.spotify.values()) & lib.shows.keys()
+    preferred = {}
+    for name, m in lib.modules.items():
+        preferred.setdefault(m.AUDIO, name)
+    fallback, failures = [], []
+    for name in preferred.values():
+        m = lib.modules[name]
+        id_ = next((i for i, n in lib.spotify.items() if n == name), "Z" * 22)
+        state = PlayerState(True, id_, m.TITLE, m.ARTIST, m.DURATION - 5.57)
+        unseen = PlayerState(True, "Z" * 22, m.TITLE, m.ARTIST, m.DURATION - 5.57)
+        title, artist = lib.audio_tags[name]
+        local = PlayerState(True, f"spotify:local:test:test:test:{round(m.DURATION)}",
+                            title or m.TITLE, artist or m.ARTIST, m.DURATION - 5.57)
+        for source, sample in (("registered/metadata", state), ("unseen stream", unseen), ("local file", local)):
+            if lib.find(sample) is not lib.shows[name]:
+                failures.append(f"{name} ({source})")
+        if name not in registered:
+            fallback.append(name)
+    print(f"\n{len(preferred)} distinct scored audio files: {len(registered)} shows with registered IDs, "
+          f"{len(fallback)} using the metadata/local-file fallback, {len(failures)} failed the simulated Mix trim.")
+    if fallback:
+        print("Fallback (refresh the playlist export for any streaming tracks): " + ", ".join(fallback))
+    missing = {}
+    for t in songs.playlist_tracks():
+        state = PlayerState(True, t["id"], t["title"], t["artist"], t["duration"])
+        if lib.find(state) is None:
+            missing[t["id"]] = f"{t['title']} — {t['artist']}"
+    if missing:
+        print("Saved playlist entries without a matching score: " + "; ".join(missing.values()))
+    if failures:
+        print("CHECK: " + ", ".join(failures))
+        raise SystemExit(1)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", nargs="?", default="status", choices=["status", "fetch"])
+    p.add_argument("command", nargs="?", default="status", choices=["status", "fetch", "identities"])
     p.add_argument("link", nargs="?", help="fetch: the Spotify playlist link")
     p.add_argument("--list", type=Path, help="status: a saved playlist file (default: the newest)")
     args = p.parse_args()
@@ -136,6 +178,8 @@ def main() -> None:
         if not args.link:
             p.error("fetch needs the playlist link")
         fetch(args.link)
+    elif args.command == "identities":
+        identities()
     else:
         status(args.list)
 

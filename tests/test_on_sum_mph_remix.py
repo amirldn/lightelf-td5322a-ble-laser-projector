@@ -227,6 +227,14 @@ class Drops(unittest.TestCase):
 
 
 class Sung(unittest.TestCase):
+    def test_opening_captions_land_on_the_recorded_words(self):
+        # Isolated clips from the opening verse, in seconds.
+        expected = {"a4": 15.23, "a8": 26.79}
+        cues = song.cues("\n".join(["one two six ten ice"] * song.PAGE_LINES))
+        for role, onset in expected.items():
+            cue = next(c for c in cues if getattr(c, "role", None) == role and c.text)
+            self.assertAlmostEqual(cue.at, onset, delta=0.03, msg=role)
+
     def test_the_page_is_dealt_by_its_place(self):
         table, notes = song.slots(PAGE)
         for role in LINES:

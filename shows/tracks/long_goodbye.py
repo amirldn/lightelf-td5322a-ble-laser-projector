@@ -14,7 +14,7 @@ then the kick returns one beat later. The gold star waits for that second beat.
 THE SECTIONS (whole bars; the song is UK garage: a sung song in two halves, each a verse, a long held goodbye, a
 pre-drop chant on its last word, then the drop):
 
-    bars  0-15   the verse, over piano and plucks: a line every two bars, each from beat 1.8 of an odd bar
+    bars  0-15   the verse over piano and plucks. The vocal enters before the first downbeat.
     bars 16-31   the held goodbye: a pad and the line held for four bars, twice; then the chant on its last
                  word (bars 26-31), and the bass drops out for bars 30-31
     bars 32-39   the build: hats and a rising filter; the last word sung again at 36 and into the drop at 39
@@ -97,14 +97,13 @@ BLOCKED: set[str] = set()                    # md5[:8] of lowered words that nev
 
 # Where the voice is, measured on the song: (bar, beat, beats sung) of each line, in the order of the lyrics page.
 ONSETS = {
-    "verse": [(1, 1.78, 7), (3, 1.99, 7), (5, 1.69, 7), (7, 1.79, 7), (9, 1.79, 7), (11, 1.79, 7), (13, 1.93, 7), (15, 2.03, 8)],
+    "verse": [(-1, 2, 7), (1, 1.78, 7), (3, 1.99, 12), (7, 1.79, 7), (9, 1.79, 7), (11, 0.25, 7), (13, 1.93, 7), (15, 2.03, 8)],
     "held": [(26, 0.0, 6), (28, 0.0, 5), (29, 1.25, 9)],
     "build": [(36, 2.82, 5), (39, 1.56, 2.3)],
     "drop": [(44, 3.32, 6), (46, 3.31, 8), (52, 3.29, 6), (54, 3.34, 8), (61, 3.29, 6), (63, 1.79, 8)],
     "breakdown": [(71, 3.39, 12), (79, 3.0, 9), (82, 0.0, 6), (84, 0.0, 5), (85, 3.0, 6), (87, 1.6, 2.3)],
     "last": [(103, 2.18, 9.5)],
 }
-CONTINUE = {"verse 1": 3.29, "verse 2": 3.29, "verse 5": 3.29}   # a second phrase inside the line (beats into its first bar)
 
 
 def bar(n: float, beat: float = 0) -> float:
@@ -488,29 +487,28 @@ def _verse(s: Score) -> None:
     """Bars 0-15: the verse, a line every two bars, blue and white. The waiting hourglass and a heart with a crack;
     an instant photo that develops; a waving hand and the first farewell; a rocket taking off, and the
     battery (the show's lead) full, then a cell gone; a clock counting down and the hourglass running slow; the
-    hand again; the sun starting to go down. Beams between the lines: one white sheet, two, a fan."""
+    hand again; the sun starting to go down. Two white sheets and a fan between the lines."""
     m = motion
     bw, wb = ("blue", "white"), ("white", "cyan")
-    s.lit(0, "Intro: ONE white sheet of light, turning and scanning", m.beam(WHITE, 0), 5.7)
     n, b, r = _line(s, "verse", 0)
     s.pic(n, b, "Verse, line 1: an hourglass, the sand all in the top, turning like a coin", P("hourglass", 0, wb, 240), {8: 150},
           role=r, names=("hourglass",))
-    s.pic(n + 1, 0.5, "Verse, line 1: a heart with a crack down it", P("heart", 2, bw, 230), {11: 70}, role=r, names=("cracked heart",))
-    s.lit(n + 1, "Verse: two sheets, an X opening to a cross", m.twin(BLUE, WHITE, 0), 2.9, beat=3.1)
+    s.pic(n + 1, 0.8, "Verse, line 1: a heart with a crack down it", P("heart", 2, bw, 230), {11: 70}, role=r, names=("cracked heart",))
+    s.lit(n + 1, "Verse: two sheets, an X opening to a cross", m.twin(BLUE, WHITE, 0), 2.9, beat=3.4)
     n, b, r = _line(s, "verse", 1)
     s.pic(n, b, "Verse, line 2: an instant photo, still blank", P("polaroid", 0, wb, 240), {11: 60}, role=r, names=("polaroid",))
-    s.pic(n + 1, 0.3, "Verse, line 2: the photo develops: a sun over two hills", P("polaroid", 1, wb, 250), {11: 60}, role=r,
-          names=("polaroid",))
     said = long_word(s.said(r))
     if said:
-        s.pic(n + 1, 2.6, "Verse, line 2: the photo, small, over the line's longest word (Futural, ice)",
+        s.pic(n + 1, 2, "Verse, line 2: the photo, small, over the line's longest word (Futural, ice)",
               P("polaroid", 1, wb, 95, y=180) + word(said, "aqua", 66, 140, 300, y=-100), {11: 60}, role=r, names=("polaroid",), text=said)
     else:
-        s.pic(n + 1, 2.6, "Verse, line 2: three photos fanned out", P("polaroid", 2, wb, 250), {11: 60}, role=r, names=("polaroid",))
+        s.pic(n + 1, 2, "Verse, line 2: three photos fanned out", P("polaroid", 2, wb, 250), {11: 60}, role=r, names=("polaroid",))
+    s.pic(n + 2, 0.3, "Verse, line 2: the photo develops: a sun over two hills", P("polaroid", 1, wb, 250), {11: 60}, role=r,
+          names=("polaroid",))
     n, b, r = _line(s, "verse", 2)
     s.pic(n, b, "Verse, line 3: a hand, waving", P("hand", 1, wb, 240), {11: 200}, role=r, names=("hand",))
-    s.pic(n, CONTINUE[r], "Verse, line 3: the hand waves the other way", P("hand", 2, bw, 230), {11: 220}, role=r, names=("hand",))
-    s.goodbye(n + 1, 1.8, "Verse, line 3", r, 0)
+    s.pic(n + 1, 2, "Verse, line 3: the hand waves the other way", P("hand", 2, bw, 230), {11: 220}, role=r, names=("hand",))
+    s.goodbye(n + 2, 2.9, "Verse, line 3", r, 0)
     n, b, r = _line(s, "verse", 3)
     s.pic(n, b, "Verse, line 4: a rocket going up, tumbling", P("rocket", 1, ("white", "blue"), 230), {7: 160, 8: 230, 11: 60}, role=r,
           names=("rocket",))
@@ -522,8 +520,8 @@ def _verse(s: Score) -> None:
     s.pic(n + 1, 2.3, "Verse, line 5: the hourglass, running slow", P("hourglass", 1, bw, 250), {8: 140}, role=r, names=("hourglass",))
     n, b, r = _line(s, "verse", 5)
     s.pic(n, b, "Verse, line 6: the hand waves again", P("hand", 1, bw, 250), {11: 210}, role=r, names=("hand",))
-    s.pic(n, CONTINUE[r], "Verse, line 6: and the other way", P("hand", 2, wb, 240), {11: 230}, role=r, names=("hand",))
-    s.goodbye(n + 1, 1.8, "Verse, line 6", r, 1)
+    s.goodbye(n, 2.9, "Verse, line 6", r, 1)
+    s.pic(n + 1, 2, "Verse, line 6: and the other way", P("hand", 2, wb, 240), {11: 230}, role=r, names=("hand",))
     n, b, r = _line(s, "verse", 6)
     s.pic(n, b, "Verse, line 7: the sun, low over the water", P("sunset", 0, ("yellow", "blue"), 260), {11: 90}, role=r, names=("sunset",))
     s.pic(n + 1, 0.4, "Verse, line 7: the sun touches the horizon", P("sunset", 1, ("yellow", "blue"), 270), {11: 90}, role=r, names=("sunset",))

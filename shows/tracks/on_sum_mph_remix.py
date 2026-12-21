@@ -161,7 +161,10 @@ BUILD = [(0, 0.25, 5.0), (2, 1.5, 5.0), (3, 3.5, 6.0), (5, 3.0, 5.0), (7, 2.0, 2
 HOOK = [(0, 1.0, 5.0), (3, 0.0, 6.0), (7, 2.25, 4.0), (11, 3.0, 4.0)]                # from 24 / 64 / 104
 BREAK = [(0, 0.0, 4.0), (1, 1.0, 4.5), (4, 0.0, 4.0), (5, 0.0, 5.5), (8, 0.0, 7.0), (11, 1.0, 4.5), (13, 1.0, 4.5)]  # from 80
 OUTRO = [(0, 0.0, 6.0), (3, 1.0, 4.5), (5, 1.0, 4.5)]                                 # from 120
-PARTS = (("a", 0, VERSE), ("b", 16, BUILD), ("c", 24, HOOK), ("d", 40, VERSE), ("h", 56, BUILD), ("k", 64, HOOK),
+# The first take has a longer lead-in to the shield and a shorter gap
+# before the build. Keep the later drop on its independent grid.
+INTRO = VERSE[:4] + [(7, 1, 6), (9, 0, 5), (11, 0, 5), (12, 3, 4), (13, 3.5, 4)]
+PARTS = (("a", 0, INTRO), ("b", 16, BUILD), ("c", 24, HOOK), ("d", 40, VERSE), ("h", 56, BUILD), ("k", 64, HOOK),
          ("r", 80, BREAK), ("q", 96, BUILD), ("z", 104, HOOK), ("o", 120, OUTRO))
 
 
@@ -655,25 +658,23 @@ def _intro(s: Score) -> None:
     s.line("a3", "THE MOTIF is first drawn: the house in the sky, small, in long cyan rays",
            P("cloud_house", 0, wc, 150) + m.rays_round(12, "cyan", 230, 335), {9: 120, 11: 60}, names=("cloud_house",))
     s.lit(4, "Intro: a pinwheel turning, cyan and white", swirl(CYAN, WHITE, 0), 4, beat=2.0)
+    s.lib(5, 3.0, "geo:spirograph_5_2", "Intro: a spirograph of five and two turning, cyan and white", colors=cw)
     s.line("a4", "a shield, turning like a coin", P("shield", 0, wc, 200) + m.sheets((-300,), "cyan"), {8: 160}, names=("shield",))
     s.word_line("a4", 4, "on a cyan shimmer", "white", shimmer("cyan", -150), {11: 190},
                 ("the shield, a bullet glancing off", P("shield", 1, wc, 200), {8: 160}, ("shield",)), beats=3.0)
-    s.lib(6, 3.0, "geo:spirograph_5_2", "Intro: a spirograph of five and two turning, cyan and white", colors=cw)
     s.line("a5", "cupid's arrow flying at a heart", P("heart_arrow", 0, ("white", "cyan"), 200) + m.rays_round(8, "white", 280, 335),
            {11: 80}, names=("heart_arrow",))
-    s.lit(8, "Intro: a liquid sheet and a spiral taking turns, cyan", melt(CYAN, 0), 4, beat=2.0)
+    s.lit(10, "Intro: a liquid sheet and a spiral taking turns, cyan", melt(CYAN, 0), 4, beat=2.0)
     s.line("a6", "two hands reaching for each other", P("handshake", 0, wc, 220) + m.sheets((-290, 290), "cyan"), {11: 90},
            names=("handshake",))
-    s.lit(10, "Intro: rails of light running, white and cyan", busy(m.rails(WHITE, CYAN, 0))[:8], 3, beat=1.0)
+    s.lit(11, "Intro: rails of light running, white and cyan", busy(m.rails(WHITE, CYAN, 0))[:8], 3, beat=3.0)
     s.line("a7", "the boxing ring, the ropes bowed (a fight picked)", P("boxing_ring", 1, wc, 220) + m.rays_round(8, "cyan", 280, 335),
            {11: 90}, names=("boxing_ring",))
-    s.lit(12, "Intro: a lattice of light scanning, cyan and white", busy(m.lattice(CYAN, WHITE, 1), "scan")[:8], 4, beat=1.0)
     s.line("a8", "the mercury climbing", P("thermometer", 2, ("white", "red"), 210) + m.sheets((-300,), "cyan"), {11: 60, 5: 110},
            names=("thermometer",))
     s.word_line("a8", 4, "over a cyan shimmer, rays above", "cyan", shimmer("white", -150) + m.rays_round(5, "white", 290, 335, 0.8),
                 {11: 190}, ("the mercury boiling over", P("thermometer", 3, ("white", "red"), 210), {11: 60}, ("thermometer",)),
                 beats=2.5, y=10)
-    s.lit(14, "Intro: a pinwheel turning faster, white and cyan", swirl(WHITE, CYAN, 1), 4, beat=2.0)
     s.lib(15, 2.0, "logo:knot_roundel", "Intro: the A-Knot in a roundel of light, cyan and gold (heaven coming)", colors=("cyan", "yellow"),
           names=("knot",), least=0.5)
 

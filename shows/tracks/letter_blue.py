@@ -7,9 +7,8 @@ THE GRID. 135.997 BPM, the first downbeat at 0.057 s, so bar n starts at 0.057 +
 tools.beatgrid (the kicks), which agrees with the analyser here (it is a 4/4 garage-house track, not a half-time
 one): the bass comes in exactly on the bar line at bar 16 (28.29 s) and bar 72 (127.12 s), the hats double on bar
 24 and bar 80, the bass goes out on bar 63 and bar 104, and the beat-grid's per-bar energy turns on whole bars
-everywhere. The voice (a bluesman's sampled lines and the producers' chops) was found on a centre-channel
-harmonic spectrogram (pads are wide, the voice is in the middle): the sung lines are good to about a quarter beat
-in the sparse parts (intro, break, outro), the chops in the drops to about an eighth.
+everywhere. Wet's voice is pitched up. The repeated title in the break
+was checked by listening to cropped phrases and their repeats on the one-bar loop.
 
 THE SECTIONS, in whole bars:
 
@@ -18,7 +17,7 @@ THE SECTIONS, in whole bars:
     bars 12-15   the second line, then three short chops, one a bar; a noise riser on 15
     bars 16-23   drop 1: bass and kick, a vocal chop on beat 4 of every other bar
     bars 24-39   drop 1, hats doubled: the same chop; it thins on 38-39
-    bars 40-63   the break: sub bass and the bluesman alone, eleven lines
+    bars 40-63   the break: sub bass and the exposed vocal, then a loop
     bars 64-67   the bass goes: a stab a bar
     bars 68-71   the build: rising, a gap on 71 and a noise sweep into the drop
     bars 72-79   drop 2
@@ -27,8 +26,7 @@ THE SECTIONS, in whole bars:
     bars 92-94   the drop once more, then out
     bars 95-103  outro: the last sung line, the voice fading; silence from 104
 
-THE STORY (the lyrics page is a blues about a letter that says the singer's love has died; he packs a case, goes,
-looks into her face, sings farewell until Judgement Day and walks away). The show tells it with a letter:
+THE STORY. A letter arrives, a heart breaks, and the letter flies back.
 
   * THE MOTIF is the letter, a new picture (`envelope`): shut in the intro, its flap opening, the letter sliding
     out, the letter written, and at the end sealed with a heart. It comes back at every big moment, bigger each
@@ -40,16 +38,13 @@ looks into her face, sings farewell until Judgement Day and walks away). The sho
     then the envelope five beats in. The last sealed letter leaves time for one spinning star at bar 92.
   * Paper planes are the chops: every vocal chop in the drops gets one (one, then two, then a flock), so the
     letter is in the air all through the drops.
-  * The sung lines get the things they name, whole as their first word is sung (the letter, a stopwatch for the
-    hurry, a heart that cracks and falls in two, a suitcase, a candle, a pair of eyes, the sun on Judgement Day, a
-    figure walking away and birds), and four of them their own word too (read from the page at run time: the
-    title's word if the line has it, else its longest word; words for death stay off the wall).
-  * THE TITLE (own words: LETTER, BLUE) comes back seven times, never the same way (`the_title`): LETTER handwritten
+  * The pictures follow that story. In the break the title comes into focus beside the eye and the sun.
+  * THE TITLE (own words: LETTER, BLUE) has seven standalone treatments, never the same way (`the_title`): LETTER handwritten
     as the letter is opened; BLUE in rays; BLUE seen double; BLUE under a falling tear in the break; BLUE with the
     tear splashing in the build; BLUE in every colour at the peak; and LETTER BLUE at the end.
 
 COLOUR: blue and white for the intro (ink and paper); cyan into drop 1; blue and violet when the hats double; violet
-for the break's first lines, red for the grief, gold for Judgement Day; white and cyan for the build; red, white and
+for the break's first lines, red for the grief, gold for sunrise; white and cyan for the build; red, white and
 blue for drop 2; the whole rainbow only from bar 80 (PEAK); blue and white again for the outro.
 
 CREDITS: SAMMY VIRJI, JOY ANONYMOUS, WET, a card each, then LETTER BLUE under the sealed letter, then dark.
@@ -85,7 +80,7 @@ G = motion.Grid(BPM)
 
 SECTIONS = [
     (-1, "intro"), (8, "intro: the first line"), (12, "intro: hurry"), (16, "drop 1"), (24, "drop 1: hats"),
-    (38, "drop 1 thins"), (40, "the break: the letter"), (48, "the break: grief"), (56, "the break: Judgement Day"),
+    (38, "drop 1 thins"), (40, "the break: the letter"), (48, "the break: grief"), (56, "the break: sunrise"),
     (64, "the bass goes"), (68, "the build"), (72, "drop 2"), (80, "THE PEAK: RAINBOW"), (88, "the chops alone"),
     (92, "the drop once more"), (95, "outro: the letter goes back"), (97, "credits"), (102, "the title")]
 DROPS = (16, 24, 72, 80, 92)                 # downbeats that land out of the dark (a blackout followed by a native graphic)
@@ -100,7 +95,7 @@ SHORT_LIVED = 1.5 * BAR
 # Words that never go on the wall, whatever page is pasted (md5 of the lowered word, first 8 hex digits)
 BLOCKED = {"f58e6a50", "254e5bf2", "c79ceee6", "58e059bc", "7eac63f9", "5b83a5f9"}
 
-# Where the voice is, measured on the song: (bar, beat, beats sung) of each line, in the order of the lyrics page.
+# Picture slots for optional custom pages (bar, beat, duration in beats). The title hook is scored separately.
 ONSETS = {
     "intro": [(7, 3.75, 10.0), (11, 3.75, 6.0)],
     "break": [(41, 2.25, 6.0), (43, 1.5, 5.0), (45, 1.75, 6.0), (48, 2.0, 5.0), (50, 2.5, 6.0), (53, 1.25, 5.0),
@@ -137,13 +132,22 @@ def _slots() -> list[Slot]:
             for i, (n, b, d) in enumerate(ONSETS[name])]
 
 
+UNRELATED_OPENING = "6414f9fd4362bfcc"
+
+
 def lyrics_source() -> str:
     return LYRICS_FILE.read_text() if LYRICS_FILE.is_file() else ""
 
 
 def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
     out = _slots()
-    sections, pinned = parse_lyrics(lyrics_source() if lyrics is None else lyrics, tags={})
+    page = lyrics_source() if lyrics is None else lyrics
+    # The legacy local sheet belongs to another song. Recognise its opening
+    # even after whitespace changes or a partial paste, without storing lyrics.
+    opening = " ".join(page.lower().split()[:8])
+    if hashlib.sha256(opening.encode()).hexdigest()[:16] == UNRELATED_OPENING:
+        return out, ["Ignored an unrelated lyric sheet. Using the recorded title hook."]
+    sections, pinned = parse_lyrics(page, tags={})
     return out, assign(out, sections, pinned)
 
 
@@ -155,7 +159,7 @@ def slot_report(lyrics: str | None = None, words: bool = True) -> str:
         t = bar(s.bar)
         rows.append(f"  {s.role:10} {n:5d}:{beat:4.2f}  {int(t // 60)}:{t % 60:04.1f}  {s.beats:4.1f} bt   "
                     f"{'yours' if s.yours else '-':5}  {(s.text if words else len(s.text)) if s.text else '(pictures)'}")
-    return "\n".join(rows + [f"  note: {len(notes)} line(s) of the page are not sung in this song"] * bool(notes))
+    return "\n".join(rows + [f"  note: {note}" for note in notes])
 
 
 def clean(word: str | None) -> str | None:
@@ -489,7 +493,12 @@ def _line(s: Score, role: str, first: tuple, second: tuple | None = None, fill: 
     beat."""
     i = int(role.split()[1])
     n, b, _ = ONSETS["break"][i]
-    s.pic(n, b, first[0], first[1], first[2], role=role, names=first[3])
+    # The first word of the title starts at 97.23 s and again four bars later.
+    if role in {"break 6", "break 9"}:
+        points = art.shift(first[1], scale=0.46, dy=145) + word(WORDS[0], "white", 60, 135, y=-110)
+        s.pic(n, b, "The break: title above the beat", points, {11: 60}, role=role, names=first[3], text=WORDS[0])
+    else:
+        s.pic(n, b, first[0], first[1], first[2], role=role, names=first[3])
     if second:
         s.pic(n, b + after, second[0], second[1], second[2], role=role, names=second[3], text=second[4] if len(second) > 4 else None)
     if fill:
@@ -507,9 +516,8 @@ def _said(s: Score, role: str, picture, scheme: str, font: str, what: str, motio
 
 
 def _break(s: Score) -> None:
-    """Bars 40-63: the bluesman alone. Violet, then red, then gold. The letter read; the stopwatch and the heart in two;
-    the suitcase picked up; a candle; a pair of eyes looking down, then shut; the heart whole; the sun of Judgement
-    Day rising; a figure walking off and birds. BLUE under a falling tear between the lines."""
+    """Bars 40-63: the exposed vocal. Violet, then red, then gold. The letter read; the stopwatch and the heart in two;
+    the suitcase picked up; a candle; a pair of eyes looking down, then shut; the heart whole; the sun rising; a figure walking off and birds. BLUE under a falling tear between the lines."""
     m = motion
     v, r, g = ("purple", "white"), ("red", "purple"), ("yellow", "white")
     s.pic(40, 0, "The break: the letter, written, rocking on a warp", P("envelope", 3, v, 230), {11: 60}, names=("envelope",))
@@ -529,16 +537,16 @@ def _break(s: Score) -> None:
           ("The break: a rippling sheet, red", m.liquid(RED, 2), 3), after=2.5)
     _line(s, "break 4", ("Break, line 5: the suitcase again, swinging, red", P("suitcase", 1, r, 210), {11: 70}, ("suitcase",)),
           ("Break, line 5: running for the road", P("runner", 0, r, 200), {9: 160, 11: 50}, ("runner",)))
-    pts, mo, how = the_title(3, s.room(bar(52)))
-    s.pic(52, 0, f"The break: the title, {how}", pts, mo, names=("teardrop",), text="BLUE")
+    s.pic(52, 0, "The break: a tear falls", P("teardrop", 1, ("cyan", "white"), 210), {10: 140, 11: 40}, names=("teardrop",))
     s.lit(52, "The break: petals, red and violet", m.bloom(RED, VIOLET, 0), 2.25, beat=3)
     _line(s, "break 5", ("Break, line 6: the candle again, its flame low", P("candle", 1, ("red", "yellow"), 240), {11: 40}, ("candle",)),
           ("Break, line 6: the heart, cracked", P("heart", 2, ("red", "white"), 210), {11: 80}, ("cracked heart",)))
-    s.pic(54, 1.5, "The break: a tear falls", P("teardrop", 1, ("cyan", "white"), 210), {10: 140, 11: 40}, names=("teardrop",))
+    pts, mo, how = the_title(3, s.room(bar(54, 2)))
+    s.pic(54, 2, f"The break: the title, {how}", pts, mo, names=("teardrop",), text="BLUE")
     _line(s, "break 6", ("Break, line 7: a pair of eyes, looking down", P("eyes", 0, ("white", "red"), 240), {11: 110}, ("eyes",)),
           _said(s, "break 6", P("eye", 3, ("white", "red"), 230), "alarm", "Futural", "Break, line 7: one eye, half shut", {11: 140}, ("eye",)))
     _line(s, "break 7", ("Break, line 8: a heart, whole again, beating", P("heart", 1, ("yellow", "red"), 220), {11: 40}, ("heart",)),
-          ("Break, line 8: Judgement Day: the sun rises, turning", P("sun", 0, g, 230), {6: 140}, ("sun",)))
+          ("Break, line 8: sunrise: the sun rises, turning", P("sun", 0, g, 230), {6: 140}, ("sun",)))
     _line(s, "break 8", ("Break, line 9: an eye, looking", P("eye", 0, g, 230), {11: 120}, ("eye",)),
           ("Break, line 9: a figure, waving", P("person", 1, ("yellow", "white"), 220), {11: 60}, ("person",)))
     _line(s, "break 9", ("Break, line 10: the sun, its rays long, spinning", P("sun", 1, ("yellow", "red"), 260), {6: 170}, ("sun",)),

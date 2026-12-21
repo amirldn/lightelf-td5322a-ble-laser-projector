@@ -1,14 +1,16 @@
 """Nothing Real by Bill Bond: a laser show scored to the song, bar by bar.
 
-The song is NOT in the repo (put the MP3 at music/nothing-real.mp3, which git ignores), and neither are its words (a
-pasted lyrics page at music/nothing-real-lyrics.txt, also ignored: see shows/lyrics.py). What is here is the show.
+The recording and checked highlights are private files in music/ (nothing-real.mp3
+and nothing-real-captions.txt). The original storyboard below used a different song's lyrics.
+Its scene names and phrase slots describe the artwork, not a verified transcript. Only the checked
+highlights supply default lyric words. A pin names the slot bar, and its word may appear later in that slot.
 
 THE GRID. 134.999 BPM, bar 0 at 0.911 s, so bar n starts at 0.911 + 1.777791 n seconds. The analyser's tempo is
 right this time (a house tune at 135, not read double or half: the kick-fitted grid, tools.beatgrid, says 134.999
 from a first beat at 0.022 s), and so is its bar line, two beats into that grid: folding the low band over drop 1
 puts the kick's biggest sixteenth on beat 1 (1.00 against 0.79 and 0.75 on beats 2 and 4), and the bass lands on
 the bar line at every drop (onsets measured at 15.126, 88.015, 128.902 and 159.128 s against bars 8, 49, 72 and 89
-at 15.133, 88.023, 128.912 and 159.134). Bar 0 is pads and hats; the voice starts a beat into bar 1.
+at 15.133, 88.023, 128.912 and 159.134). The opening bars are instrumental.
 
 THE SONG, as whole bars (a house tune round a sung love song; the second half is the first moved on 40 bars):
 
@@ -50,7 +52,7 @@ heart with a shooting star), which climbs from a few loose stars to a heart of s
   * Pre-chorus 2 (64-71), gold and red: the heart whole now; the book with light rising out of it; the scales
     level; a sparkle; the knot inside arcs of light; the riser.
   * Drop 2 (72-95), violet, red and white: THE MOTIF doubled in twenty-four beams; the hook again, four new ways;
-    the swimmer deep in bubbles; the air; the projector's own DOVE for two bars; the knot in the wall's corners;
+    the swimmer deep in bubbles; the air; the projector's own PARROT for two bars; the knot in the wall's corners;
     lungs; the heart of stars on the re-drop in red rays; two eyes; the clock; a riser into the dark.
   * The peak (96-103) is THE RAINBOW: the heart of stars in every colour in thirty beams of every colour; the
     A-Knot in every colour; a HAZE SWEEP (this drop drew one); hands meeting and a beating heart in every colour;
@@ -73,7 +75,7 @@ short of room for the script to read), with star crosses or a crescent round the
 star crosses round the pictures, orbits, star chases, irises, blooms, fans that open and close, and geometry the
 recent songs did not lean on (a lissajous of three and two, a cinquefoil, a moire, a rose of
 five, the projector's spiral breathing and kaleidoscope); haze looks they did not use (a beam vortex, a triangle corridor, one beam, a ceiling and
-floor, a tunnel, a helix storm, a single beam); the projector's own comet, whale and dove.
+floor, a tunnel, a helix storm, a single beam); the projector's own comet, whale and parrot.
 
 COLOUR, a plan per section: blue and white (intro); cyan and white (drop 0); violet and white (verse B); red and
 white (pre-chorus 1); blue, white and gold (drop 1); green and white (the haze); gold and red (pre-chorus 2);
@@ -104,7 +106,7 @@ from pathlib import Path
 from lightelf import art, show
 
 from .. import brand, icons, library, motion
-from ..lyrics import Slot, parse_lyrics
+from ..lyrics import Slot, matches_page, pin_captions, parse_lyrics
 from ..motion import (BLUE, CYAN, GOLD, GREEN, RED, VIOLET, WHITE, WIRE, busy, spec)
 
 if __name__ == "__main__":   # as a script: the library has already loaded this file as shows.tracks.*, so use that copy
@@ -118,7 +120,9 @@ ARTIST = "Bill Bond"
 CREDITS = ("BILL BOND",)
 CREDIT_TITLE = "NOTHING REAL"
 AUDIO = "music/nothing-real.mp3"
-LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "nothing-real-lyrics.txt"
+# Reject the previously misidentified song even when supplied as an explicit page.
+WRONG_PAGE = "765b1319d1c4a9a4bee1a7ddc412d5d544dae2d1d72ebb93874357ae5d71b1c9"
+LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "nothing-real-captions.txt"
 DURATION = 200.889
 
 BPM = 134.999
@@ -206,7 +210,7 @@ PAGE = {f"{part}{k}": row[3] for part, rows in ONSETS.items() for k, row in enum
 
 
 def lyrics_source() -> str:
-    """The pasted lyrics page at music/nothing-real-lyrics.txt if it is there, else nothing."""
+    """The bar-pinned caption file at music/nothing-real-captions.txt if it is there, else nothing."""
     return LYRICS_FILE.read_text() if LYRICS_FILE.is_file() else ""
 
 
@@ -215,7 +219,11 @@ def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
     headers; its lines are dealt by their place on the page (PAGE).
     lyrics: the pasted text ("" = none); None reads lyrics_source()."""
     out = _slots()
-    sections, _ = parse_lyrics(lyrics_source() if lyrics is None else lyrics, tags={})
+    sections, pinned = parse_lyrics(lyrics or "", tags={})
+    if lyrics is None or pinned:
+        return out, pin_captions(out, lyrics_source() if lyrics is None else lyrics)
+    if matches_page(lyrics, WRONG_PAGE):
+        return out, ["Ignored lyrics from a different recording"]
     lines = [line.text for _, part in sections for line in part if line.text]
     for s in out:
         k = PAGE[s.role]
@@ -499,7 +507,7 @@ class Score(motion.Score):
 
     def key(self, role: str, n: int = 0) -> str | None:
         """Word n of the line sung at `role`, clean, or None (no lyrics page, or a word that stays off the wall)."""
-        return key_word(self.said(role), n)
+        return key_word(self.said(role), 0 if self.slots[role].kind == "caption" else n)
 
     def on(self, role: str, beats: float = 0.0) -> tuple[float, float]:
         """(bar, beat) of the line `role`'s onset, plus `beats`."""
@@ -851,7 +859,7 @@ def _haze(s: Score) -> None:
 
 def _drop2(s: Score) -> None:
     """Bars 72-95, violet, red and white: THE MOTIF doubled; the hook four new ways; the swimmer deep down; the
-    air; the projector's own dove; the knot in the corners; lungs; the heart of stars again; eyes; the clock."""
+    air; the projector's own parrot; the knot in the corners; lungs; the heart of stars again; eyes; the clock."""
     m = motion
     vr, rv, wv = ("purple", "red"), ("red", "purple"), ("white", "purple")
     s.hit(72, "DROP 2: THE MOTIF doubled: the heart of stars inside a bigger one, twenty-four beams, violet, red and white",
@@ -874,8 +882,8 @@ def _drop2(s: Score) -> None:
     s.lit(81, "Drop 2: the iris spinning, violet and red", busy(m.iris(VIOLET, RED, 0))[:6], 3.25, beat=0)
     s.hook("k4")
     s.hook("k5")
-    s.lib(83, 2.0, "prog:animation_a:37", "Drop 2: a dove flying (the projector's own animation)", beats=8, recolor=(WHITE,),
-          names=("dove",))
+    s.lib(83, 2.0, "prog:animation_a:10", "Drop 2: a parrot flying (the projector's own animation)", beats=8, recolor=(WHITE,),
+          names=("parrot",))
     s.lib(85, 2.0, "logo:wall_corners", "Drop 2: the A-Knot in the wall's corners, violet and white", colors=wv, names=("knot",))
     s.line("k6", "lungs breathing in, in red rays", P("lungs", 1, ("white", "red"), 210) + m.rays_round(10, "red", 270, 335),
            {11: 150}, names=("lungs",))

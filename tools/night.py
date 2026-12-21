@@ -386,7 +386,8 @@ def music_layer(args, clock, log, module=None):
     from lightelf import music, spotify
     from shows import songs
 
-    library = songs.Library(log=log)
+    # Spotify may report Mix-out lengths even when its saved crossfade setting is stale.
+    library = songs.Library(log=log, mix=args.spotify)
     log(f"music: {len(library.shows)} song show(s) ready: {', '.join(s.title for s in library.shows.values())}")
     song_start = getattr(module, "SONG_SHOWS_START", float("-inf"))
     if args.play:

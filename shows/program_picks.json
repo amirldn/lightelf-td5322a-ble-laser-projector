@@ -1,5 +1,5 @@
 {
- "_note": "Program-mode looks (no family title cards). Ids prog:<group>:<picture>[:variant]; channels as lightelf.program.CHANNELS. Webcam survey 2026-12-17. Dots group dropped: too faint on the wall (rehearsal 2026-12-17).",
+ "_note": "Program-mode looks (no family title cards). Ids prog:<group>:<picture>[:variant]; channels as lightelf.program.CHANNELS. Webcam survey 2026-12-17. Dots group dropped: too faint on the wall (rehearsal 2026-12-17). Dove (animation_a 37) removed for excessive glare.",
  "looks": {
   "prog:animation_a:15": {
    "group": "animation_a",
@@ -267,16 +267,6 @@
     "safari"
    ],
    "note": "ram"
-  },
-  "prog:animation_a:37": {
-   "group": "animation_a",
-   "picture": 37,
-   "energy": 2,
-   "tags": [
-    "animal",
-    "safari"
-   ],
-   "note": "dove"
   },
   "prog:animation_b:9": {
    "group": "animation_b",

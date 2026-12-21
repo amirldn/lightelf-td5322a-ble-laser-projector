@@ -1,8 +1,9 @@
 """Deeper (Rudimental Remix) by Disclosure and Leon Thomas: a laser show scored to the song, bar by bar.
 
-The song is NOT in the repo (put the MP3 at music/deeper-rudimental-remix.mp3, which git ignores), and neither are its
-words (a pasted lyrics page at music/deeper-rudimental-remix-lyrics.txt, also ignored: see shows/lyrics.py). What is
-here is the show.
+The recording and checked highlights are private files in music/ (deeper-rudimental-remix.mp3
+and deeper-rudimental-remix-captions.txt). The original storyboard below used a different song's lyrics.
+Its scene names and phrase slots describe the artwork, not a verified transcript. Only the checked
+highlights supply default lyric words. A pin names the slot bar, and its word may appear later in that slot.
 
 THE GRID. 164.99 BPM, the first downbeat at 0.085 s, so bar n starts at 0.085 + 1.45463 n seconds. The playlist
 analysis read the track at 110 BPM: that is the remix's dotted-quarter kick (a two-step drum and bass beat puts its
@@ -96,14 +97,16 @@ from pathlib import Path
 from lightelf import art, show
 
 from .. import icons, motion
-from ..lyrics import Slot, assign, parse_lyrics
+from ..lyrics import Slot, matches_page, pin_captions, assign, parse_lyrics
 from ..motion import (BLUE, CYAN, GOLD, RAINBOW, RED, VIOLET, WHITE, WIRE, busy, spec)
 
 TITLE = "Deeper - Rudimental Remix"
 ARTIST = "Disclosure, Leon Thomas, Rudimental"
 CREDITS = ("DISCLOSURE", "LEON THOMAS", "RUDIMENTAL")
 AUDIO = "music/deeper-rudimental-remix.mp3"
-LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "deeper-rudimental-remix-lyrics.txt"
+# Reject the previously misidentified song even when supplied as an explicit page.
+WRONG_PAGE = "2ec83dcd3223dcbbb8bed286234754662463dad8f4a777bf3fa7a81f787a462a"
+LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "deeper-rudimental-remix-captions.txt"
 DURATION = 187.736
 
 BPM = 164.99
@@ -172,7 +175,7 @@ def _slots() -> list[Slot]:
 
 
 def lyrics_source() -> str:
-    """The pasted lyrics page at music/deeper-rudimental-remix-lyrics.txt if it is there, else nothing."""
+    """The bar-pinned caption file at music/deeper-rudimental-remix-captions.txt if it is there, else nothing."""
     return LYRICS_FILE.read_text() if LYRICS_FILE.is_file() else ""
 
 
@@ -180,7 +183,11 @@ def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
     """The phrase slots with their words, and notes about anything that had no room.
     lyrics: the pasted text ("" = none); None reads lyrics_source()."""
     out = _slots()
-    sections, pinned = parse_lyrics(lyrics_source() if lyrics is None else lyrics, tags={})
+    sections, pinned = parse_lyrics(lyrics or "", tags={})
+    if lyrics is None or pinned:
+        return out, pin_captions(out, lyrics_source() if lyrics is None else lyrics)
+    if matches_page(lyrics, WRONG_PAGE):
+        return out, ["Ignored lyrics from a different recording"]
     return out, assign(out, sections, pinned)
 
 
@@ -431,7 +438,7 @@ class Score(motion.Score):
 
     def key(self, role: str, n: int = -1) -> str | None:
         """Word n of the line sung at `role`, clean, or None (no lyrics page, or a word that stays off the wall)."""
-        return key_word(self.said(role), n)
+        return key_word(self.said(role), 0 if self.slots[role].kind == "caption" else n)
 
     def pic(self, n: float, beat: float, what: str, points, motion_, role: str | None = None, names: tuple = (),
             text: str | None = None, least: float = 0.7) -> show.Cue | None:

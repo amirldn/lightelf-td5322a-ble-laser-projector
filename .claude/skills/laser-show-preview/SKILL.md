@@ -23,11 +23,41 @@ it isn't a capture, so say "simulated preview" and keep anything unseen on the r
 - `--haze` draws every lit point as a beam from the projector's aperture through drifting noise fields, so a single
   beam is blinding and a big drawing is faint, as in a real hazy room. Use it for any show meant for a haze machine.
 - Renders take minutes: run long ones in the background and do something else meanwhile.
-- What's simulated: drawn frames (exact points, with the firmware motion approximated, and a frame tracing itself in
-  while it arrives), Program scenes (from `lightelf/data/program_graphics.json` and webcam stills), Line-family
+- What's simulated: drawn frames (exact points, with the firmware motion approximated, and optional trace-in during
+  transmission for song previews), Program scenes (from `lightelf/data/program_graphics.json` and webcam stills), Line-family
   built-ins (the app's own preview animations). The motion speeds are educated guesses until filmed on the laser.
 - Output goes to `renders/` (gitignored), never to the repo. Public previews are a separate step (see
   `publish-laser-repo`).
+
+## Checking the shared NYE show
+
+Use the private recording and the same cue list as the night runner. From the repo root run
+
+```bash
+.venv/bin/python -m tools.countdown --no-previews
+.venv/bin/python -m tools.night --no-previews
+.venv/bin/python -m tools.night --simulate --speed 600 --at 23:49 --govee off
+.venv/bin/python -m unittest tests.test_countdown tests.test_nye_audio tests.test_nye_rehearsal tests.test_ambience_integration tests.test_portable
+.venv/bin/python -m tools.render_video --countdown-audio --from -600 --until 263 --fps 12 --out renders/Midnight-2027.mp4 --cues-json renders/Midnight-2027.json
+.venv/bin/python -m tools.render_video --countdown-audio --haze --from -60 --until 263 --fps 12 --out renders/Eagle-Rock-Live-Haze.mp4
+```
+
+- Convert a cue to video time with `cue.at - start`. Midnight is at 10:00 in the full cut and 1:00
+  in the haze cut. For an earlier change, inspect the full cut. Verify audio and video stream lengths
+  and check the recording against the kick at midnight. The private render omits the live playlist.
+- Countdown previews switch on completed frames. Measure uninterrupted reading time on
+  `show.build(nye_countdown.cues())` using `next_cue.send_start - cue.at` and use the lock end for the
+  last card. Check the full party title, small lettering, official artwork and the no-artwork fallback.
+  Check individual letter shapes on dense cards. A missing bowl can leave only the diagonal of an R.
+  Redistribute the line budgets and inspect the final export again, including the smaller wall in haze.
+  Inspect adjacent frames for a setup and reply. Join split credits in order to check the entire sentence.
+- For a full countdown with the playlist handover, keep the wall dark from the rehearsal cutoff and
+  mark the return in the preview footer only. Use the recording duration and the configured return delay.
+  For long chaptered MP4s, set `-movie_timescale 1000` and check every chapter with ffprobe. A valid
+  audio and video duration can hide chapter markers that all seek to the beginning.
+- After a change during rendering, replace stale video and cue files together. Check the exported frames
+  at the edited times. An offline simulation verifies timing and layout. Physical flicker, wall orientation,
+  audio handover and actual darkness after power-off still need rehearsal.
 
 ## Look before you send it
 

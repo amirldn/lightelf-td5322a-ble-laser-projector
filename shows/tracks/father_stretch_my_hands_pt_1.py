@@ -6,7 +6,7 @@ floats over this clock. Vocal offsets follow the midband attacks and
 the matching eight-bar repeats, with room for a trace after each hit.
 
  0–7   Blue shafts part into eight bars of light in the air.
- 8–15  Violet choir. A fan clears the horizon, a dove flies up,
+ 8–15  Violet choir. A fan clears the horizon, a parrot flies up,
        double chevrons enclose the producer ID and the room goes dark.
 16–23  Gold. An arch rises over the lettering and unfolds into spokes.
 24–31  Cyan. Birds break out of the arch and a crowd answers.
@@ -37,7 +37,7 @@ PEAK = 56
 DROPS = (16, 24, 48, PEAK)
 SECTIONS = ((0, "Shafts"), (8, "Choir"), (16, "Dawn"), (24, "Flight"),
             (32, "Verse"), (48, "Daybreak"), (56, "Prism"), (61, "Credits"))
-BUILTINS = {10: "prog:animation_a:37", 52: "prog:animation_a:6"}
+BUILTINS = {10: "prog:animation_a:10", 52: "prog:animation_a:6"}
 LOGOS = {12: "diamond", 22: "halo", 37: "pair", 45: "target", 59: "hexagon"}
 
 

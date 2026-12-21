@@ -1,8 +1,9 @@
 """it was never a waste by MAPLO: a laser show scored to the song, bar by bar.
 
-The song is NOT in the repo (put the MP3 at music/it-was-never-a-waste.mp3, which git ignores), and neither are its
-words (a pasted lyrics page at music/it-was-never-a-waste-lyrics.txt, also ignored: see shows/lyrics.py). What is here
-is the show.
+The recording and checked highlights are private files in music/ (it-was-never-a-waste.mp3
+and it-was-never-a-waste-captions.txt). The original storyboard below used a different song's lyrics.
+Its scene names and phrase slots describe the artwork, not a verified transcript. Only the checked
+highlights supply default lyric words. A pin names the slot bar, and its word may appear later in that slot.
 
 THE GRID. 136.0 BPM, the first downbeat at 0.017 s, so bar n starts at 0.017 + 1.7647 n seconds. The kick grid
 (tools.beatgrid) gives 136.001 BPM and a first beat at 0.017 s and the analyser agrees (136.001, bar 0 at 0.017 s,
@@ -119,14 +120,16 @@ from pathlib import Path
 from lightelf import art, show
 
 from .. import brand, icons, motion
-from ..lyrics import Slot, parse_lyrics
+from ..lyrics import Slot, matches_page, pin_captions, parse_lyrics
 from ..motion import (BLUE, CYAN, GOLD, GREEN, RED, VIOLET, WHITE, WIRE, busy, spec)
 
 TITLE = "it was never a waste"
 ARTIST = "MAPLO"
 CREDITS = ("MAPLO",)
 AUDIO = "music/it-was-never-a-waste.mp3"
-LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "it-was-never-a-waste-lyrics.txt"
+# Reject the previously misidentified song even when supplied as an explicit page.
+WRONG_PAGE = "0011e7e2c080bca0bda3fc7b6ea9c5770feb0c356055ab3af3cc1eb76866a61e"
+LYRICS_FILE = Path(__file__).resolve().parents[2] / "music" / "it-was-never-a-waste-captions.txt"
 DURATION = 229.4
 
 BPM = 136.001
@@ -206,7 +209,7 @@ def where(t: float) -> str:
 # --- the vocal phrases: where words go ------------------------------------------------------------------
 
 def lyrics_source() -> str:
-    """The pasted lyrics page at music/it-was-never-a-waste-lyrics.txt if it is there, else nothing."""
+    """The bar-pinned caption file at music/it-was-never-a-waste-captions.txt if it is there, else nothing."""
     return LYRICS_FILE.read_text() if LYRICS_FILE.is_file() else ""
 
 
@@ -214,17 +217,22 @@ def slots(lyrics: str | None = None) -> tuple[list[Slot], list[str]]:
     """The phrase slots with their words, and notes about anything that had no room. Roles: a0-a6 the first verse,
     b0-b6 the second, c0-c7 the bridge, x0-x6, y0-y6 and z0-z7 the same the second time. The page's lines are taken
     by their place on the page (it has no headers). lyrics: the pasted text ("" = none); None reads lyrics_source()."""
-    sections, _ = parse_lyrics(lyrics_source() if lyrics is None else lyrics, tags={})
+    indexed = [(Slot(n + beat / 4, beats, "line", ("song", 0), role=f"{letter}{k}"), index)
+               for letter, phrases in PHRASES.items()
+               for k, (n, beat, beats, index) in enumerate(phrases)]
+    out = [slot for slot, _ in indexed]
+    sections, pinned = parse_lyrics(lyrics or "", tags={})
+    if lyrics is None or pinned:
+        return out, pin_captions(out, lyrics_source() if lyrics is None else lyrics)
+    if matches_page(lyrics, WRONG_PAGE):
+        return out, ["Ignored lyrics from a different recording"]
     page = [line.text for _, lines in sections for line in lines if line.text]
-    out, notes = [], []
-    for letter, phrases in PHRASES.items():
-        for k, (n, beat, beats, index) in enumerate(phrases):
-            slot = Slot(n + beat / 4, beats, "line", ("song", 0), role=f"{letter}{k}")
-            if index < len(page):
-                slot.text, slot.yours = page[index], True
-            elif page:
-                notes.append(f"{slot.role}: the page has no line {index + 1} (pictures only)")
-            out.append(slot)
+    notes = []
+    for slot, index in indexed:
+        if index < len(page):
+            slot.text, slot.yours = page[index], True
+        elif page:
+            notes.append(f"{slot.role}: the page has no line {index + 1} (pictures only)")
     return out, notes
 
 
@@ -494,7 +502,7 @@ class Score(motion.Score):
 
     def key(self, role: str, n: int) -> str | None:
         """Word n of the line sung at `role`, clean, or None (no lyrics page, or a word that stays off the wall)."""
-        return key_word(self.said(role), n)
+        return key_word(self.said(role), 0 if self.slots[role].kind == "caption" else n)
 
     def onset(self, role: str) -> tuple[float, float]:
         """(bar, beat) of the phrase sung at `role`."""
