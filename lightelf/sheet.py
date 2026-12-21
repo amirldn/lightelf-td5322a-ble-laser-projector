@@ -43,9 +43,8 @@ def contact_sheet(cues: list[show.Cue], sheet_path: Path, *, captions: list[str]
     return sheet_path
 
 
-def tile_for(cue: show.Cue, tile: int, *, captions: bool = True):
-    """One cue as a square picture: a drawn frame, a Program graphic, a built-in's thumbnail, or black.
-    captions=False leaves out the corner label (the phone console says what it is in words)."""
+def tile_for(cue: show.Cue, tile: int):
+    """One cue as a square picture: a drawn frame, a Program graphic, a built-in's thumbnail, or black."""
     from PIL import Image, ImageDraw, ImageFont
 
     font = ImageFont.load_default(size=13)
@@ -53,9 +52,7 @@ def tile_for(cue: show.Cue, tile: int, *, captions: bool = True):
         return _frame_tile(cue.points, tile)
     if cue.kind == show.BUILTIN and cue.motion.startswith("program "):
         img = _program_tile(cue.motion, tile)
-        if captions:
-            ImageDraw.Draw(img).text((8, 8), "PROGRAM " + " ".join(cue.motion.split()[1:3]), fill=(255, 255, 255),
-                                     font=font)
+        ImageDraw.Draw(img).text((8, 8), "PROGRAM " + " ".join(cue.motion.split()[1:3]), fill=(255, 255, 255), font=font)
         return img
     if cue.kind == show.BUILTIN:
         family, index = cue.effect
@@ -65,12 +62,10 @@ def tile_for(cue: show.Cue, tile: int, *, captions: bool = True):
             src = Image.open(thumb)
             src.seek(getattr(src, "n_frames", 1) // 2)
             img = src.convert("RGB").resize((tile, tile))
-        if captions:
-            ImageDraw.Draw(img).text((8, 8), f"BUILT-IN {family} {index}", fill=(255, 255, 255), font=font)
+        ImageDraw.Draw(img).text((8, 8), f"BUILT-IN {family} {index}", fill=(255, 255, 255), font=font)
         return img
     img = Image.new("RGB", (tile, tile), (0, 0, 0))
-    if captions:
-        ImageDraw.Draw(img).text((tile // 2, tile // 2), "BLACKOUT", fill=(90, 90, 90), font=font, anchor="mm")
+    ImageDraw.Draw(img).text((tile // 2, tile // 2), "BLACKOUT", fill=(90, 90, 90), font=font, anchor="mm")
     return img
 
 

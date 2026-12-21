@@ -47,7 +47,7 @@ class OneCopy(unittest.TestCase):
             night.claim_the_laser().close()
 
     def test_a_restart_in_place_can_claim_it_again(self):
-        """relaunch_after_crash and Apply changes use execv: the same process must not lock itself out."""
+        """relaunch_after_crash uses execv: the same process must not lock itself out."""
         with tempfile.TemporaryDirectory() as folder:
             again = ("os.execv(sys.executable, [sys.executable, '-c', \"import sys; from pathlib import Path; "
                      "from tools import night; night.LOG_DIR = Path(sys.argv[1]); night.claim_the_laser(); "

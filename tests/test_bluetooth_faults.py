@@ -400,23 +400,5 @@ class PanicOnABadLink(unittest.TestCase):
         self.assertFalse([s for s in runner.timeline if s.t > 30])
 
 
-
-class RestartMidCountdown(unittest.TestCase):
-    def test_settings_put_back_inside_a_lock_wait_for_its_end(self):
-        """A relaunch during the countdown: the operator's settings (refused inside a lock window) apply as soon as
-        it is over, rather than being lost for the rest of the night."""
-        clock = VirtualClock(-10.0)
-        link = SimLink(clock, connect_seconds=0.0)
-        logs: list[tuple[float, str]] = []
-        plan = StubPlan(hard=countdown_like, locks=[LOCK])
-        plan.phase_at = lambda t: None
-        runner = LiveRunner(plan, clock, link, log=lambda m: logs.append((clock.now(), m)), end=40)
-        runner.restore_settings(["lat 0.46"])
-        asyncio.run(runner.run())
-        said = texts(logs, "OPERATOR 'lat 0.46'")
-        self.assertEqual(len(said), 1)
-        self.assertGreaterEqual(said[0][0], LOCK[1])
-        self.assertFalse(texts(logs, "refused: lock window"))
-
 if __name__ == "__main__":
     unittest.main()

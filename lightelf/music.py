@@ -51,7 +51,7 @@ class SongShow:
     name: str
     title: str
     cues: list[Cue]           # built (show.build), `at` in song seconds
-    where: Callable[[float], str] | None = None   # song seconds -> 'bar 43.2  drop 1', for the console
+    where: Callable[[float], str] | None = None   # song seconds -> 'bar 43.2  drop 1'
 
 
 class MusicLayer:
@@ -226,7 +226,7 @@ class MusicLayer:
 
     def set_latency(self, seconds: float) -> None:
         """Change the audio latency live: the anchor moves by the same amount at once (no re-sync, no catch-up), so a
-        nudge from the console is felt on the very next cue."""
+        nudge is felt on the very next cue."""
         seconds = max(-1.0, min(2.0, seconds))
         self.anchor += seconds - self.latency
         self.latency = seconds

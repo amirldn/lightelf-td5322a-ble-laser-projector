@@ -22,8 +22,6 @@ import asyncio
 import traceback
 import datetime as dt
 import math
-import statistics
-from collections import deque
 from dataclasses import dataclass
 
 from . import show
@@ -329,10 +327,7 @@ class LiveRunner:
             end = self.hard[-1].at + max(self.hard[-1].hold, 60.0)
         self.end = end
         self.commands: asyncio.Queue = asyncio.Queue()
-        self.deferred: list[str] = []                 # settings to put back once outside a lock window
         self._log = log
-        self.log_lines: deque[str] = deque(maxlen=300)   # for the console
-        self._replies: list[str] | None = None           # collecting the reply lines of an operator command
 
         self.timeline: list[Sent] = []
         self.hi = 0                      # index of the next hard cue
@@ -340,7 +335,6 @@ class LiveRunner:
         self.link_up = False
         self.held = False
         self.panicked = False
-        self.panic_delivery: str | None = None  # intent is separate from an OFF write; never proof of a dark wall
         self.soft_enabled = True
         self.soft_rest_until = -math.inf
         self.soft_due = -math.inf
@@ -364,14 +358,8 @@ class LiveRunner:
 
     # -- public ------------------------------------------------------------------
 
-    def restore_settings(self, lines) -> None:
-        """The operator's settings after a restart: applied at once, or after the lock window if it starts in one
-        (where commands are refused)."""
-        self.deferred.extend(lines)
-
-    def submit(self, line) -> None:
-        """Queue an operator line (thread-safe via loop.call_soon_threadsafe(runner.submit, line)). It may also be
-        (line, concurrent.futures.Future): the future gets the reply lines the command logged (the phone console)."""
+    def submit(self, line: str) -> None:
+        """Queue an operator line (thread-safe via loop.call_soon_threadsafe(runner.submit, line))."""
         self.commands.put_nowait(line)
 
     async def run(self) -> list[Sent]:
@@ -418,10 +406,6 @@ class LiveRunner:
 
     async def _step(self, now: float) -> None:
         """One pass of the night: the most urgent thing that is due, or a wait until something is."""
-        if self.deferred and self._lock_at(now) is None:
-            for line in self.deferred:
-                self.commands.put_nowait(line)
-            self.deferred.clear()
         nh = self._next_hard()
         if not self.link_up:
             await self._connect()
@@ -731,7 +715,6 @@ class LiveRunner:
             self.opens += 1
             self.waiting_for_power = standby
             if self.panicked:
-                self.panic_delivery = "sent"  # open(power_on=False) completed the OFF write
                 self.log("link up (unlocked, kept OFF: panic is on, 'r' to resume)")
                 return
             if standby:
@@ -765,8 +748,6 @@ class LiveRunner:
 
     def _link_failed(self, error: Exception) -> None:
         self.link_up = False
-        if self.panicked:
-            self.panic_delivery = "failed"  # it may have rebooted lit; reconnect must send OFF again
         text = repr(error)
         same = self._link_error[1] + 1 if self._link_error[0] == text else 1
         self._link_error = (text, same)
@@ -837,17 +818,11 @@ class LiveRunner:
 
     # -- operator -----------------------------------------------------------------
 
-    async def _command(self, item) -> None:
-        line, reply = (item, None) if isinstance(item, str) else item
-        self._replies = []
+    async def _command(self, line: str) -> None:
         try:
             await self._run_command(line)
         except Exception as error:
             self.log(f"  failed: {error!r}")
-        finally:
-            replies, self._replies = self._replies, None
-            if reply is not None and not reply.done():
-                reply.set_result(replies)
 
     async def _run_command(self, line: str) -> None:
         line = line.strip()
@@ -862,18 +837,14 @@ class LiveRunner:
             return
         if key == "!":
             self.panicked = True
-            self.panic_delivery = "pending"
             if await self._send([power_command(False, cmd_new_type=False)]) and self.link_up:
-                self.panic_delivery = "sent"
                 self.log("  PANIC: laser powered off; hard cues suppressed until 'r'")
             else:
-                self.panic_delivery = "failed"
                 self.log("!!!!! PANIC NOT DELIVERED: the link is down. The laser may still be on: switch it off at "
                          "the wall. It is sent OFF as soon as the link is back.")
         elif key == "r":
             if self.panicked:
                 self.panicked = False
-                self.panic_delivery = None
                 if now >= self.power_on_at and not self.waiting_for_power and await self._send(
                     [power_command(True, cmd_new_type=False)]
                 ):
@@ -953,56 +924,9 @@ class LiveRunner:
             self.held = False
             self.soft_due = now
         if self._music_active and key != "sig":
-            self.log("  ok, once the song show ends: it has the wall (switch off Follow Spotify to play it now)")
+            self.log("  ok, once the song show ends: it has the wall ('music off' to play it now)")
         else:
             self.log("  ok")
-
-    # -- console --------------------------------------------------------------------
-
-    def status(self) -> dict:
-        """Everything the phone console shows, as plain data. Call it on the event loop's thread."""
-        now = self.clock.now()
-        last = self.timeline[-1] if self.timeline else None
-        nh = self._next_hard()
-        lock = self._lock_at(now)
-        controls = getattr(self.plan, "controls", None)
-        out = {
-            "t": now, "wall": self.clock.midnight_epoch + now, "midnight": self.clock.midnight_epoch,
-            "phase": self._phase_name(now), "link_up": self.link_up, "held": self.held, "panicked": self.panicked,
-            "panic_delivery": (self.panic_delivery or "unknown") if self.panicked else None,
-            "soft_enabled": self.soft_enabled, "end": self.end,
-            "lock": {"until": lock[1]} if lock else None, "next_lock": (lambda nl: nl if math.isfinite(nl) else None)(self._next_lock_start(now)),
-            "next_hard": {"label": nh.label, "at": nh.at} if nh else None,
-            "go_big_until": self.bias_until if self.bias_until > now else None,
-            "now": None if last is None else {
-                "n": len(self.timeline), "label": last.cue.label, "source": last.source, "at": last.t,
-                "kind": last.cue.kind, "key": last.cue.key, "energy": last.cue.energy, "motion": last.cue.motion},
-            "recent": [{"at": s.t, "label": s.cue.label, "source": s.source} for s in self.timeline[-8:]][::-1],
-            "controls": controls() if controls else None,
-            "music": self._music_status(now),
-        }
-        return out
-
-    def _music_status(self, now: float) -> dict | None:
-        m = self.music
-        if m is None:
-            return None
-        song, state = m.song, m.last
-        out = {"on": self.music_on, "active": self._music_active, "playing": m.playing, "latency": m.latency,
-               "track": None, "show": None}
-        if state is not None and state.has_track and m.track_id:
-            out["track"] = {"title": state.title, "artist": state.artist, "duration": state.duration}
-        if song is not None:
-            pos = now - m.anchor
-            lates = [s.late for s in self.timeline[-40:] if s.source == "song"][-16:]
-            upcoming = [c for c in song.cues[m.i:] if c.at > pos][:3]
-            out["show"] = {
-                "title": song.title, "position": pos, "where": song.where(pos) if song.where else None,
-                "cues": len(song.cues), "done": m.i,
-                "next": [{"label": c.label, "in": c.at - pos} for c in upcoming],
-                "sync": {"median": statistics.median(lates), "worst": max(lates, key=abs), "n": len(lates)}
-                        if lates else None}
-        return out
 
     # -- logging ----------------------------------------------------------------
 
@@ -1016,8 +940,4 @@ class LiveRunner:
     def log(self, message: str) -> None:
         t = self.clock.now()
         wall = dt.datetime.fromtimestamp(self.clock.midnight_epoch + t).strftime("%H:%M:%S")
-        line = f"{wall} {show.when(t):>13}  {message}"
-        self.log_lines.append(line)
-        if self._replies is not None and not message.startswith("OPERATOR"):
-            self._replies.append(message.strip())
-        self._log(line)
+        self._log(f"{wall} {show.when(t):>13}  {message}")

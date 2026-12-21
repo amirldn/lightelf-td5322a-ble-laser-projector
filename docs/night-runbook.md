@@ -22,7 +22,7 @@ exports automatically and logs unverified possible Mix trims when it falls back 
 
 Spotify playing **Run — MPH, EV & Chris Lorenzo** through the Sony amplifier over a **1 m 3.5 mm-to-RCA cable**:
 two independent waveform comparisons against the local song, recorded through the MacBook Pro microphone,
-measured **54.8 ms and 58.9 ms** of delay. Use **`--audio-latency 0.06`** (or **0.06 s** in the phone's Sound delay).
+measured **54.8 ms and 58.9 ms** of delay. Use **`--audio-latency 0.06`**.
 This replaces the previous **0.46 s Bluetooth** measurement for this wired setup. No live runner setting was changed.
 
 The onset/beat-based `tools.latency` readings disagreed (-0.832 s and +0.943 s); direct waveform matching resolved
@@ -125,7 +125,7 @@ Start the night runner well before 23:50. The setting by itself does not start a
 3. **The sound delay.** Play a song that has a show through the speakers you'll use on the night and run
    `.venv/bin/python -m tools.latency`. The current wired measurement is **0.06 s** (see above); confirm it with
    the final setup. If repeated readings disagree, verify the waveform match before changing the setting.
-   Pass the measured result as `--audio-latency`. You can nudge it from the phone during the night.
+   Pass the measured result as `--audio-latency`. You can nudge it during the night by typing `lat 0.08`.
 4. **The Mac:**
    - plugged in, lid open;
    - Focus (Do Not Disturb) on, so no notification sound plays through the party speakers;
@@ -135,8 +135,7 @@ Start the night runner well before 23:50. The setting by itself does not start a
 5. **The projector:** close its phone app, or turn the phone's Bluetooth off (the projector takes one
    connection). Calibrated to the wall (`tools.calibrate`).
 6. **Spotify:** the desktop app is signed in and plays through the party speakers. Mix and crossfade are fine.
-7. **Optional phone controls:** add `--console` if you want the Safari controls. The Terminal controls work
-   without it. The room lights stay with the Govee app.
+7. **Room lights:** use the Govee app.
 
 ## Start the night
 
@@ -159,8 +158,7 @@ Start the runner before 21:30 so it can connect and keep the projector off in st
 for the warning and a quiet opening. A late start joins the schedule in progress. The Spotify playlist can run
 all evening. Synced track visuals become eligible at 22:30. The runner keeps the Mac awake and logs to
 `logs/night-*.log`.
-Type `!` in the runner's Terminal and press Return for panic OFF. Use `r` to resume. The optional phone console
-also shows the log.
+Type `!` in the runner's Terminal and press Return for panic OFF. Use `r` to resume.
 
 The Art Matrix countdown is installed, enabled and set to UK time, verified on the panel on 19 December.
 It and the laser target **00:00 GMT on 1 January 2027**. Keep the Mac's time automatic and its time zone on
@@ -186,15 +184,13 @@ with a wall alternative uses it when haze is disabled.
 
 | What you see | What to do |
 |---|---|
-| Anything unsafe or wrong on the wall | Hold **Hold to switch the laser off** on the phone for 1 s (or type `!`). The phone distinguishes requested/queued OFF, OFF command sent, and failed/unconfirmed delivery. **Check the wall is dark** even after the command is sent. If delivery fails or stays unconfirmed (or the log says `PANIC NOT DELIVERED`), switch the projector off at the wall. Panic blocks cues through reconnects and restarts until **Switch the laser back on** (`r`). |
-| The DJ is playing, not Spotify | Nothing to do: the set list plays. Steer it with the energy buttons, Haze / Shapes / Logo, Scenes and Go big. |
-| A song show is early or late | Nudge the sound delay on the phone: raise it if the laser is early. |
-| Speeches | **Go dark**, then **Resume**. Hard cues (the countdown) still play. |
+| Anything unsafe or wrong on the wall | Type `!` and press Return in the runner's Terminal. **Check the wall is dark.** If the log says `PANIC NOT DELIVERED`, switch the projector off at the wall. Panic blocks cues through reconnects and restarts until you type `r`. |
+| The DJ is playing, not Spotify | Nothing to do: the set list plays. Steer it with `e 1` to `e 5` (energy), `f haze`, `f shapes` or `f logo`, `s SCENE` and `b` (go big). |
+| A song show is early or late | Nudge the sound delay, for example `lat 0.08`: raise it if the laser is early. |
+| Speeches | `p` for dark, then `r` to resume. Hard cues (the countdown) still play. |
 | `link problem` / `LINK DOWN` in the log | The night reconnects by itself and puts the current look back. If it keeps failing: is the projector on, and is a phone app connected to it? |
 | The night crashed | It restarts itself where it was within a few seconds (`THE NIGHT CRASHED` in the log). If it doesn't come back, run the start command again: the laser and the Eagle Rock MP3 both rejoin at the right moment. |
-| The phone says the Mac isn't answering | Same Wi-Fi? Is the Mac awake and the night still running in Terminal? |
 | Room lights stayed off after midnight | Turn them back on in the Govee app. The night runner leaves them alone. |
-| **Apply changes** is refused | It says why: too close to the countdown, the laser is off or held, the lights are switching, or the changes don't build. The night carries on unchanged. |
 | The log says `on battery` | Plug the Mac in: on battery it can still sleep. |
 
 Inside the countdown (T-10:15.61 to T+4:23) only panic and resume work; everything else is refused, so nothing

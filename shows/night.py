@@ -88,7 +88,7 @@ PHASES = [
 # Returned by phase_at() inside the countdown's lock window, so logs and contact sheets say "countdown".
 # next_soft() never generates anything for it: the countdown's own hard cues own that stretch.
 COUNTDOWN = Phase("countdown", 0, 0, (5, 5), (0, 0), moments=None)
-# Operator controls (tools/console.py, or the e/f/s/sig keys). An energy override pins the set list to one level
+# Operator controls (the e/f/s/sig keys). An energy override pins the set list to one level
 # (1-5) in every phase; a focus narrows what plays: its scene kinds, and the fill looks carrying any of its tags.
 # A focus plays no signage and no moments of other kinds ("just haze" means just haze).
 FOCUS = {
@@ -372,15 +372,6 @@ class NightPlan:
         steps = self._sign_steps(name, phase, t) if scene.kind == "sign" else scene.for_room(phase.palette, haze=self.haze)
         self.scene_plays[name] += 1
         self.queue = self._steps(steps, name.replace("_", " "), scene.energy, name)
-
-    def controls(self) -> dict:
-        """The operator settings now in force, for the console."""
-        return {"energy": self.energy_override, "focus": self.focus, "signage": self.signage,
-                "level": self.level, "focuses": list(FOCUS)}
-
-    def scene_menu(self) -> list[dict]:
-        return [{"name": s.name, "kind": s.kind, "energy": s.energy, "after_midnight": s.after_midnight}
-                for s in SCENES.values()]
 
     def _range(self, phase: Phase) -> tuple[int, int]:
         o = self.energy_override

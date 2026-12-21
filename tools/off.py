@@ -1,4 +1,4 @@
-"""Switch the projector off (when no night is running; during the night use `!` or the console's red button).
+"""Switch the projector off (when no night is running; during the night type `!` in its Terminal).
 
   .venv/bin/python -u -m tools.off --address <id>
 
