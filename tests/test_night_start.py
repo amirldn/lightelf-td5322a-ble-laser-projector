@@ -166,7 +166,7 @@ class Preflight(unittest.TestCase):
     def test_the_start_file_runs_the_real_night_with_its_music(self):
         text = (ROOT / "Start-NYE.command").read_text()
         command = re.search(r"-m tools\.night (.*)", text)[1].split()
-        self.assertEqual(command, ["--send", "--spotify", "--audio-latency", "0.06", "--govee", "off"])
+        self.assertEqual(command, ["--send", "--spotify", "--audio-latency", "0.06"])
         self.assertTrue(os.access(ROOT / "Start-NYE.command", os.X_OK))
         self.assertEqual(subprocess.run(["zsh", "-n", str(ROOT / "Start-NYE.command")]).returncode, 0)
 

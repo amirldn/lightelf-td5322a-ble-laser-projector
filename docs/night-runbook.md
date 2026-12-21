@@ -41,7 +41,7 @@ With the operator present, the entire beam path clear and Spotify playing on the
 double-click `Rehearse-NYE.command` in the repository root or run it from iTerm2. It runs this command in Terminal.
 
 ```bash
-.venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06 --nye-audio local --at 23:58 --govee off --countdown-only
+.venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06 --nye-audio local --at 23:58 --countdown-only
 ```
 
 After the library loads, the runner allows five seconds for the Bluetooth connection.
@@ -106,7 +106,7 @@ Start the night runner well before 23:50. The setting by itself does not start a
 2. **A short rehearsal on the real laser and Spotify.** Midnight is 15 minutes from now. Use the Govee app for the room lights.
 
    ```bash
-   .venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06 --nye-audio local --rehearse 900 --govee off
+   .venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06 --nye-audio local --rehearse 900
    ```
 
    Play Spotify through the party speakers using the final wired connection, so the
@@ -136,8 +136,7 @@ Start the night runner well before 23:50. The setting by itself does not start a
    connection). Calibrated to the wall (`tools.calibrate`).
 6. **Spotify:** the desktop app is signed in and plays through the party speakers. Mix and crossfade are fine.
 7. **Optional phone controls:** add `--console` if you want the Safari controls. The Terminal controls work
-   without it. The local `GOVEE_AUTO = False` leaves all room lighting to the Govee app.
-   Keep `--govee off` on the command line to make that explicit even on another setup.
+   without it. The room lights stay with the Govee app.
 
 ## Start the night
 
@@ -151,7 +150,7 @@ It checks Bluetooth permission, mains power, the sound output and volume, Spotif
 line marked `!!`, or press Return to start anyway. Then it runs this command, which also works by hand:
 
 ```bash
-.venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06 --govee off
+.venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06
 ```
 
 Only one live runner can use the laser at a time, rehearsals included. A second one says so and stops.

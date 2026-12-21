@@ -524,10 +524,6 @@ def door(k: int = 0) -> list[Part]:
     return [(0, frame), (0, leaf), *[(1, g) for g in glow]]
 
 
-def _closed(points: list, n: int) -> Stroke:
-    return il.resample(points, n)
-
-
 def heart_to_sun(k: int = 0) -> list[Part]:
     """A metamorphosis in five steps: a heart opens into the cone of a speaker, which bursts into a sun."""
     k %= 5

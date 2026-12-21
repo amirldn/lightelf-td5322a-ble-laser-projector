@@ -276,12 +276,11 @@ class ServerTests(unittest.TestCase):
                 self.console.apply()
 
 
-    def test_apply_is_refused_while_the_laser_is_off_held_or_the_lights_switching(self):
-        """A restart would undo panic or a pause, and kill a Govee run halfway."""
+    def test_apply_is_refused_while_the_laser_is_off_or_held(self):
+        """A restart would undo panic or a pause."""
         self.console.restart = lambda settings: None
         far = {"lock": None, "next_lock": 10_000.0, "t": 0.0}
-        for extra, why in (({"panicked": True}, "panicked"), ({"held": True}, "held"),
-                           ({"govee": {"busy": True}}, "Govee")):
+        for extra, why in (({"panicked": True}, "panicked"), ({"held": True}, "held")):
             with self.subTest(why=why), mock.patch.object(self.runner, "status", return_value={**far, **extra}):
                 with self.assertRaisesRegex(ValueError, why):
                     self.console.apply()

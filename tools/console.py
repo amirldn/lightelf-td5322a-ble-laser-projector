@@ -401,8 +401,6 @@ class Console:
         """Raise ValueError if the night is in no state to restart now."""
         if st.get("panicked") or st.get("held"):
             raise ValueError("Not while the laser is panicked, paused or held: press Resume first.")
-        if (st.get("govee") or {}).get("busy"):
-            raise ValueError("Not while the Govee lights are switching: wait for them to finish.")
         if st["lock"] or (st.get("next_lock") is not None and st["next_lock"] - st["t"] < APPLY_CLEAR):
             raise ValueError("Not now: the countdown is too close. Changes can be applied after it.")
 
@@ -571,7 +569,7 @@ def check(plan_module: str, songs: list[str]) -> int:
         print(noise.getvalue().strip()[-2000:])
         problems.append("some files don't compile (above)")
     for name in ("tools.night", "tools.countdown", "lightelf.live", "lightelf.music", "lightelf.spotify",
-                 "lightelf.govee", "lightelf.client", "shows.songs"):
+                 "lightelf.client", "shows.songs"):
         try:
             importlib.import_module(name)
         except Exception as error:

@@ -110,7 +110,7 @@ const ctx = vm.createContext({document, localStorage:{}, navigator:{}, AbortCont
   clearTimeout(id) { timers.delete(id); }, setInterval() {}, scrollTo() {}, confirm:()=>true,
   fetch:()=>new Promise(()=>{}), console});
 const status = {panicked:false, panic_delivery:null, link_up:true, wall:1800000000, t:-7200,
-  now:null, controls:null, music:null, govee:null, claude:{count:0,running:false},
+  now:null, controls:null, music:null, claude:{count:0,running:false},
   apply:{stage:'idle'}, recent:[], log:[]};
 const el = id => document.getElementById(id);
 const response = reply => ({ok:true,json:async()=>({reply})});

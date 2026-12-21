@@ -471,17 +471,6 @@ def _verse(s: Score) -> None:
         LINES[i](put, lambda beats, t=t: s.room(t(beats)), p, HUES[p], key_word(said, 0), key_word(said))
 
 
-def _drop_frame(s: Score, n: int, label: str, points, motion_) -> None:
-    """The look on a drop's downbeat: a blackout cue and then the frame where there is time for both, else
-    one frame that is dark first."""
-    cue = show.encode(show.frame(bar(n), label, points, motion_))
-    last = s.last(bar(n))
-    if last is None or bar(n) - cue.seconds - BLACKOUT - 0.07 - last.at >= SEND_GAP + 0.6:
-        s.drop(n, label, points, motion_)
-    else:
-        s.slam(n, label, points, motion_)
-
-
 def _picture_bar(s: Score, n: int, label: str, first, second, motion_, then: str, specs: list[tuple], names=()) -> None:
     """A bar of pictures inside a drop: one on the downbeat, the next (its other step, or another picture) on
     the half bar, each with its own motion; then the beams come back on beat 1 of the next bar (a Program list

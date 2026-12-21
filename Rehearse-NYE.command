@@ -33,4 +33,4 @@ except (OSError, ValueError) as error:
 PY
 echo 'LIVE LASER • 23:58 rehearsal • To switch the laser off immediately, type ! then Return here.'
 .venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06 \
-    --nye-audio local --at 23:58 --govee off --countdown-only
+    --nye-audio local --at 23:58 --countdown-only

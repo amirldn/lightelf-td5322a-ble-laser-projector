@@ -147,10 +147,7 @@ People notice a countdown that's two seconds out, so timing is designed backward
 
 ## The all-night set (`shows/night.py`, `lightelf/live.py`)
 
-- The host keeps Govee under manual phone control. Check `GOVEE_AUTO = False` in local settings
-  and keep `--govee off` on rehearsal commands. That flag disables the runner's lighting controller.
-  The interactive command `govee off` would switch real lights off if control were enabled.
-  Avoid `--govee on` during simulations since it opts into real devices.
+- The host runs the room lights from the Govee app. Nothing here controls them.
 - **Hard cues** (the countdown block, hourly anchors) are built up front and immutable. **Soft cues** fill the
   gaps and are generated lazily; a soft cue may start only if it finishes before the next hard cue's send start,
   otherwise it's dropped, never late.

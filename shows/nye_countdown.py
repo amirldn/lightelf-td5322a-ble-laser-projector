@@ -207,15 +207,6 @@ def fine_words(msg: str, color: str, height: float, font: str, budget: int, y: f
     return svg.drawing_to_points(fitted, steps_per_segment=2)
 
 
-def mini_spark(radius: float, x: float = 0, y: float = 0, rays: int = 12):
-    """A small Claude spark drawn as bare rays (two points each), alternating red and yellow."""
-    strokes = art.rays(rays, radius * 0.25, radius, cx=x, cy=y)
-    out = []
-    for i, ray in enumerate(strokes):
-        out += pts([ray], "red" if i % 2 else "yellow")
-    return out
-
-
 def claude_lockup(pose: str = "up"):
     """The spark beside a serif "Claude", like the wordmark; pose "bow" squashes and tips the spark forward."""
     height, radius = 102, 55

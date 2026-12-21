@@ -77,8 +77,6 @@ _SIGNAGE_TEXT = dict(SIGNAGE_TEXT)
 # need no --address.
 LASER_ADDRESS: str | None = None
 
-GOVEE_AUTO = True  # Set False locally for app-only control, even with GOVEE_LIGHTS configured.
-
 # On the actual night with --send --spotify. Rehearsals opt in on the command line.
 NYE_AUDIO = "off"  # "spotify" (with MP3 backup), "local" (direct MP3), or "off"
 

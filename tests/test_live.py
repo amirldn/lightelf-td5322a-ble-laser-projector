@@ -315,19 +315,6 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertEqual(link.sent[-1][2], POWER_OFF)
         self.assertTrue(texts(logs, "laser powered off"))
 
-    def test_govee_by_hand_is_refused_just_before_the_countdown(self):
-        plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)])
-        plan.phase_at = lambda t: None
-        clock = VirtualClock(-400.0, script=[(-390.0, "govee off"), (-200.0, "govee off"), (-190.0, "govee status")])
-        logs = []
-        calls = []
-        govee = type("G", (), {"command": lambda self, a: calls.append(a)})()
-        runner = LiveRunner(plan, clock, SimLink(clock, connect_seconds=0.0), log=lambda m: logs.append(m), end=10,
-                            govee=govee)
-        asyncio.run(runner.run())
-        self.assertEqual(calls, ["off", "status"])
-        self.assertEqual(len([m for m in logs if "countdown is too close" in m]), 1)
-
     def test_whole_night_with_real_countdown(self):
         """18:00 -> 05:00 on the stub plan: deterministic, every hard cue on time, nothing soft in locks."""
         def run():

@@ -300,29 +300,10 @@ macOS may ask whether Python may accept incoming connections: allow it. The page
   (`claude auth login`). Treat the console's key like a password: whoever holds it can have Claude edit this repo
   and run the result on your Mac (it can only edit `shows/` and `tests/`; anything else is refused). The page is plain
   HTTP, so only use it on a Wi-Fi network you trust.
-- **Room lights**: switch the room's Govee lights off and back on (below).
 - **Log**: the last looks and the night's log.
 
 Every button sends the same keys as the terminal, so nothing from the phone can cut into a timed cue or the
 countdown.
-
-**Room lights (Govee).** For manual control from the Govee app, set `GOVEE_AUTO = False` in
-`shows/settings_local.py` or pass `--govee off`. This skips both switching and scheduling.
-An explicit `--govee on` enables real control for one run.
-
-For automatic control, list the room's Govee lights in `shows/settings_local.py` (`GOVEE_LIGHTS`: Bluetooth
-name → label; `GOVEE_MUSIC_BOX` and `GOVEE_MUSIC_BOX_LIGHTS` if a Music Sync Box drives some of them) and the
-night switches them off 4 minutes before the countdown's lock window and back on 30 s after it, outside the window
-so the countdown has the Mac's Bluetooth to itself: a run that stalls on a light is stopped after 150 s, well before
-the countdown, and an "on" that misses lights tries once more a minute later. `govee off` / `govee on` (or the
-console's buttons) do it by hand, but not in the 5 minutes before the countdown. Off records each light's state first, so on wakes only what was lit, in the scene it was showing; the box
-goes off first (its lights go off with it) and comes back last. A simulation only says what it would do, unless
-`--govee on`; `--send --govee off` leaves the lights alone. By hand, from a Terminal tab:
-
-```bash
-.venv/bin/python -u -m tools.govee status      # read every light, change nothing
-.venv/bin/python -u -m tools.govee off         # ...and on
-```
 
 **Switch the laser off** when no night is running: `.venv/bin/python -u -m tools.off --address <id>`.
 

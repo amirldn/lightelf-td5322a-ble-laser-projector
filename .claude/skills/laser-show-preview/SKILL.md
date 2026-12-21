@@ -36,7 +36,7 @@ Use the private recording and the same cue list as the night runner. From the re
 ```bash
 .venv/bin/python -m tools.countdown --no-previews
 .venv/bin/python -m tools.night --no-previews
-.venv/bin/python -m tools.night --simulate --speed 600 --at 23:49 --govee off
+.venv/bin/python -m tools.night --simulate --speed 600 --at 23:49
 .venv/bin/python -m unittest tests.test_countdown tests.test_nye_audio tests.test_nye_rehearsal tests.test_ambience_integration tests.test_portable
 .venv/bin/python -m tools.render_video --countdown-audio --from -600 --until 263 --fps 12 --out renders/Midnight-2027.mp4 --cues-json renders/Midnight-2027.json
 .venv/bin/python -m tools.render_video --countdown-audio --haze --from -60 --until 263 --fps 12 --out renders/Eagle-Rock-Live-Haze.mp4

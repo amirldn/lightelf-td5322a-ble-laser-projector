@@ -29,7 +29,7 @@ class Rehearsal(unittest.TestCase):
         clock = RehearsalClock(-120)
         link = live.SimLink(clock, connect_seconds=1.75)
         args = ["night", "--send", "--address", "sim", "--at", "23:58",
-                "--govee", "off", "--countdown-only"]
+                "--countdown-only"]
         completed = []
 
         async def delayed_return(*args, **kwargs):

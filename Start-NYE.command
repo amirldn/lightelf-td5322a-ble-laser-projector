@@ -10,4 +10,4 @@ if ! .venv/bin/python -m tools.preflight; then
     read -r
 fi
 echo 'LIVE LASER • the real night • To switch the laser off immediately, type ! then Return here.'
-exec .venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06 --govee off
+exec .venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06

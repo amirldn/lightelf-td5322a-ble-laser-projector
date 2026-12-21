@@ -52,7 +52,6 @@ PLAN_REST = 300.0            # ...for this long, then tries again ('n' or 'r' wa
 HEARTBEAT_RETRY = 10.0       # one unanswered heartbeat: ask again this soon (two in a row: reconnect)
 CLOSING = 180.0              # the night's last minutes (thank you, end card, dark) beat a song too
 STEP_ERROR_PAUSE = 1.0       # an unexpected error in the loop: log it, wait this long, carry on
-GOVEE_CLEAR = 300.0          # no hand-switched Govee run this close to a lock window (the countdown)
 OPEN_TIMEOUT = 35.0          # longest one connection attempt may take (connect + unlock + settings)
 QUICK_CONNECT_TIMEOUT = 6.0  # with a hard cue near: give up sooner and try again (real reconnects took 2-4 s)
 QUICK_STATUS_TIMEOUT = 4.0
@@ -65,8 +64,7 @@ MUSIC_POLL_CLEAR = 0.6       # no player read this close to a hard cue
 
 PLAN_KEYS = {"e": "set_energy", "f": "set_focus", "s": "play_scene", "sig": "set_signage"}
 HELP = ("keys: n next · h hold · b go big · m TEXT message · p pause (dark) · r resume · ! panic (power off) · "
-        "e 1-5|auto energy · f haze|shapes|logo|auto focus · s SCENE play · sig on|off · music on|off · lat SECONDS · "
-    "govee off|on|status")
+        "e 1-5|auto energy · f haze|shapes|logo|auto focus · s SCENE play · sig on|off · music on|off · lat SECONDS")
 
 
 @dataclass
@@ -309,9 +307,8 @@ class BleLink:
 
 class LiveRunner:
     def __init__(self, plan, clock, link, *, log=print, end: float | None = None,
-                 draw_mode_switch: bool = False, pre_lock_check=None, music=None, govee=None) -> None:
+                 draw_mode_switch: bool = False, pre_lock_check=None, music=None) -> None:
         self.plan = plan
-        self.govee = govee                            # lightelf.govee.GoveeSwitch or None: the room's Govee lights
         self.music = music                            # lightelf.music.MusicLayer or None
         self._music_active = False
         self.music_on = True                          # operator: follow Spotify (off: the set list plays over songs)
@@ -924,11 +921,6 @@ class LiveRunner:
                 self._music_active = False
                 self.soft_due = now
             self.log(f"  following Spotify {'ON' if self.music_on else 'OFF: the set list plays over songs'}")
-        elif key == "govee" and self.govee is not None:
-            if arg.strip().lower() != "status" and self._next_lock_start(now) - now < GOVEE_CLEAR:
-                self.log("  refused: the countdown is too close (the lights would share its Bluetooth)")
-                return
-            self.govee.command(arg)
         elif key == "lat" and self.music is not None:
             try:
                 self.music.set_latency(float(arg))
@@ -988,7 +980,6 @@ class LiveRunner:
             "recent": [{"at": s.t, "label": s.cue.label, "source": s.source} for s in self.timeline[-8:]][::-1],
             "controls": controls() if controls else None,
             "music": self._music_status(now),
-            "govee": self.govee.status() if self.govee is not None else None,
         }
         return out
 

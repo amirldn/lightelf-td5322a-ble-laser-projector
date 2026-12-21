@@ -372,13 +372,6 @@ def analyze(path: Path, bpm: float | None = None, shift: int = 0, log=print) -> 
             "notes": notes | {"downbeat_scores": [round(s, 3) for s in scores], "shift": shift}}
 
 
-def analysis_from_grid(*args, **kwargs) -> dict:
-    """An analysis made by hand rather than measured: see shows.lite.synthetic (it lives there so that building
-    a show from one needs no numpy)."""
-    from shows.lite import synthetic
-    return synthetic(*args, **kwargs)
-
-
 # --- the report and the picture ---------------------------------------------------------------------------------------
 
 def report(a: dict) -> str:

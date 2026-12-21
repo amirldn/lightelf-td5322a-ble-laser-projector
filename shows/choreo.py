@@ -390,7 +390,3 @@ def scenes(name: str) -> list[Scene]:
     if not 1 <= len(out) <= MAX_SCENES:
         raise ValueError(f"{name}: {len(out)} scenes (1-{MAX_SCENES})")
     return out
-
-
-def loop_seconds(name: str) -> float:
-    return sum(s.seconds for s in scenes(name))
