@@ -60,7 +60,7 @@ from lightelf import art, show
 
 from .. import brand, icons, motion
 from ..lyrics import Slot, assign, parse_lyrics
-from ..motion import (BLUE, CYAN, GOLD, GREEN, OWN, RAINBOW, RED, VIOLET, WHITE, WIRE, busy, spec)
+from ..motion import (BLUE, CYAN, GOLD, GREEN, RAINBOW, RED, VIOLET, WHITE, WIRE, busy, spec)
 from ..nye_countdown import year_rainbow
 
 TITLE = "Famous"

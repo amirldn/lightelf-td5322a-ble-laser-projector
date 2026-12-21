@@ -124,7 +124,7 @@ from lightelf import art, show
 
 from .. import brand, icons, library, motion
 from ..lyrics import Slot, parse_lyrics
-from ..motion import (BLUE, CYAN, GOLD, GREEN, RED, WHITE, WIRE, busy, spec)
+from ..motion import (CYAN, GOLD, GREEN, RED, WHITE, WIRE, busy, spec)
 
 if __name__ == "__main__":   # as a script: the library has already loaded this file as shows.tracks.*, so use that copy
     import sys               # (its pictures are registered once, by it)

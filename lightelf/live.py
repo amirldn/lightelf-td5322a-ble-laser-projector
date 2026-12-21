@@ -24,7 +24,7 @@ import datetime as dt
 import math
 import statistics
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from . import show
 from .client import COMMAND_GAP_SECONDS

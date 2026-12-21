@@ -6,7 +6,7 @@ Finally play with depth and missing lines. Darkness separates the impact
 from the rebound, the fossil from its cast and the maze from its exit.
 """
 
-from math import cos, pi, sin, tau
+from math import cos, sin, tau
 
 from lightelf import art
 from shows import beams, brand

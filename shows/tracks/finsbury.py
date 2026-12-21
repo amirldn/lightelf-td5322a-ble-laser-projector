@@ -100,7 +100,7 @@ from lightelf import art, show
 
 from .. import brand, icons, motion
 from ..lyrics import Slot, parse_lyrics
-from ..motion import (BLUE, CYAN, GOLD, GREEN, RAINBOW, RED, VIOLET, WHITE, WIRE, busy, spec)
+from ..motion import (BLUE, CYAN, GOLD, GREEN, VIOLET, WHITE, WIRE, busy, spec)
 
 TITLE = "Finsbury"
 ARTIST = "Harris Thomas, Cave.din"

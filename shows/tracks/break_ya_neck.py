@@ -101,7 +101,7 @@ from lightelf import art, show
 
 from .. import brand, icons, motion
 from ..lyrics import Slot, assign, parse_lyrics
-from ..motion import (BLUE, CYAN, GOLD, GREEN, MAGENTA, RED, VIOLET, WHITE, busy, spec)
+from ..motion import (CYAN, GOLD, GREEN, MAGENTA, RED, WHITE, busy, spec)
 
 TITLE = "Break Ya Neck"
 ARTIST = "MPH, IRAH"

@@ -165,16 +165,6 @@ def happy_new_year(palette=("red", "yellow", "green", "cyan", "purple")):
     return art.combine(top, new, year)
 
 
-def party_title():
-    """Opening title: first word big, the rest small. Single-stroke font: Roman Duplex costs ~2x the points."""
-    return two_line_name("white", "cyan", 160, 85)
-
-
-def party_name_after():
-    """After midnight the year has moved on, so no '2026' (it also would not fit in 160 points)."""
-    return two_line_name("cyan", "purple", 130, 130, top_y=85)
-
-
 def end_card():
     return art.combine(logo(LOGO_MARK, "white", size=300, y=95, budget=90),
                        words("2027", "white", 90, y=-170))
@@ -215,13 +205,6 @@ def fine_words(msg: str, color: str, height: float, font: str, budget: int, y: f
                 for stroke in art.text(msg, height=height, y=y, font=font)]
     fitted = svg.fit_segments_to_point_budget(segments, max_points=budget, steps_per_segment=2, initial_tolerance=0.5)
     return svg.drawing_to_points(fitted, steps_per_segment=2)
-
-
-def script_lines(top: str, bottom: str, color: str, height: float = 125, budget: int = 156):
-    """Two lines of joined-up script, the budget shared by letter count."""
-    share = round(budget * len(top) / (len(top) + len(bottom)))
-    return art.combine(fine_words(top, color, height, "Script", share, y=80),
-                       fine_words(bottom, color, height, "Script", budget - share, y=-100))
 
 
 def mini_spark(radius: float, x: float = 0, y: float = 0, rays: int = 12):
@@ -291,20 +274,6 @@ def claude_wordmark():
                                           color_map={c: C["white"] for c in range(1, 8)})
     fitted = svg.fit_segments_to_point_budget(segments, max_points=130, steps_per_segment=2, initial_tolerance=1.0)
     return svg.drawing_to_points(fitted, steps_per_segment=2)
-
-
-def spark_pose(pose: str = "up", radius: float = 150):
-    """The official spark alone, upright or taking a bow (squashed and tipped forward), about 90 points."""
-    path = _claude_svg("claude-spark.svg")
-    mark = _warm(art.svg_points(str(path), 7, size=round(radius * 2), budget=92), radius) if path else spark(radius)
-    if pose == "bow":
-        mark = [[round(x + 0.4 * y), round(y * 0.5) - 40, c, *rest] for x, y, c, *rest in mark]
-    return mark
-
-
-def happy_new_year_card():
-    """The sign-off: a small spark over "Happy New Year" in script."""
-    return art.combine(mini_spark(48, y=150), fine_words("Happy New Year", "yellow", 125, "Script", 134, y=-40))
 
 
 def _hype(start: float) -> list[Cue]:
@@ -885,13 +854,6 @@ def _canopy(depth, color="cyan"):
     wings = [[(side * 318, 150 - depth), (side * 158, 150 + depth), (0, 150 - depth)]
              for side in (-1, 1)]
     return art.combine(pts(wings, color, steps=4), pts([[(-308, 150), (308, 150)]], "white", steps=4))
-
-
-def _crosswind(width):
-    """Two opposing fans share a horizon. Open the gap one bar at a time."""
-    def bank(side, color):
-        return pts([[(side * 315, -200), (-side * (305 - i * width), 245)] for i in range(4)], color)
-    return art.combine(bank(-1, "cyan"), bank(1, "purple"))
 
 
 def _song() -> list[Cue]:

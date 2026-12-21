@@ -99,7 +99,7 @@ from lightelf import art, show
 
 from .. import icons, motion
 from ..lyrics import Slot, assign, parse_lyrics
-from ..motion import (BLUE, CYAN, GOLD, GREEN, MAGENTA, RAINBOW, RED, VIOLET, WHITE, WIRE, busy, spec)
+from ..motion import (BLUE, CYAN, GOLD, GREEN, RED, VIOLET, WHITE, busy, spec)
 
 TITLE = "atomic"
 ARTIST = "Aziya"

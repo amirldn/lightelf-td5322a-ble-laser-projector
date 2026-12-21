@@ -87,7 +87,6 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
-import math
 import random
 import re
 from pathlib import Path

@@ -22,7 +22,7 @@ what we learned on top of that.
 
 **Why streaming fails: the projector draws a frame while it is still arriving.** A 160-point frame is about 800
 bytes, or about 1.3 s on the wire at the safe rate. The projector starts drawing the partial buffer at once, so
-streamed "animation" shows torn shapes and runs at about 1.5 fps at best (`tools/speed_test.py`):
+streamed "animation" shows torn shapes and runs at about 1.5 fps at best:
 
 | Method | Result |
 |---|---|
@@ -42,7 +42,7 @@ The built-in effects come in families: line, animation, christmas, outdoor, 50 e
 
 - The projector plays the card **whenever it changes family**, even when you ask for effect #25.
 - Switching inside one family never shows it. Our own drawn frames never show it.
-- The stop-picture command that lightelf_laser sends before effects is **not** the cause (A/B tested, `tools/title_test.py`).
+- The stop-picture command that lightelf_laser sends before effects is **not** the cause (A/B tested).
 
 What **failed** to mask it:
 
@@ -183,7 +183,7 @@ Most results above were confirmed by recording the wall, not by trusting that a 
 unacknowledged):
 
 1. `tools.webcam --record 120` in a terminal with Camera permission. The file name holds the wall-clock start epoch.
-2. Run a labelled test (`tools.sampler`, `tools.program_survey`, …). Each item puts a **big number** on the wall
+2. Run a labelled test (`tools.sampler`). Each item puts a **big number** on the wall
    first, then the look, and the tool prints the wall-clock start.
 3. Pull frames at known offsets: `tools.webcam --frames FILE --at 12.5 31 …` (no camera needed), and compare
    them with the log.

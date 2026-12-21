@@ -19,7 +19,7 @@ from lightelf import art, show
 
 from .. import brand, icons, motion
 from .. import illustrate as il
-from ..motion import BLUE, CYAN, GOLD, RED, VIOLET, WHITE, spec
+from ..motion import BLUE, CYAN, GOLD, RED, VIOLET, spec
 
 TITLE = "trampoline"
 ARTIST = "piri, t.o"

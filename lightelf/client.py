@@ -29,8 +29,8 @@ from .protocol import (
 # Our one 182-byte test corrupted frames (stray white lines, galvo noise).
 WRITE_CHUNK_SIZE = 20
 # Gap after each 20-byte write. The app uses 10 ms (Android) / 2 ms (iOS) for
-# this firmware; lightelf_laser uses 30 ms. Keep 30 ms until tools.ceiling_test
-# shows a shorter gap draws cleanly on this projector.
+# this firmware; lightelf_laser uses 30 ms. 30 ms draws cleanly on this projector;
+# shorter gaps are untested.
 DEFAULT_WRITE_DELAY = 0.030
 MIN_WRITE_DELAY = 0.005  # below this macOS (no write flow control) may silently drop data
 # Quiet time required between commands. Streaming frames back to back (even at

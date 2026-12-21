@@ -20,7 +20,7 @@ from __future__ import annotations
 from lightelf import show
 
 from .. import brand, icons, motion
-from ..motion import BLUE, CYAN, GOLD, GREEN, MAGENTA, RED, VIOLET, WHITE
+from ..motion import BLUE, CYAN, GOLD, GREEN, MAGENTA, VIOLET, WHITE
 
 TITLE = "sticky (esentrik edit)"
 ARTIST = "esentrik, Drake"

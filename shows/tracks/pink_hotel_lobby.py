@@ -20,7 +20,7 @@ from __future__ import annotations
 from lightelf import show
 
 from .. import brand, icons, motion
-from ..motion import BLUE, CYAN, GOLD, GREEN, MAGENTA, RED, VIOLET, WHITE
+from ..motion import BLUE, CYAN, GOLD, MAGENTA, VIOLET, WHITE
 
 TITLE = "pink hotel lobby - migos x pinkpantheress"
 ARTIST = "THUGGED OUT!, Migos, PinkPantheress"

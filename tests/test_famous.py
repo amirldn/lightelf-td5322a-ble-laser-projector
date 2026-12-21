@@ -11,7 +11,7 @@ import unittest
 
 from lightelf import art, show
 from shows.tracks import famous
-from shows import lyrics, motion
+from shows import motion
 
 NATO = ("alpha bravo charlie delta foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra "
         "tango uniform victor whiskey xray yankee zulu").split()

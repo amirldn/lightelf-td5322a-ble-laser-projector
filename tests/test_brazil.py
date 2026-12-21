@@ -7,7 +7,6 @@ page (no section headers, twenty-three short lines): the song's words are not in
 
 import hashlib
 import random
-import re
 import unittest
 from pathlib import Path
 

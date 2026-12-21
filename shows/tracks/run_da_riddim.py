@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from lightelf import show
 
-from .. import brand, icons, library, motion
+from .. import brand, icons, motion
 from ..motion import BLUE, CYAN, GOLD, GREEN, MAGENTA, RED, VIOLET, WHITE
 
 TITLE = "Run da riddim"

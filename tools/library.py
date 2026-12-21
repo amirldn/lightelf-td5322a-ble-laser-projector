@@ -121,7 +121,6 @@ def plan(entry, public: bool) -> list[tuple[float, float, object, bool]]:
     """The preview's timeline: [(start, end, step, trace_in)], 2-4 seconds in all. One look runs in real time;
     a beat-locked run of steps keeps its rhythm (squeezed into 4 s if longer); a scene is cut together, each
     step for about half a second."""
-    from tools import render_video as rv
     if public and entry.kind == "prog":
         return []                                     # a single graphic of the projector's own: the vendor's, not ours
     steps = [s for s in entry.steps() if _showable(s, public)]

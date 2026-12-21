@@ -73,7 +73,7 @@ from lightelf import art, show
 
 from .. import icons, illustrate as il, motion
 from ..lyrics import Slot, assign, parse_lyrics
-from ..motion import (BLUE, CYAN, GOLD, GREEN, MAGENTA, OWN, RAINBOW, RED, VIOLET, WHITE, WIRE, busy, spec)
+from ..motion import (BLUE, CYAN, GOLD, GREEN, RAINBOW, RED, VIOLET, WHITE, WIRE, busy, spec)
 
 TITLE = "VOGUE (feat. Tame Impala & FKA Twigs)"
 ARTIST = "Don Toliver, Tame Impala, FKA twigs"

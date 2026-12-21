@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 from lightelf import art, show
-from shows import icons, library, motion, songs
+from shows import icons, motion, songs
 from shows.tracks import on_sum_mph_remix as song
 
 NATO = ("alpha bravo charlie delta foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra "

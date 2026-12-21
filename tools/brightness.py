@@ -2,8 +2,7 @@
 
 This firmware (type 0, v4, cmd_new_type off) has no brightness field; the app hides its
 brightness slider for it. The settings block does carry R/G/B levels (0-255), which the app
-only honours when cfg == 255 ("colour balance" mode). Whether this unit dims with them is what
-tools/quick_test.py checks. Settings are persistent, so every write keeps the unit's other
+only honours when cfg == 255 ("colour balance" mode). Settings are persistent, so every write keeps the unit's other
 values (DMX address, display size, XY orientation, light mode) exactly as read from it.
 
   .venv/bin/python -u -m tools.brightness --address <id> --level 40     # ~40 % output

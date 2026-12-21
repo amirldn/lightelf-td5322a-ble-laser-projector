@@ -123,7 +123,7 @@ Deviations from / additions to the interface above, as built in `lightelf/live.p
   with a blank frame all failed (the card plays as soon as light is back). The stop-picture command is not the cause.
 * The night and the countdown use drawn frames and Program scenes so title-card behavior never depends on which
   family the projector last remembered. `program lines` is a Program graphics group.
-* **Program mode (mode 7) shows NO title cards** (tested 2026-12-17, tools/program_test.py). Four stored scenes from
+* **Program mode (mode 7) shows NO title cards** (tested 2026-12-17). Four stored scenes from
   four different groups (lines #3, Animation A #2, arcs #5, Animation B #0) looped for 20 s with no card on entry or
   between scenes. Seen: winged lion (Anim A #2), circles (arcs #5), woman opening hands (Anim B #0), a big line
   (lines #3). Scene = [shape, group, colour, colour flow, size, zoom, rotate, h-flip, v-flip, h-move, v-move, wave,
@@ -132,7 +132,7 @@ Deviations from / additions to the interface above, as built in `lightelf/live.p
   Still unknown: whether leaving Program mode for a built-in family shows that family's card, and how many
   pictures each group has on this firmware.
 
-## Program mode survey (webcam-verified, 2026-12-17; tools/program_survey.py + a webcam recording)
+## Program mode survey (webcam-verified, 2026-12-17)
 
 * **Animation A/B graphics animate** on the laser (winged lion walks and flaps, colours change), no title card.
 * **Scene lists hot-swap**: sending a new 1-scene list while Program mode runs changes the output at once

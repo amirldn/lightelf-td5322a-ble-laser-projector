@@ -96,7 +96,7 @@ from lightelf import art, show
 
 from .. import brand, icons, motion
 from ..lyrics import Slot, parse_lyrics
-from ..motion import (BLUE, CYAN, GOLD, GREEN, RED, VIOLET, WHITE, WIRE, busy, spec)
+from ..motion import (BLUE, GOLD, GREEN, RED, WHITE, WIRE, busy, spec)
 
 TITLE = "On My Own"
 ARTIST = "MPH, EVA"

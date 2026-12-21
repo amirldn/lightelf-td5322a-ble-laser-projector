@@ -46,7 +46,6 @@ class LibraryTests(unittest.TestCase):
                 self.assertEqual(len(nye_countdown.cues()), len(nye_countdown._cues()))
 
     def test_scenes_respect_the_house_rules(self):
-        from lightelf import show
         from shows import night, scenes
 
         self.assertGreaterEqual(len(scenes.SCENES), 50)

@@ -41,8 +41,8 @@ def effect_commands(
     """Commands that start built-in effect `index` (1-based) of `family`.
 
     clear_playback sends the stop-stored-picture command first, as lightelf_laser does.
-    The official app does NOT send it before a mode command (only on its playlist page);
-    tools/title_test.py checks whether it causes the family title-card flashes.
+    The official app does NOT send it before a mode command (only on its playlist page).
+    It does not cause the family title-card flashes (A/B tested on the wall).
     """
     if family not in FAMILIES:
         raise ValueError(f"unknown family {family!r}; known: {', '.join(FAMILIES)}")

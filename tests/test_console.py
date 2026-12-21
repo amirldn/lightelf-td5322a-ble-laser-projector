@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from lightelf import live, music
+from lightelf import music
 from lightelf.live import LiveRunner, SimLink, SoftContext, VirtualClock
 from lightelf.spotify import FakePlayer
 from shows import night
