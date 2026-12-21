@@ -19,10 +19,11 @@ The clock below uses the Mac's local time on New Year's Eve.
 
 | Time | What happens |
 |---|---|
-| 23:50 | The first marker leads into EPILEPSY WARNING with a small pair of eyes that blink once. Minute markers, cool haze and the party signature follow. |
+| 23:50 | The first marker leads into EPILEPSY WARNING with a small pair of eyes that blink once. A blue ring starts to close around the minute markers, one step a minute. The markers, cool haze and the party signature follow. |
 | 23:54:33 | The hand sweeps round in four accelerating steps, tracing a blue clock rim. |
 | 23:55 | One beam becomes sixteen, then a loom, a lattice and a tunnel. |
 | 23:57 | The clock rises above the opening skyline, followed by the outgoing year. |
+| 23:57:28 | One flat sheet of light presses lower at shrinking intervals, lifts once, then drops further. It must stay well above head height. |
 | 23:58 | Repeat the warning for the two-minute start, then the chip clock, lightning, ticking dial and party seal. |
 | 23:58:36 | Large 2026! clears for a small italic *not for long* at 23:58:39.50. |
 | 23:58:40.48 | The five-second Spotify fade starts on the wired 60 ms setting. |
@@ -32,33 +33,35 @@ The clock below uses the Mac's local time on New Year's Eve.
 | 23:59:00.54 | The recording starts. The minute clock ticks through 0:59, 0:58 and 0:57. |
 | 23:59:03.70 | The chopped vocal assembles the mark. A house lights up on the home line. |
 | 23:59:25.96 | Small cyan “the” and “is” frame PLACE TO BE. RIGHT HERE follows at 23:59:27.28, then the full party title and logo at 23:59:29. |
-| 23:59:30 | 30, 29, 28 in the same thin blue ring, one per second. The frame closes around the A-Knot. |
+| 23:59:30 | 30, 29, 28. The ring finally closes on 28 and the frame closes around the A-Knot. |
+| 23:59:35.19 | A cone of light shrinks to a thread and is gone as the bass leaves the recording. |
 | 23:59:40 | The question, blackout, then ten digits. The last three grow and hold still. |
-| 23:59:59.44 | The last digit clears. A single white sunburst starts 100 ms before midnight. |
-| 00:00 | A full-size spinning seven-colour wheel hits the kick. After 0.7 s it opens into a fast spiral. Three more bars lead into HAPPY NEW YEAR. |
-| 00:00:11.03 | The rainbow A-Knot and 2027 pulse upright with a slight ripple before the gold volley. A shorter pulse returns at 00:02:15.49 before the skyline. |
+| 23:59:59.16 | A tiny white star grows out of the 1, then a blink of black. |
+| 00:00 | Twenty-four rainbow beams, meeting in the middle and spinning fast, appear on the kick. The ring then bursts outwards in red and green, and two more bars lead into HAPPY NEW YEAR. |
+| 00:00:11.03 | The rainbow A-Knot and 2027 pulse upright with a slight ripple before a green firework. A shorter pulse returns at 00:02:15.49 before the skyline. |
 | 00:00:16 | YOU MADE IT ANOTHER YEAR, then ALHUMDILLAH in gold. Two vocal accents answer the speedometer in the verse. |
 | 00:00:33.46 | Red and gold ignition, a rocket, a crescent moon and the A012 calendar countdown. |
 | 00:00:42.79 | Ten dancers in two staggered rows, then DANCE! |
 | 00:00:47.79 | Three rising Zs above the small two-line message “(okay lasers are taking a break)”. |
-| 00:00:51.28 | GO WATCH FIREWORKS / BEHIND YOU! with a yellow U-turn arrow. |
-| 00:00:57.52 | The wall goes dark for about 17.07 seconds while the music continues. Leave the room lights under manual control. |
+| 00:00:51.28 | GO WATCH the FIREWORKS / BEHIND YOU! with a yellow U-turn arrow. |
+| 00:00:57.52 | A tiny “be back soon”. |
+| 00:01:00.28 | The wall goes dark for about 14.3 seconds while the music continues. Leave the room lights under manual control. |
 | 00:01:14.59 | “ok back here” starts drawing. The full phrase is visible at 00:01:15.39, 2.2 seconds before the drop. |
-| 00:01:17.59 | A rotating white sunburst opens into gold and then colour on the drop. A violet iris, tunnel and bloom follow. |
-| 00:01:24.19 | “ITS 2027,” sets up TIME TO GO TO THE GYM at 00:01:27.64 with two cyan dumbbells. YEAH BOI follows. |
+| 00:01:17.59 | A rotating white sunburst opens into gold and then colour on the drop. One violet sheet turns through the fresh haze for two bars, then blooms. |
+| 00:01:24.19 | “ITS 2027,” sets up TIME TO HIT THE GYM at 00:01:27.64 with two cyan dumbbells. YEAH BOI follows. |
 | 00:01:34.34 | The A046 hexagonal tunnel runs for five seconds, then darkness before the audience response. |
 | 00:01:41.17 | The audience prompt holds still for five clear seconds before MEOW starts drawing. |
 | 00:01:54.83 | Four coloured close-ups trace the A-Knot from different angles, one per bar. The wall cuts to black before the reveal. |
-| 00:02:01.73 | The full A-Knot lands on the kick, twists through five stepped 3D views and gives way to rainbow beams, a gold volley and two shells above the skyline. |
-| 00:02:18.29 | The sticks strike left, right and left. At 00:02:21.05 the roll accelerates through twelve moving rims and spirals. |
-| 00:02:23.55 | WOOOO, a crowd jump, a cyan sheet and crossing beams lead into the cube, tunnel and spiral. |
+| 00:02:01.73 | The full A-Knot lands on the kick, twists through three stepped 3D views and gives way to rainbow beams, a gold volley and two shells above the skyline. |
+| 00:02:18.29 | The sticks strike left, right and left. At 00:02:21.05 the roll accelerates through seven moving rims into petals. |
+| 00:02:22.87 | WOOOO, as it is shouted, then a crowd jump, a cyan sheet and crossing beams lead into the cube, tunnel and spiral. |
 | 00:02:42.07 | The green chip turns to show 2027. Two green cards read MAKE SURE YOU'VE COLLECTED / YOUR TRINKET CHIP. A miniature spinner sits beneath CHIP. |
-| 00:02:56.29 | Credits with the Claude spark and lettering, the ChatGPT blossom and a ringed planet above ChatGPT Astra. |
+| 00:02:57.67 | THIS LASER SHOW WAS / BROUGHT TO YOU BY, the Claude spark and lettering, then the ChatGPT blossom above “& chatjippity”. |
 | 00:03:13.04 | Two small cards carry the anonymous parenthetical credit across the sparse drum break. |
 | 00:03:22.35 | Gold pinwheel, rainbow chase and gate. |
 | 00:03:26.69 | Six personal thank-you cards include the prep pair, DJ names in slanted cyan and gold serif capitals, twin decks and a magenta guest name above a red heart. |
 | 00:03:46.29 | BIG THANKS TO introduces the funding credit. |
-| 00:03:49.64 | The funder's name sits below the blue logo for 4.35 seconds, followed by FOR FUNDING THE PARTY at 00:03:53.99. |
+| 00:03:49.64 | The funder's name sits below the blue logo for 4.35 seconds, followed by FOR FUNDING DA PARTY at 00:03:53.99. |
 | 00:03:57.19 | A pair of green eyes appears above AND ALL OF YOU. |
 | 00:04:00.54 | FOR, gold block SAFARI and a green COSTUME EFFORTS line appear together. |
 | 00:04:03.90 | The lion and two green paw prints fill the wall without more text. |
@@ -119,10 +122,12 @@ cyan and violet.
 
 ## Engineering notes / unknowns
 
-- **Midnight.** The 1 lands at T−1.00 and the blank frame at T−0.56. Send one three-scene list at T−0.196. This leaves 64 ms of slack beyond the 300 ms command gap. The projector starts on slot two at T−0.10. After one white tick it starts the rainbow in slot three at zero. Slot one carries the long spiral so a late next bar will not immediately repeat the accent.
+- **Midnight.** A drawing appears 0.2 s after it lands, so the digits land 0.2 s early and the star at T−0.20. The 1 shows from T−1.25. A list at T−0.84 grows a tiny white star, which covers the upload of the 24 beams. Nothing is sent at zero.
+- **Which step a list opens on.** Slot one stays up until its own length has passed since the previous step began, then slot two plays. `_on_downbeat` leads with a 0.1 s copy of the opening look, so the list opens on it either way. In the 2026-12-21 rehearsal a 25.5 s hold in slot one hid the white hit at midnight, the ring burst, all four firework shells and most of the drum roll.
+- **Drawings after an Animation graphic** took 0.75 s to appear, and the card sent during that time never showed. Leave at least 1 s before the next send.
 - **Frames after built-ins.** Keep the default direct transition for this score. A draw sent after the projector reported animation mode did display on 2026-12-17. The optional `--draw-mode-switch` adds an extra command that overruns several cues, including the first greeting.
 - **Motion values are educated guesses.** The cnf indices are documented, but exact speeds (150 vs 230), how warp and scroll look, and how the combos (tumble, chaos) look have not been seen on this unit. Check them in rehearsal and adjust the dicts in `shows/nye_countdown.py`.
-- **Rehearsal checks.** The camera previously caught the wheel between 2 and 1 when a list was sent early. The revised white pickup and faster rainbow have been checked in simulation only. Verify the first colour against the audible kick in a supervised rehearsal. The simulator uses stills for A012, A046 and the cube.
+- **Rehearsal checks.** The second 2026-12-21 rehearsal showed the ring burst, shells, drum roll, “be back soon” and both credit cards on the wall. The third showed the white star, the rainbow beams, the earlier WOOOO and the ampersand card. The fourth showed the shorter 3D logo, the newer wordings, both animals and the lists after 23:58 starting on their beats. The four changed ones before 23:58 have not been filmed. Size and position get set once the projector is in its final place, not card by card. The simulator always opens a list on slot two and uses stills for A012, A046 and the cube.
 - **Connection.** The tool connects 45 s before the first cue (`--connect-lead`) and keeps the link open. If it drops, it reconnects and continues with the next cue that can still land on time. On a mid-show restart it re-sends the current look first if there is time.
 
 ## History

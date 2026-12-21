@@ -63,6 +63,7 @@ class Cue:
     hold: float = 0.0              # live: seconds this look stays before the next soft cue
     id: str = ""                   # live: effect/piece id for variety tracking ("line:25", "frame:welcome")
     energy: int = 0                # live: 1..5 if the plan knows it (timeline / energy strip)
+    program_scenes: list | None = None     # Program lists: the scenes behind commands[0] (see split_slot_one)
 
     @property
     def nbytes(self) -> int:
@@ -116,6 +117,40 @@ def builtin(at: float, label: str, family: str, index: int, *, color: str = "ori
     return cue
 
 
+# A list whose slot one is at least this long gets it split (see opens_on_time). Shorter ones are at most a step late.
+SPLIT_SLOT_ONE_SECONDS = 0.5
+SPLIT_SLACK_SECONDS = 0.07     # the split's extra write must leave this much spare time before the send
+
+
+def opens_on_time(scenes: list) -> list:
+    """The projector doesn't reset its step timer for a new list: slot one stays up until its own length has passed
+    since the previous step began, and only then does slot two (where every list here opens) play. A 25.5 s hold in
+    slot one can hide a whole look. Keep 0.1 s of it there and put the rest last: same order, same loop length."""
+    import dataclasses
+    from lightelf.program import MAX_SCENES
+    if len(scenes) < 2 or scenes[0].seconds < SPLIT_SLOT_ONE_SECONDS or scenes[0] == scenes[1]:
+        return scenes
+    steps = scenes[1:]
+    if len(scenes) == MAX_SCENES:
+        if scenes[0].seconds < 4:
+            return scenes
+        steps = steps[:-1]          # full, and it ends in a long hold: start the hold one short step sooner
+    return [dataclasses.replace(scenes[0], seconds=.1), *steps, dataclasses.replace(scenes[0], seconds=round(scenes[0].seconds - .1, 1))]
+
+
+def split_slot_one(cue: Cue, prev: Cue | None = None) -> None:
+    """Send `cue`'s list as opens_on_time() has it, if the extra step can still be sent after `prev`. Done once the
+    show is laid out, so that no score has to drop or thin a look to make room for it."""
+    from lightelf.program import scenes_command
+    if not cue.program_scenes or not cue.commands or cue.commands[0] != scenes_command(cue.program_scenes):
+        return
+    scenes = opens_on_time(cue.program_scenes)
+    commands = [scenes_command(scenes), *cue.commands[1:]]
+    send_start = cue.at - cue_seconds(commands)
+    if prev is None or send_start - prev.at - COMMAND_GAP_SECONDS >= SPLIT_SLACK_SECONDS:
+        cue.program_scenes, cue.commands, cue.send_start = scenes, commands, send_start
+
+
 def program(at: float, label: str, scene, **live) -> Cue:
     """A Program-mode graphic (lightelf.program.Scene), or a list of scenes that the projector steps and loops
     by itself (keyframed animation, see shows/choreo.py). Never changes the projector's remembered built-in
@@ -130,6 +165,7 @@ def program(at: float, label: str, scene, **live) -> Cue:
         extra = f"seq x{len(scenes)} {extra}"
     cue = Cue(at, BUILTIN, label, motion=f"program {first.group} {first.picture} {extra}".strip(), **live)
     cue.commands = [scenes_command(scenes), enter_command()]
+    cue.program_scenes = scenes
     return cue
 
 
@@ -245,6 +281,8 @@ def build(cues: list[Cue], *, draw_mode_switch: bool = False, assume_builtin_bef
             cue.send_start = cue.at - cue.seconds
         previous_kind = cue.kind
 
+    for prev, cue in zip([None, *cues], cues):
+        split_slot_one(cue, prev)
     for prev, cue in zip(cues, cues[1:]):
         earliest = prev.at + COMMAND_GAP_SECONDS
         cue.slack = cue.send_start - earliest

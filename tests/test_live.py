@@ -181,15 +181,43 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertGreaterEqual(warnings[1][0], 260.0)  # applied only after the lock window
         self.assertFalse([s for s in runner.timeline if s.source == "soft" and 200 <= s.t < 260])
 
-    def test_midnight_list_arrives_one_white_tick_before_the_kick(self):
+    def test_midnight_star_lands_in_time_to_appear_on_the_kick(self):
         from shows import night
 
         runner, link, _ = simulate(night.NightPlan(), -4, end=2)
-        final = [c for c in runner.hard if -1 <= c.at <= 0]
+        final = [c for c in runner.hard if -1.5 <= c.at <= 0]
         sends = [(a, b, cmd) for a, b, cmd in link.sent if -1.9 < a < 0]
         self.assertEqual([cmd for _, _, cmd in sends], [c.commands[0] for c in final])
-        self.assertEqual([round(b, 3) for _, b, _ in sends], [-1, -.56, -.1])
+        self.assertEqual([round(b, 3) for _, b, _ in sends], [-1.45, -.84, -.2])
         self.assertTrue(all(b[0] - a[1] >= .3 - 1e-6 for a, b in zip(sends, sends[1:])))
+
+    def test_first_list_on_each_connection_brings_the_mode_switch(self):
+        from lightelf.program import Scene, enter_command
+
+        def hard():
+            lists = [show.program(at, f"list {at}", [Scene("lines", 39, 2.0)]) for at in (10, 20, 40, 50)]
+            for cue in lists:
+                cue.commands = cue.commands[:1]
+            return [show.frame(5, "drawing", [[0, 0, 0, 0], [100, 0, 7, 0]]), *lists, blackout(60, "end")]
+
+        plan = StubPlan(hard=hard, locks=[(0.0, 60.0)])
+        plan.phase_at = lambda t: None
+        runner, link, _ = simulate(plan, 0.0, end=62, drops=[30.0], connect_seconds=2.0)
+        self.assertEqual(link.opens, 2)
+        switches = [b for _, b, cmd in link.sent if cmd == enter_command()]
+        self.assertEqual(len(switches), 2)
+        self.assertTrue(10 < switches[0] < 11 and 40 < switches[1] < 44, switches)    # the drop shows at the next send
+        self.assertTrue(all(abs(s.late) < .01 for s in runner.timeline if s.source == "hard"))
+
+    def test_the_switch_never_delays_the_next_cue(self):
+        """A reconnect just before midnight: the white star has no room for the switch, and the kick stays on time."""
+        from lightelf.program import enter_command
+        from shows import night
+
+        runner, link, _ = simulate(night.NightPlan(), -4, end=2)
+        late = {s.cue.label: s.late for s in runner.timeline}
+        self.assertLess(abs(next(v for k, v in late.items() if k.startswith("MIDNIGHT"))), .01)
+        self.assertFalse([b for _, b, cmd in link.sent if cmd == enter_command() and -1.5 < b < 0])
 
     def test_link_drop_at_t_minus_10_still_lands_midnight(self):
         plan = StubPlan(hard=countdown_like, locks=[(-15.0, 30.0)])

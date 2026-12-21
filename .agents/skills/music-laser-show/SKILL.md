@@ -228,6 +228,7 @@ called boring. The detail is in `references/reel-lessons.md`.
   - Steps are tenths of a second, but beats aren't, so alternate lengths whose average is the beat. At 134 BPM
     that's 0.4 and 0.5 (`QUARTER`); for 8ths it's (0.2, 0.2, 0.2, 0.3).
   - `locked()` in `shows/choreo.py` builds these and corrects for a list starting on its second step.
+    Its first step can linger if the previous step began recently, so keep slot one short (see `lightelf-laser`).
   - Drift is a few ms per bar, so resend or change lists at least every 8 bars.
 - **Budget the sends.**
   - Cues need 0.3 s between them.

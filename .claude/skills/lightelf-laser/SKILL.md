@@ -47,7 +47,18 @@ family**. It can't be masked (blackouts, double-sends and blank frames all faile
 - `Scene(group, picture, seconds, {"color": 80, "rotate": 200, ...})` with groups `lines arcs bright_dots dots
   christmas animation_a animation_b`. The channel meanings are in FINDINGS §3 and `program.CHANNELS`.
 - Enter once (`program.enter_command()`), then **hot-swap** by sending new `scenes_command([...])` lists (~0.05 s each).
-- A multi-scene list **starts at its second scene**. For exact control send 1-scene lists.
+- A multi-scene list **usually starts at its second scene**. The step timer isn't reset: scene one stays up until its
+  own length has passed since the previous step began, even with drawings in between. Never put a long hold in slot
+  one. Lead with a 0.1 s copy of the opening look and put the hold last (`_on_downbeat` in `shows/nye_countdown.py`).
+  `show.build` splits a slot one of 0.5 s or more by itself when there is time to send it. For exact control send
+  1-scene lists.
+- A list starts when it lands, before the mode switch that follows it. After a drawing, `program()` sends both, so the
+  look appears ~0.4-0.5 s early. Send the list alone (`commands[:1]`) for anything on the beat: it works over a drawing.
+  The live runner adds the switch to the first list on each connection.
+- A finished drawing goes dark for ~0.3 s, then shows whole ~0.2 s after it lands: land it 0.2 s before the beat. A
+  running list hides the upload, so a small animation can cover it. After an
+  Animation A/B graphic it takes ~0.75 s, and a frame sent meanwhile is **lost though the log says it landed**.
+  Leave 1 s before the next send.
 - From the command line: `python -u -m tools.program --address <id> animation_a:34 --rotate 140` (one 1-scene
   list per graphic, `--seconds` between them). `seq:NAME` plays a keyframed sequence from `shows/choreo.py`.
 - **Animate with keyframes, not streaming**: a list of up to 20 scenes of 0.1 s+ is stepped and looped by the

@@ -86,14 +86,17 @@ If the snapshot is missing or playback fails, check Spotify and start Firefly ma
 The optional `--nye-audio spotify` tries the URI first with the file as backup.
 
 In local mode the Mac schedules the MP3 about 27 seconds before playback, ahead of the Spotify
-fade. Look for `local MP3 scheduled from 0.000s`. Spotify control is best effort. The runner waits
-for a confirmed pause and retries once. If the playlist is still audible, pause it on the phone.
+fade. Look for `local MP3 scheduled from 0.000s`. If Spotify gives a bad answer or ignores the pause, the
+runner keeps trying about once a second until the recording ends. If the playlist is still audible, pause it on the phone.
 Spotify errors cannot cancel the scheduled file. A completed fade stays down on a pause failure
 until the end of the ten-second gap or shutdown. Check Firefly manually if Spotify was unavailable.
-If the device misses the scheduled start, the runner tries once to join at the elapsed position.
+The runner checks the MP3 every second. If it stops, or the Mac refuses to start it, the runner rejoins at
+the elapsed position, so the kick stays on midnight. Spotify is left playing until the MP3 is scheduled.
 A muted or unavailable Spotify app leaves the file at its own default gain. The Mac output
 volume stays unchanged.
-The countdown stays on time even without audio. A launch after the fade window leaves playback alone.
+The countdown stays on time even without audio. If the night restarts after the fade has begun, the MP3
+rejoins at the right second and Spotify is paused. The optional Spotify source is left alone, since Spotify
+keeps playing through a restart.
 The show is timed to 00:00 GMT on 1 January 2027. The target audible start is 23:59:00.540.
 Start the night runner well before 23:50. The setting by itself does not start a process.
 
@@ -138,9 +141,20 @@ Start the night runner well before 23:50. The setting by itself does not start a
 
 ## Start the night
 
+Double-click `Start-NYE.command`, or run it in Terminal:
+
+```bash
+./Start-NYE.command
+```
+
+It checks Bluetooth permission, mains power, the sound output and volume, Spotify, the MP3 and Firefly. Fix any
+line marked `!!`, or press Return to start anyway. Then it runs this command, which also works by hand:
+
 ```bash
 .venv/bin/python -u -m tools.night --send --spotify --audio-latency 0.06 --govee off
 ```
+
+Only one live runner can use the laser at a time, rehearsals included. A second one says so and stops.
 
 Start the runner before 21:30 so it can connect and keep the projector off in standby. At 21:30 it powers on
 for the warning and a quiet opening. A late start joins the schedule in progress. The Spotify playlist can run
@@ -154,6 +168,10 @@ It and the laser target **00:00 GMT on 1 January 2027**. Keep the Mac's time aut
 Europe/London. The runner logs its offset from Apple's time server before the countdown lock. Around **23:57**,
 check the panel log for `clock: counting down from NTP`. If internet sync fails, the panel uses its own clock
 and may be a second or two off.
+
+If the runner crashes in the countdown it is back in a few seconds: the song shows, which take longest to build,
+wait until the last countdown look. Until about T-3:30 it also asks the projector whether it is still alive in the
+quiet gaps, and reconnects after two unanswered questions. At 05:01 it keeps trying for two minutes to switch the laser off.
 
 ## Trying an ambience scene
 
@@ -174,7 +192,7 @@ with a wall alternative uses it when haze is disabled.
 | A song show is early or late | Nudge the sound delay on the phone: raise it if the laser is early. |
 | Speeches | **Go dark**, then **Resume**. Hard cues (the countdown) still play. |
 | `link problem` / `LINK DOWN` in the log | The night reconnects by itself and puts the current look back. If it keeps failing: is the projector on, and is a phone app connected to it? |
-| The night crashed | It restarts itself where it was within a few seconds (`THE NIGHT CRASHED` in the log). If it doesn't come back, run the start command again: it rejoins at the right moment. |
+| The night crashed | It restarts itself where it was within a few seconds (`THE NIGHT CRASHED` in the log). If it doesn't come back, run the start command again: the laser and the Eagle Rock MP3 both rejoin at the right moment. |
 | The phone says the Mac isn't answering | Same Wi-Fi? Is the Mac awake and the night still running in Terminal? |
 | Room lights stayed off after midnight | Turn them back on in the Govee app. The night runner leaves them alone. |
 | **Apply changes** is refused | It says why: too close to the countdown, the laser is off or held, the lights are switching, or the changes don't build. The night carries on unchanged. |

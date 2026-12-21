@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 
 from . import show
 from .client import COMMAND_GAP_SECONDS
+from .program import enter_command
 from .protocol import power_command, query_command
 from .show import BUILTIN, Cue
 
@@ -38,6 +39,7 @@ IDLE_RETRY = 15.0            # plan returned None: ask again after this
 MAX_CUE_SECONDS = 2.0        # longest single cue on the wire (160-pt frame + draw-mode switch ~1.9 s)
 RESYNC_EVERY = 60.0
 JUMP_WARN = 0.5
+_MODE, _POWER = enter_command()[:8], power_command(True, cmd_new_type=False)[:8]
 HEARTBEAT_EVERY = 60.0       # after this long without traffic
 HEARTBEAT_CLEAR = 3.0        # never this close to a hard cue
 HEARTBEAT_TIMEOUT = 4.0
@@ -52,7 +54,11 @@ CLOSING = 180.0              # the night's last minutes (thank you, end card, da
 STEP_ERROR_PAUSE = 1.0       # an unexpected error in the loop: log it, wait this long, carry on
 GOVEE_CLEAR = 300.0          # no hand-switched Govee run this close to a lock window (the countdown)
 OPEN_TIMEOUT = 35.0          # longest one connection attempt may take (connect + unlock + settings)
+QUICK_CONNECT_TIMEOUT = 6.0  # with a hard cue near: give up sooner and try again (real reconnects took 2-4 s)
+QUICK_STATUS_TIMEOUT = 4.0
 RECONNECT_STATUS_TIMEOUT = 9.0  # after a drop, try a fresh connection if the first status query goes unanswered
+LOCK_CHECK_EVERY = 60.0      # inside a lock window: ask the projector if it is alive this often, in quiet gaps only
+POWER_OFF_PATIENCE = 120.0   # at the end of the night: keep trying this long to switch the laser off
 LINK_RETRY_MAX = 10.0        # backoff cap between reconnect attempts
 LINK_LOUD_EVERY = 5          # shout every N identical link failures
 MUSIC_POLL_CLEAR = 0.6       # no player read this close to a hard cue
@@ -162,7 +168,7 @@ class SimLink:
         self.lost: list[tuple[float, float, str]] = []   # ...and of every command sent into a deaf link
         self._last_end = -math.inf
 
-    async def open(self, power_on: bool = True) -> None:
+    async def open(self, power_on: bool = True, quick: bool = False) -> None:
         await self.clock.sleep(self.connect_seconds)
         if self.fail_connects > 0:
             self.fail_connects -= 1
@@ -233,27 +239,31 @@ class BleLink:
         self.sized = False         # the display size is set once a night, not on every reconnect
         self.on_drop = None        # called (on the event loop) when macOS reports the link lost
 
-    async def open(self, power_on: bool = True) -> None:
+    async def open(self, power_on: bool = True, quick: bool = False) -> None:
         """Connect, unlock and switch the projector on (or off: power_on=False while panic is on, so a reconnect never
         lights a panicked laser, and a projector that power-cycled and booted lit goes dark again). One attempt
-        never takes longer than OPEN_TIMEOUT; every failure is an ordinary exception, so the runner retries."""
+        never takes longer than OPEN_TIMEOUT; every failure is an ordinary exception, so the runner retries.
+        quick: a hard cue is near, so stop waiting for this attempt early enough to make another."""
         async with asyncio.timeout(OPEN_TIMEOUT):
-            await self._open(power_on)
+            await self._open(power_on, quick)
 
-    async def _open(self, power_on: bool) -> None:
+    async def _open(self, power_on: bool, quick: bool) -> None:
         from .client import LaserClient, known_device
 
         await self.close()
         # Connect straight to the projector macOS already knows (no scan, so music streaming to Bluetooth speakers
         # can't hide it); after two direct misses in a row, try one ordinary scan in case its id changed.
         device = await known_device(self.address) if self.direct_failures < 2 else None
-        client = LaserClient(self.address, device=device, on_disconnect=lambda: self._lost(client))
+        # The limit goes to the Bluetooth library, which then cancels the pending connection with macOS. Cutting it
+        # off from out here would leave that connection half made.
+        limit = {"timeout": QUICK_CONNECT_TIMEOUT} if quick else {}
+        client = LaserClient(self.address, device=device, on_disconnect=lambda: self._lost(client), **limit)
         try:
             await client.__aenter__()
             if client.profile_name != "ff00":
                 raise ConnectionError(f"{self.address} is not the laser (profile={client.profile_name})")
             if self._opened_once:
-                async with asyncio.timeout(RECONNECT_STATUS_TIMEOUT):
+                async with asyncio.timeout(QUICK_STATUS_TIMEOUT if quick else RECONNECT_STATUS_TIMEOUT):
                     reply = await client.unlock()
             else:
                 reply = await client.unlock()
@@ -340,10 +350,12 @@ class LiveRunner:
         self.bias_until = -math.inf
         self.recent: list[str] = []
         self.last_kind = BUILTIN
+        self.program_entered = False     # on this connection
         self.last_traffic = -math.inf
         self.last_hard_at = -math.inf
         self.next_resync = -math.inf
         self.next_heartbeat = math.inf
+        self.next_lock_check = -math.inf
         self._plan_error = ("", 0)
         self._link_error = ("", 0)
         self.opens = 0                   # successful connections (after the first: the projector may have rebooted)
@@ -383,12 +395,29 @@ class LiveRunner:
                          f"({traceback.extract_tb(error.__traceback__)[-1].name})")
                 self.soft_due = max(self.soft_due, self.clock.now() + STEP_ERROR_PAUSE)
                 await self.clock.sleep(STEP_ERROR_PAUSE)
-        if self.link_up and not self.panicked:
-            if await self._send([power_command(False, cmd_new_type=False)]):
-                self.log("end of the night: laser powered off")
-                return self.timeline
-        self.log("end of the night")
+        await self._power_off()
         return self.timeline
+
+    async def _power_off(self) -> None:
+        """The night is over: the laser must not stay lit in an empty room because Bluetooth was down just then."""
+        if self.link_up and self.panicked:
+            self.log("end of the night (the laser is already off: panic)")
+            return
+        give_up = self.clock.now() + POWER_OFF_PATIENCE
+        while True:
+            try:
+                if self.link_up:
+                    await self.link.send(power_command(False, cmd_new_type=False))
+                else:
+                    await self.link.open(power_on=False)      # connecting switches it off
+                self.log("end of the night: laser powered off")
+                return
+            except Exception as error:
+                self._link_failed(error)
+            if self.clock.now() >= give_up:
+                self.log("!!!!! end of the night: the laser may STILL BE ON. Switch it off at the wall.")
+                return
+            await self.clock.sleep(2.0)
 
     async def _step(self, now: float) -> None:
         """One pass of the night: the most urgent thing that is due, or a wait until something is."""
@@ -415,6 +444,12 @@ class LiveRunner:
         lock = self._lock_at(now)
         if self._prelock and now >= self._prelock[0][0]:
             await self._run_prelock(self._prelock.pop(0)[1])
+            return
+        if (lock is not None and now >= self.next_lock_check
+                and self._clear_of_hard(now, HEARTBEAT_CLEAR + HEARTBEAT_TIMEOUT)):
+            # Commands get no reply, so a hung projector looks well. Two unanswered questions: reconnect.
+            await self._heartbeat()
+            self.next_lock_check = self.clock.now() + (0.0 if self.heartbeat_missed else LOCK_CHECK_EVERY)
             return
         if lock is None and now >= self.next_resync:
             self._resync()
@@ -516,6 +551,9 @@ class LiveRunner:
         except Exception as error:
             self._link_failed(error)
             return False
+        for command in commands:
+            if command[:8] in (_MODE, _POWER):      # a built-in or a power switch leaves Program mode
+                self.program_entered = command == enter_command()
         self.last_traffic = self.clock.now()
         self.next_heartbeat = self.last_traffic + HEARTBEAT_EVERY
         return True
@@ -553,6 +591,16 @@ class LiveRunner:
             self.last_hard_at = cue.at
             self._record(cue, "hard", self.clock.now() - cue.at)
             self.soft_due = max(self.soft_due, cue.at + (cue.hold or DEFAULT_HARD_HOLD))
+            if show.is_program(cue) and not self.program_entered:
+                await self._enter_program()
+
+    async def _enter_program(self) -> None:
+        """After the first list on a connection: the projector may not be in Program mode yet, and then it shows
+        nothing of a list sent alone. Skipped if it would push the next cue back."""
+        nh = self._next_hard()
+        lands = self._ready(self.clock.now()) + show.cue_seconds([enter_command()])
+        if nh is None or lands + COMMAND_GAP_SECONDS <= nh.send_start:
+            await self._send([enter_command()])
 
     async def _catch_up(self, resend: bool = False) -> None:
         """After a reconnect or resume: put back the most recent hard look if it was missed (resend: even if it had
@@ -590,6 +638,7 @@ class LiveRunner:
             cue = self.plan.next_soft(now, ctx)
             if cue is not None:
                 cue.at = now
+                show.split_slot_one(cue)
                 show.encode(cue, draw_mode_switch=self.draw_mode_switch, after_builtin=self.last_kind == BUILTIN)
                 cue.at = now + cue.seconds
                 cue.send_start = now
@@ -664,7 +713,9 @@ class LiveRunner:
         while self.clock.now() < self.end:
             try:
                 standby = self.clock.now() < self.power_on_at
-                await self.link.open(power_on=not self.panicked and not standby)
+                # Near a hard cue, two short attempts then a full one, in case the projector is slow to answer.
+                quick = attempt % 3 != 2 and not self._clear_of_hard(self.clock.now(), 30.0)
+                await self.link.open(power_on=not self.panicked and not standby, quick=quick)
             except Exception as error:
                 self._link_failed(error)
                 delay = min(2.0 ** attempt, LINK_RETRY_MAX)
@@ -689,6 +740,7 @@ class LiveRunner:
             if standby:
                 self.log("link up (unlocked, kept OFF until the scheduled opening)")
                 return
+            self.program_entered = False
             self.log("link up (unlocked, power on)")
             if self.opens == 1:
                 await self._catch_up()

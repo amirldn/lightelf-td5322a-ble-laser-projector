@@ -95,8 +95,21 @@ More behaviour:
   list during the 2 put colour on the wall before the 1. At the later Program switch the list had already
   reached its spiral. For the midnight cue, time the list itself to finish at zero. A later switch cannot
   be relied on to hold the reveal. Verify first light separately from the command log.
-- **A multi-scene playlist starts at its *second* scene**, then loops in order (heart → HNY → triangle → heart).
-  Put the scene you want first in slot 2, or send 1-scene lists.
+- **A multi-scene playlist usually starts at its *second* scene**, then loops in order (heart → HNY → triangle →
+  heart). Filmed twice on 2026-12-21: the projector doesn't reset its step timer when a list arrives. The first scene
+  stays up until its own length has passed since the previous step began, even if drawings came in between, and then
+  the second plays. A 25.5 s hold in slot 1 can therefore hide everything after it. Put a 0.1 s copy of the opening
+  look in slot 1 and any long hold last. `show.build` does this for every list whose slot 1 is 0.5 s or longer, when
+  the extra step can still be sent (`split_slot_one`). The rule is inferred from footage, not from the firmware.
+- **A list starts when the list itself lands, not when the mode switch after it does.** Filmed on 2026-12-21: lists sent
+  alone over a drawing appeared within 0.1 s of their landing time. Most sent with the mode switch (`program()` after a
+  drawing) appeared 0.4-0.5 s before their cue time. For a hit on the beat, send the list alone.
+  The whole countdown does so, and nine such looks filmed afterwards came up within about 0.2 s of their time. The first
+  list after connecting sometimes waited for the switch, so the live runner adds it once per connection.
+- **A finished drawing goes dark for about 0.3 s**, then shows whole 0.20-0.27 s after its last byte (12 cards, filmed
+  twice). To put a drawing on a beat, land it 0.2 s early. While a list is animating, the upload itself is hidden:
+  the list plays on until the drawing is nearly in. After an Animation A/B graphic it took 0.75 s,
+  and a frame sent during that time was lost although the write succeeded. Leave 1 s after such a drawing.
 - The *animation family* effects are a different set from Program's Animation A/B graphics, with some overlap.
 
 ### Keyframes and stacked motions

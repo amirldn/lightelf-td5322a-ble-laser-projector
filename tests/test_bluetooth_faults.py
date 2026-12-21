@@ -246,6 +246,125 @@ class DeafLink(unittest.TestCase):
                 mock.patch.object(live, "RECONNECT_STATUS_TIMEOUT", .01):
             asyncio.run(check())
 
+    def test_quick_attempts_only_near_a_hard_cue_and_every_third_is_patient(self):
+        """A 20 s attempt must not swallow midnight, but a slow projector still gets a full one."""
+        from unittest import mock
+
+        def attempts(start, fails):
+            seen, original = [], live.SimLink.open
+
+            async def opened(link, power_on=True, quick=False):
+                seen.append(quick)
+                await original(link, power_on, quick)
+
+            with mock.patch.object(live.SimLink, "open", opened):
+                night(start, start + 25, fail_connects=fails, connect_seconds=.1)
+            return seen[:fails + 1]
+
+        self.assertEqual(attempts(-12.0, 5), [True, True, False] * 2)
+        self.assertEqual(attempts(-200.0, 2), [False] * 3)
+
+    def test_the_quick_limit_reaches_the_bluetooth_library(self):
+        from unittest import mock
+        from lightelf import client as client_module
+
+        limits = []
+
+        class Client:
+            def __init__(self, address, *, device, on_disconnect, **limit): limits.append(limit)
+            async def __aenter__(self): raise TimeoutError
+            async def __aexit__(self, *exc): pass
+
+        async def check():
+            for quick in (True, False):
+                with self.assertRaises(TimeoutError):
+                    await live.BleLink("x").open(quick=quick)
+
+        with mock.patch.object(client_module, "LaserClient", Client), \
+                mock.patch.object(client_module, "known_device", return_value=object()):
+            asyncio.run(check())
+        self.assertEqual(limits, [{"timeout": live.QUICK_CONNECT_TIMEOUT}, {}])
+
+
+class HungInTheCountdown(unittest.TestCase):
+    """Writes get no reply, so a projector that hangs while still connected used to go unnoticed to the end."""
+
+    @staticmethod
+    def gathering():
+        # a look every 9 s, as in the real countdown's first minutes, then the usual last seconds
+        return [frame(t, f"look {t}", digit(1, 0).points) for t in range(-120, -25, 9)] + countdown_like()
+
+    def plan(self):
+        plan = StubPlan(hard=self.gathering, locks=[(-125.0, 30.0)])
+        plan.phase_at = lambda t: None
+        return plan
+
+    def test_a_hung_projector_is_reconnected_in_time_for_midnight(self):
+        runner, link, logs = night(-130.0, 10, plan=self.plan(), deaf=[(-100.0, -45.0)], connect_seconds=1.0)
+        self.assertGreaterEqual(link.opens, 2)
+        zero = next(s for s in runner.timeline if s.cue.label == "zero")
+        self.assertLess(abs(zero.late), 0.01)
+        self.assertGreater(link.sent[-1][1], 0)
+
+    def test_checks_never_cost_a_healthy_countdown_a_cue(self):
+        runner, link, logs = night(-130.0, 10, plan=self.plan())
+        hard = [s for s in runner.timeline if s.source == "hard"]
+        self.assertEqual(len(hard), len(self.gathering()))
+        self.assertLess(max(abs(s.late) for s in hard), 0.01)
+        self.assertEqual(link.opens, 1)
+
+    def test_a_check_that_times_out_still_leaves_the_next_cue_on_time(self):
+        runner, link, logs = night(-130.0, 10, plan=self.plan(), deaf=[(-112.0, -106.0)])   # one lost reply only
+        self.assertEqual(link.opens, 1)
+        hard = [s for s in runner.timeline if s.source == "hard"]
+        self.assertEqual(len(hard), len(self.gathering()))
+        self.assertLess(max(abs(s.late) for s in hard), 0.01)
+
+    def test_the_real_countdown_checks_early_and_never_in_the_last_minutes(self):
+        from shows.night import NightPlan
+        asked = []
+
+        class Link(SimLink):
+            async def heartbeat(self):
+                asked.append(self.clock.now())
+                await super().heartbeat()
+
+        clock = VirtualClock(-640.0)
+        link = Link(clock, connect_seconds=0.0)
+        runner = LiveRunner(NightPlan(), clock, link, log=lambda m: None, end=262)
+        asyncio.run(runner.run())
+        lock = runner.locks[0]
+        planned = [c for c in runner.hard if lock[0] <= c.at < lock[1]]
+        hard = [s for s in runner.timeline if s.source == "hard"]
+        self.assertEqual(len(hard), len(planned))
+        self.assertLess(max(abs(s.late) for s in hard), 0.01)
+        self.assertGreaterEqual(len([t for t in asked if t < -290]), 4)
+        self.assertFalse([t for t in asked if -180 < t < 30])
+
+
+class LastSwitchOff(unittest.TestCase):
+    """The laser goes off at the end even if Bluetooth is down at that moment."""
+
+    def finish(self, **faults):
+        plan = StubPlan(hard=lambda: [blackout(10, "end")], locks=[])
+        plan.phase_at = lambda t: None
+        return night(0.0, 60.0, plan=plan, **faults)
+
+    def test_link_lost_on_the_last_command(self):
+        runner, link, logs = self.finish(drops=[59.9])
+        self.assertEqual(link.sent[-1][2], POWER_OFF)
+        self.assertTrue(texts(logs, "laser powered off"))
+
+    def test_link_still_down_when_the_night_ends(self):
+        runner, link, logs = self.finish(drops=[30.0], fail_connects=0, connect_seconds=20.0)
+        self.assertEqual(link.sent[-1][2], POWER_OFF)
+
+    def test_a_projector_that_never_comes_back_is_reported_and_the_program_still_ends(self):
+        runner, link, logs = self.finish(drops=[5.0], fail_connects=10 ** 6, connect_seconds=0.0)
+        self.assertTrue(texts(logs, "STILL BE ON"))
+        self.assertLessEqual(runner.clock.now(), 60 + live.POWER_OFF_PATIENCE + 5)
+
+
 class RebootMidSong(unittest.TestCase):
     def test_the_projector_rebooting_mid_song_gets_the_song_look_back(self):
         """A power cut mid-song: the reconnect puts the song's current look back as a complete look, then the song

@@ -32,6 +32,7 @@ import argparse
 import asyncio
 import csv
 import datetime as dt
+import fcntl
 import importlib
 import json
 import os
@@ -251,9 +252,15 @@ async def perform(args, module, plan_class) -> None:
             await asyncio.to_thread(check_clock, log)
 
     clock = show.ShowClock(midnight_epoch)
-    runner = live.LiveRunner(plan_class(), clock, live.BleLink(args.address), log=log,
+    plan = plan_class()
+    songs_at = None if args.countdown_only else songs_wait(plan, clock.now())
+    runner = live.LiveRunner(plan, clock, live.BleLink(args.address), log=log,
                              draw_mode_switch=args.draw_mode_switch, pre_lock_check=pre_lock_check,
-                             music=music_layer(args, clock, log, module))
+                             music=music_layer(args, clock, log, module, later=songs_at is not None))
+    songs_task = None
+    if songs_at is not None and runner.music is not None:
+        log(f"music: starting in the countdown, so the song shows are built after it, at {show.when(songs_at)}")
+        songs_task = asyncio.create_task(songs_after_countdown(runner, songs_at, args, log))
     if args.countdown_only:
         if preroll:
             # The library takes several seconds to build. Allow another five seconds for
@@ -276,7 +283,10 @@ async def perform(args, module, plan_class) -> None:
     source = countdown_source(args)
     if source != "off":
         from lightelf.nye_audio import PLAYLIST, handover
-        audio = asyncio.create_task(handover(clock, source, lambda: runner.music.latency, log, playlist=PLAYLIST))
+        audio = asyncio.create_task(handover(clock, source, lambda: runner.music.latency, log, playlist=PLAYLIST,
+                                             saved_volume=LOG_DIR / "nye-volume"))
+    elif mode == "THE NIGHT" and settings.NYE_AUDIO != "off" and args.nye_audio != "off":
+        log("!!!!! NO COUNTDOWN MUSIC AND NO SONG SHOWS: --spotify is missing. Stop this and use Start-NYE.command.")
     try:
         await runner.run()
         # A normal rehearsal powers the laser off before the ten-second gap ends.
@@ -286,6 +296,8 @@ async def perform(args, module, plan_class) -> None:
             await audio
     finally:
         power.cancel()
+        if songs_task is not None:
+            songs_task.cancel()
         if audio is not None:
             audio.cancel()
             await asyncio.gather(audio, return_exceptions=True)
@@ -295,6 +307,43 @@ async def perform(args, module, plan_class) -> None:
 CRASH: dict = {"started": time.monotonic()}   # perform() keeps here what a relaunch after a crash needs
 CRASHES_ENV = "LASER_NIGHT_CRASHES"
 CRASH_QUIET = 600.0     # running this long before a crash: count it as the first in a row again
+CRASH_NEAR_MIDNIGHT = (-660.0, 270.0)   # crashing here: never wait longer than the first time
+
+
+def claim_the_laser():
+    """One live runner at a time: two would fight over the projector and play the countdown music twice. The claim
+    ends with this process, however it ends (a restart in place included), so it can never be left behind."""
+    try:
+        LOG_DIR.mkdir(exist_ok=True)
+        handle = (LOG_DIR / "night.lock").open("a")
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit("The laser is already being run from another window. Use that one, or stop it there first.")
+    except OSError as error:                       # a precaution that can't be taken must not stop the night
+        print(f"WARNING: could not check for a second copy ({error}).")
+        return None
+    return handle
+
+
+def songs_wait(plan, now: float) -> float | None:
+    """Building every song show takes several seconds. Starting in the countdown (after a crash, say), when they can't
+    play anyway, leave them until its last look has landed. None: build them first, as usual."""
+    window = next((w for w in plan.lock_windows() if w[0] - 30 <= now < w[1]), None)
+    if window is None:
+        return None
+    return max([c.at for c in plan.hard_cues() if c.at < window[1]], default=window[1]) + 1
+
+
+async def songs_after_countdown(runner: live.LiveRunner, at: float, args, log) -> None:
+    await runner.clock.sleep_until(at)
+    try:
+        library = await asyncio.to_thread(song_library, args, log)
+    except Exception as error:
+        log(f"WARNING: could not build the song shows ({error!r}). The night's fill plays instead.")
+        return
+    runner.music.find_show = library.find
+    runner.music.next_poll = runner.clock.now()
+    runner.submit("")                    # wake the loop: a song may be playing already
 
 
 def relaunch_after_crash(error: BaseException) -> None:
@@ -308,8 +357,9 @@ def relaunch_after_crash(error: BaseException) -> None:
         for part in line.rstrip().splitlines():
             log(part)
     restarts = 1 if time.monotonic() - CRASH["started"] > CRASH_QUIET else int(os.environ.get(CRASHES_ENV, "0")) + 1
-    delay = min(2 ** restarts, 30)
     state = CRASH["snapshot"]() if "snapshot" in CRASH else None
+    near = state is not None and CRASH_NEAR_MIDNIGHT[0] <= state["t"] <= CRASH_NEAR_MIDNIGHT[1]
+    delay = 2 if near else min(2 ** restarts, 30)
     log(f"!!!!! THE NIGHT CRASHED ({error!r}). Starting it again in {delay} s where it was (crash {restarts} in a row).")
     time.sleep(delay)
     os.environ[CRASHES_ENV] = str(restarts)
@@ -378,17 +428,29 @@ def start_console(args, runner: live.LiveRunner, log, resume: dict | None) -> No
     return phone
 
 
-def music_layer(args, clock, log, module=None):
-    """--spotify: follow the Spotify app on this Mac. --play NAME: a fake Spotify that plays that song show from
-    10 s after the start (simulations only). Neither: no music layer."""
-    if not (args.spotify or args.play):
-        return None
-    from lightelf import music, spotify
+def song_library(args, log):
     from shows import songs
 
     # Spotify may report Mix-out lengths even when its saved crossfade setting is stale.
     library = songs.Library(log=log, mix=args.spotify)
     log(f"music: {len(library.shows)} song show(s) ready: {', '.join(s.title for s in library.shows.values())}")
+    return library
+
+
+def music_layer(args, clock, log, module=None, *, later=False):
+    """--spotify: follow the Spotify app on this Mac. --play NAME: a fake Spotify that plays that song show from
+    10 s after the start (simulations only). Neither: no music layer.
+    later: don't build the song shows now, and don't follow Spotify until songs_after_countdown has."""
+    if not (args.spotify or args.play):
+        return None
+    from lightelf import music, spotify
+
+    if later and not args.play:
+        layer = music.MusicLayer(spotify.SpotifyApp(now=clock.now), lambda state: None, latency=args.audio_latency,
+                                 log=log)
+        layer.next_poll = float("inf")
+        return layer
+    library = song_library(args, log)
     song_start = getattr(module, "SONG_SHOWS_START", float("-inf"))
     if args.play:
         song = library.modules[args.play]
@@ -484,6 +546,7 @@ def main() -> None:
         if args.send:
             if not args.address:
                 p.error("--send needs --address (or LASER_ADDRESS in shows/settings_local.py)")
+            claim = claim_the_laser()          # held (by this name) until the process ends
             asyncio.run(perform(args, module, plan_class))
         elif args.simulate:
             asyncio.run(simulate(args, module, plan_class))

@@ -1,7 +1,10 @@
 """Rehearse the music handover against a show clock. No OS playback or BLE."""
 
 import asyncio
+import itertools
+import os
 import tempfile
+import time
 from pathlib import Path
 import unittest
 from types import SimpleNamespace
@@ -81,9 +84,9 @@ class AudioTest(unittest.TestCase):
         self.player.deviceCurrentTime.side_effect = lambda: self.clock.now() + 500
         self.player.currentTime.side_effect = lambda: self.clock.now() + song.DROP + .06
 
-    def perform(self, mode="spotify"):
+    def perform(self, mode="spotify", **options):
         asyncio.run(handover(self.clock, mode, lambda: .06, self.log.append,
-                             desktop=self.app, load=lambda: self.player))
+                             **{"desktop": self.app, "load": lambda: self.player, **options}))
 
     def test_match_spotify_local_metadata_only(self):
         uri = ("spotify:local:Fred+again+.+.::Fred+again..+%26+Anderson+.Paak+-+places+to+be+"
@@ -120,8 +123,23 @@ class AudioTest(unittest.TestCase):
                 self.assertAlmostEqual(start - muted, 15)
                 self.assertAlmostEqual(start + .06 + song.DROP, 0)
 
-    def test_joining_during_quiet_window_leaves_playback_alone(self):
-        self.clock.t = -70
+    def test_restarted_night_rejoins_the_mp3_on_the_clock(self):
+        """The MP3 dies with the runner. Any restart puts the first kick back on midnight, even after it."""
+        for t in (-78, -70, -60, -30, -3, 30, 200):
+            with self.subTest(restart=t):
+                self.setUp()
+                self.clock.t = t
+                self.perform("local")
+                offset = self.player.setCurrentTime_.call_args.args[0]
+                when = self.player.playAtTime_.call_args.args[0] - 500
+                self.assertAlmostEqual(when - offset + song.DROP + .06, 0)
+                self.assertLess(when - max(t, -59.52), .25)
+                self.assertLess(self.app.pauses[0] - t, 1)  # never two songs at once
+                self.assertGreater(self.app.anchor, song.DURATION - song.DROP)   # and not back until it is over
+                self.assertEqual(self.app.levels[-1], 63)
+
+    def test_restart_after_the_recording_leaves_playback_alone(self):
+        self.clock.t = song.DURATION - song.DROP
         self.perform("local")
         self.assertFalse(self.app.levels or self.app.pauses)
         self.player.playAtTime_.assert_not_called()
@@ -208,7 +226,7 @@ class AudioTest(unittest.TestCase):
         self.assert_on_time_file()
 
     def test_missed_device_start_rejoins_at_elapsed_position(self):
-        self.player.isPlaying.side_effect = [False, True]
+        self.player.isPlaying.side_effect = itertools.chain([False], itertools.repeat(True))
         self.perform("local")
         self.assertEqual(self.player.playAtTime_.call_count, 2)
         offset = self.player.setCurrentTime_.call_args.args[0]
@@ -223,7 +241,8 @@ class AudioTest(unittest.TestCase):
         self.assertLess(self.app.seeks[0], -15)
         self.assertAlmostEqual(self.app.anchor + .06, -59.46)
 
-    def test_relaunch_does_not_restart_audio(self):
+    def test_relaunch_does_not_restart_spotify(self):
+        """Spotify is its own app: it plays on through a restart of the night."""
         self.clock.t = -50
         self.perform()
         self.assertFalse(self.app.launches or self.app.levels)
@@ -352,6 +371,154 @@ class AudioTest(unittest.TestCase):
         self.assertEqual(self.app.levels[-1], 63)
         self.assertFalse(self.app.launches)
         self.assertIn("disconnected", self.log[-1])
+
+    def assert_kick_on_midnight(self):
+        """Whenever the file was last started, its first kick still lands on zero."""
+        offset = self.player.setCurrentTime_.call_args.args[0]
+        self.assertAlmostEqual(self.player.playAtTime_.call_args.args[0] - 500 - offset + song.DROP + .06, 0)
+
+    def test_one_bad_spotify_answer_does_not_leave_two_songs_playing(self):
+        """A single unreadable answer used to skip the whole fade and pause."""
+        for name in ("read", "volume"):
+            with self.subTest(failed=name):
+                self.setUp()
+                works, calls = getattr(self.app, name), []
+
+                async def flaky():
+                    calls.append(self.clock.now())
+                    if len(calls) == 1:
+                        raise RuntimeError("error: unreadable answer")
+                    return await works()
+
+                setattr(self.app, name, flaky)
+                self.perform("local")
+                self.assertEqual(len(self.app.pauses), 1)
+                self.assertAlmostEqual(self.app.pauses[0], -74.52)     # the fade still runs in full, on time
+                self.assertEqual(len(set(self.app.volume_times[:20])), 20)
+                self.assertEqual(self.app.levels[-1], 63)
+                self.assert_on_time_file()
+
+    def test_spotify_that_ignores_several_pauses_is_paused_in_the_end(self):
+        normal, ignored = self.app.command, []
+
+        async def stubborn(action):
+            if action == "pause" and len(ignored) < 5:
+                ignored.append(self.clock.now())
+                return
+            await normal(action)
+
+        self.app.command = stubborn
+        self.check_firefly("local")                                    # and Firefly still follows, as on a good night
+        self.assertEqual(len(ignored), 5)
+        self.assertLess(self.app.pauses[0], -50)
+        self.assert_on_time_file()
+
+    def test_a_track_change_during_the_pause_is_tried_again(self):
+        normal, ignored = self.app.command, []
+
+        async def next_track(action):
+            if action == "pause" and not ignored:
+                ignored.append(action)
+                return
+            await normal(action)
+
+        async def read():
+            if ignored and self.clock.now() > -74.45:
+                self.app.track = "next in the mix"
+            return await Spotify.read(self.app)
+
+        self.app.command, self.app.read = next_track, read
+        self.perform("local")
+        self.assertEqual(len(self.app.pauses), 1)
+        self.assertLess(self.app.pauses[0], -59.52)
+        self.assert_on_time_file()
+
+    def test_mp3_that_stops_part_way_rejoins_on_the_clock(self):
+        """A pulled cable or a changed output, before or after midnight, once or twice."""
+        for stops in ([-30], [60], [-3], [-30, 100]):
+            with self.subTest(stops=stops):
+                self.setUp()
+                started = []
+
+                def play(at):
+                    started.append(at - 500)
+                    return True
+
+                self.player.playAtTime_.side_effect = play
+                self.player.isPlaying.side_effect = lambda: not any(
+                    started[-1] < stop <= self.clock.now() for stop in stops)
+                self.perform("local")
+                self.assertEqual(len(started), 1 + len(stops))
+                for stop, again in zip(stops, started[1:]):
+                    self.assertLess(again - stop, 1.5)
+                self.assert_kick_on_midnight()
+                self.assertEqual(sum("MP3 is not playing" in line for line in self.log), len(stops))
+
+    def test_mp3_that_ends_normally_is_not_started_again(self):
+        self.player.isPlaying.side_effect = lambda: self.clock.now() < song.DURATION - song.DROP - .06
+        self.perform("local")
+        self.assert_on_time_file()
+
+    def test_mac_that_refuses_the_mp3_is_asked_again_and_spotify_plays_until_then(self):
+        for refusals in (1, 40):
+            with self.subTest(refusals=refusals):
+                self.setUp()
+                answers = itertools.chain([False] * refusals, itertools.repeat(True))
+                paused_at_schedule = []
+
+                def play(at):
+                    paused_at_schedule.append(len(self.app.pauses))
+                    return next(answers)
+
+                self.player.playAtTime_.side_effect = play
+                self.perform("local")
+                self.assertEqual(paused_at_schedule, [0] * (refusals + 1))
+                self.assertEqual(len(self.app.pauses), 1)
+                self.assert_kick_on_midnight()
+
+    def test_volume_survives_a_window_closed_in_the_middle_of_the_fade(self):
+        """Killed mid-fade, Spotify stays at 8%. The restarted night must not copy that to the MP3."""
+        class Killed(BaseException):
+            pass
+
+        with tempfile.TemporaryDirectory() as folder:
+            saved = Path(folder) / "volume"
+            turn = self.app.set_volume
+
+            async def killed(level):
+                if self.app.levels and self.app.levels[-1] < 12:
+                    raise Killed                       # nothing after this works, the clean-up included
+                await turn(level)
+
+            self.app.set_volume = killed
+            with self.assertRaises(Killed):
+                self.perform("local", saved_volume=saved)
+            self.assertEqual(saved.read_text(), "63")
+
+            for age, expected in ((5, 63), (3600, 8)):   # a file from an old run is ignored
+                with self.subTest(age=age):
+                    saved.write_text("63")
+                    os.utime(saved, (time.time() - age,) * 2)
+                    self.setUp()
+                    self.clock.t = -70
+
+                    async def low():
+                        return self.app.levels[-1] if self.app.levels else 8
+
+                    self.app.volume = low
+                    self.perform("local", saved_volume=saved)
+                    self.player.setVolume_.assert_called_with(expected / 100)
+                    self.assertEqual(self.app.levels[-1], expected)
+                    self.assertFalse(saved.exists())
+
+    def test_a_normal_start_reads_the_volume_afresh_and_leaves_no_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            saved = Path(folder) / "volume"
+            saved.write_text("20")
+            self.perform("local", saved_volume=saved)
+            self.player.setVolume_.assert_called_once_with(.63)
+            self.assertEqual(self.app.levels[-1], 63)
+            self.assertFalse(saved.exists())
 
     def test_unavailable_audio_device_does_not_silence_spotify(self):
         self.player.prepareToPlay.return_value = False

@@ -1,5 +1,6 @@
 """The NYE countdown: midnight lands exactly, nothing warm before it, and the clock pulse hands over to Eagle Rock."""
 
+import math
 import unittest
 from unittest import mock
 
@@ -37,21 +38,37 @@ class CountdownTest(unittest.TestCase):
         self.assertLess(self.cues[-1].at, COUNTDOWN_END)
         self.assertLess(COUNTDOWN_END - (eagle_rock.DURATION - eagle_rock.DROP), 10)
 
-    def test_midnight_lands_exactly_out_of_darkness(self):
-        hit = self.at(-.1)
-        self.assertEqual(len(hit), 1)
+    def test_midnight_lands_exactly_over_the_one(self):
         from lightelf.program import enter_command
-        one, black, wheel = self.cues[self.cues.index(hit[0])-2:self.cues.index(hit[0])+1]
-        self.assertEqual(one.at, -1)
-        self.assertEqual(black.kind, show.BLACKOUT)
-        self.assertGreaterEqual(-black.at, .5)
-        self.assertGreaterEqual(min(one.slack, black.slack, wheel.slack), .06)
-        self.assertTrue(show.is_program(wheel))
-        self.assertEqual(len(one.commands), 1)
-        self.assertEqual(len(wheel.commands), 1)
-        self.assertEqual(show.standalone(wheel), wheel.commands + [enter_command()])
-        self.assertAlmostEqual(wheel.send_start, -.196)
-        self.assertAlmostEqual(wheel.at + self.scenes[id(wheel)][1].seconds, 0)
+        hit = self.at(-nye_countdown.DRAWING_APPEARS)
+        self.assertEqual(len(hit), 1)
+        i = self.cues.index(hit[0])
+        one, tiny, star = self.cues[i-2:i+1]
+        self.assertEqual(one.label, "1 still, huge")
+        self.assertGreaterEqual(tiny.at - (one.at + nye_countdown.DRAWING_APPEARS), .4)    # the 1 is readable
+        self.assertGreaterEqual(star.send_start - tiny.at, .3)                             # so is the white star
+        self.assertGreaterEqual(min(one.slack, tiny.slack, star.slack), show.MIN_SLACK_SECONDS)
+        self.assertEqual(len(tiny.commands), 1)
+        self.assertEqual(show.standalone(tiny), tiny.commands + [enter_command()])
+
+    def test_animated_lists_open_on_their_first_look_from_either_slot(self):
+        """The projector opens a list on slot one while the last list's step is still running, else on slot two.
+        On 2026-12-21 a 25.5 s hold in slot one hid the white hit at midnight and every firework shell."""
+        for cue in self.cues:
+            scenes = self.scenes.get(id(cue), [])
+            if len(scenes) > 1:
+                self.assertLess(scenes[0].seconds, 1, cue.label)
+        for label in ("A tiny white star", "The ring bursts", "Fireworks · gold shell", "Fireworks · green shell", "Drum roll",
+                      "Third drop", "Haze · the light drains"):
+            lead, first, *rest = self.scenes[id(next(c for c in self.cues if c.label.startswith(label)))]
+            self.assertEqual((lead.seconds, lead.values()[:-1]), (.1, first.values()[:-1]), label)
+            self.assertTrue(rest)
+
+    def test_no_card_is_sent_while_an_animation_graphic_clears(self):
+        """The drawing after an Animation graphic took 0.75 s to appear, and the card sent meanwhile was lost."""
+        for before, drawing, after in zip(self.cues, self.cues[1:], self.cues[2:]):
+            if "animation_" in before.motion and not show.is_program(drawing) and drawing.points:
+                self.assertGreaterEqual(after.send_start - drawing.at, 1, after.label)
 
     def test_place_to_be_answers_with_the_party_title_before_thirty(self):
         i = self.cues.index(self.at(-30)[0])
@@ -76,9 +93,49 @@ class CountdownTest(unittest.TestCase):
             self.assertGreaterEqual(self.cues[i+j+1].send_start - cue.at, .45)
         self.assertEqual(self.cues[i+3].label, "A-Knot · focus")
 
+    def test_the_ring_closes_for_ten_minutes_then_drains_and_bursts(self):
+        """One open ring grows on every minute marker, closes at 28, shrinks with the bass and bursts after midnight."""
+        from shows import motion as m
+        def sweep(cue):
+            ring = [(x, y) for x, y, *_ in cue.points if (x * x + y * y) ** .5 > 260]
+            return sum(((bx - ax) ** 2 + (by - ay) ** 2) ** .5 for (ax, ay), (bx, by) in zip(ring, ring[1:])) \
+                / max((x * x + y * y) ** .5 for x, y in ring)
+        turns = [sweep(self.at(-t)[0]) for t in (*range(600, 0, -60), 30, 29, 28)]
+        self.assertEqual(turns, sorted(turns))
+        self.assertEqual(len({round(t, 2) for t in turns}), len(turns))
+        first, last = self.at(-29)[0], self.at(-28)[0]
+        gap = lambda c: (lambda r: abs(r[0][0] - r[-1][0]) + abs(r[0][1] - r[-1][1]))(
+            [(x, y) for x, y, *_ in c.points if (x * x + y * y) ** .5 > 260])
+        self.assertGreater(gap(first), 30)
+        self.assertLess(gap(last), 5)
+
+        drain = next(c for c in self.cues if "drains" in c.label)
+        scenes = self.scenes[id(drain)]
+        order = scenes[1:]
+        sizes = [s.channels["size"] for s in order]
+        self.assertEqual(sizes, sorted(sizes))                     # 0 is full size, 226 a thread
+        self.assertAlmostEqual(drain.at + sum(s.seconds for s in order[:-1]), -21.9, delta=.2)   # the bass stops at -21.75
+        burst = self.at(eagle_rock.BAR)[0]
+        self.assertEqual([s.picture for s in self.scenes[id(burst)][1:]], [m.RING] * 12 + [m.SWIRL])
+
+    def test_the_ceiling_only_ever_uses_the_top_of_the_wall(self):
+        ceiling = [c for c in self.cues if c.label.startswith("Haze · the ceiling at")]
+        heights = [{y for _, y, *_ in c.points} for c in ceiling]
+        self.assertEqual(heights, [{310}, {260}, {210}, {165}, {310}, {120}])
+        self.assertTrue(all(c.cnf is None for c in ceiling))       # nothing scrolls or turns it down into the room
+
+    def test_every_shell_bursts_before_the_next_cue(self):
+        for cue, following in zip(self.cues, self.cues[1:]):
+            if cue.label.startswith("Fireworks") and cue.label.endswith("shell"):
+                scenes = self.scenes[id(cue)]
+                launch = sum(s.seconds for s in scenes[1:4])
+                self.assertGreaterEqual(following.send_start - cue.at - launch, .5, cue.label)
+
     def test_one_digit_a_second(self):
-        count = [c for c in self.cues if -10 <= c.at <= -1 and c.kind == show.FRAME]
-        self.assertEqual([c.at for c in count], list(range(-10, 0)))
+        count = [c for c in self.cues if -10.5 <= c.at <= -1 and c.kind == show.FRAME]
+        shows = [c.at + nye_countdown.DRAWING_APPEARS for c in count]
+        for n, at in zip(range(10, 0, -1), shows):
+            self.assertAlmostEqual(at, -n, delta=.26 if n < 3 else .06)     # 2 and 1 come early, for the star's build
         self.assertEqual([c.label.split()[0] for c in count], [str(n) for n in range(10, 0, -1)])
         self.assertTrue(all(c.cnf is None for c in count[-3:]), "3-2-1 stand still")
 
@@ -90,7 +147,7 @@ class CountdownTest(unittest.TestCase):
 
     def test_only_cool_colours_before_midnight(self):
         for cue in self.cues:
-            if cue.at >= 0:
+            if cue.at >= -nye_countdown.DRAWING_APPEARS:     # the rainbow star, which appears at zero
                 break
             self.assertIsNone(cue.effect, f"{cue.label}: built-ins come in their own colours")
             if cue.kind == show.FRAME:
@@ -103,18 +160,21 @@ class CountdownTest(unittest.TestCase):
                 self.assertIn(scene.channels.get("color"), COOL_PROGRAM, cue.label)
                 onset += scene.seconds
 
-    def test_one_white_pickup_then_full_colour_on_the_kick(self):
+    def test_tiny_white_star_builds_into_24_rainbow_beams(self):
         from shows import motion as m
-        hit = self.at(-.1)[0]
-        scenes = self.scenes[id(hit)]
-        order = scenes[1:] + scenes[:1]
-        self.assertEqual([(s.group, s.picture) for s in order],
-                         [("arcs", m.SUN), ("arcs", m.PETALS), ("arcs", m.SWIRL)])
-        self.assertEqual([s.channels["color"] for s in order], [m.WHITE, m.OWN, m.OWN])
-        self.assertEqual(hit.at + order[0].values()[-1] / 10, 0)
-        self.assertGreaterEqual(order[1].seconds, .7)
-        self.assertTrue(all(s.channels["rotate"] >= 240 for s in order[1:]))
-        self.assertGreater(sum(s.seconds for s in order), eagle_rock.BAR + 1)
+        star = self.at(-nye_countdown.DRAWING_APPEARS)[0]
+        tiny = self.cues[self.cues.index(star) - 1]
+        grow = self.scenes[id(tiny)][1:]
+        self.assertTrue(all(s.channels["color"] == m.WHITE for s in grow))
+        sizes = [s.channels["size"] for s in grow]
+        self.assertEqual(sizes, sorted(sizes, reverse=True))        # 0 is full size: it only ever grows
+        self.assertGreater(min(sizes), 100)                         # and stays small, to leave the star its size
+        tips = [p for p in star.points if p[2]]
+        angles = {round(math.degrees(math.atan2(y, x))) % 360 for x, y, *_ in star.points}
+        self.assertEqual(len(angles), 24)
+        self.assertEqual(len({p[2] for p in tips}), 6)
+        self.assertGreater(max(math.hypot(x, y) for x, y, *_ in star.points), 300)
+        self.assertGreaterEqual(star.cnf[6], 200)                   # spinning fast
         for bar in (1, 2, 3):
             self.assertTrue(show.is_program(self.at(bar * eagle_rock.BAR)[0]))
 
@@ -154,7 +214,7 @@ class CountdownTest(unittest.TestCase):
         short_encore = {"FOR SAFARI COSTUME EFFORTS", "BIG THANKS TO"} <= labels
         # Count the remaining beat-grid phrases separately from the live snare roll
         # and the two stationary chip reminder cards.
-        self.assertGreaterEqual(len(lists), 17 if short_encore else 19)
+        self.assertGreaterEqual(len(lists), 13 if short_encore else 15)
         self.assertEqual(sum(c.label.startswith("Encore ·") and show.is_program(c) for c in self.cues),
                          2 if short_encore else 4)
         for scenes in lists:
@@ -163,15 +223,15 @@ class CountdownTest(unittest.TestCase):
 
     def test_knot_detail_to_3d_on_fourth_drop(self):
         hit = 181.19 - eagle_rock.DROP
-        sequence = [self.at(hit + bar * eagle_rock.BAR)[0] for bar in range(-5, 6)]
-        details, black, orbit, exit_cue = sequence[:4], sequence[4], sequence[5:10], sequence[10]
+        sequence = [self.at(hit + bar * eagle_rock.BAR)[0] for bar in range(-5, 4)]
+        details, black, orbit, exit_cue = sequence[:4], sequence[4], sequence[5:8], sequence[8]
         self.assertTrue(all(c.label.startswith("A-Knot detail ·") for c in details))
         self.assertEqual(black.kind, show.BLACKOUT)
         self.assertTrue(all(c.label.startswith("A-Knot 3D ·") for c in orbit))
         self.assertTrue(show.is_program(exit_cue))
         # Geometric steps must still be distinct with all the colour stripped off.
         poses = details + orbit
-        self.assertEqual(len({tuple((x, y) for x, y, *_ in c.points) for c in poses}), 9)
+        self.assertEqual(len({tuple((x, y) for x, y, *_ in c.points) for c in poses}), 7)
         self.assertTrue(all(c.kind == show.FRAME and c.points for c in poses))
         self.assertTrue(any(c.cnf and c.cnf[11] for c in orbit))
         self.assertGreaterEqual(len({p[2] for c in poses for p in c.points if p[2]}), 6)
@@ -185,11 +245,11 @@ class CountdownTest(unittest.TestCase):
         self.assertGreaterEqual(len(haze), 6)  # the outdoor fireworks get a full blackout
         self.assertTrue(any(c.at < -30 for c in haze))
         self.assertEqual(self.at(207.55 - eagle_rock.DROP)[0].label, "Haze · spinning sheet")
-        self.assertTrue(all(len(c.points) <= 90 for c in haze))
+        self.assertTrue(all(len(c.points or []) <= 90 for c in haze))
         fireworks = [c for c in self.cues if "Fireworks" in c.label]
         self.assertGreaterEqual(sum(0 < c.at < 25 for c in fireworks), 4)
         self.assertFalse(any(45 < c.at < 120 for c in fireworks))
-        self.assertGreaterEqual(sum(120 < c.at < 175 for c in fireworks), 6)
+        self.assertGreaterEqual(sum(120 < c.at < 175 for c in fireworks), 5)
         self.assertGreaterEqual(sum("A-Knot" in c.label and "2027" in c.label for c in self.cues), 4)
         for face in (signage.chip_front(), signage.chip_back()):
             self.assertTrue(any(c.at > 0 and c.points == face for c in self.cues))
@@ -199,12 +259,12 @@ class CountdownTest(unittest.TestCase):
             if "TO BE" in cue.label.upper():
                 self.assertEqual(cue.label, "the PLACE TO BE is")
 
-    def test_chained_lists_skip_the_mode_switch(self):
-        for prev, cue in zip(self.cues, self.cues[1:]):
-            if show.is_program(cue):
-                direct = (-.1, eagle_rock.RETURNS[1] - eagle_rock.DROP, 200.51 - eagle_rock.DROP)
-                self.assertEqual(len(cue.commands), 1 if show.is_program(prev) or cue.at in direct else 2, cue.label)
-                self.assertEqual(len(show.standalone(cue)), 2)
+    def test_lists_are_sent_without_the_mode_switch(self):
+        """With the switch after it, a list came up 0.4-0.5 s before its beat. The host keeps the encore as it was."""
+        lists = [c for c in self.cues if show.is_program(c)]
+        self.assertEqual([c.label for c in lists if len(c.commands) != 1], ["Encore · pinwheel"])
+        for cue in lists:
+            self.assertEqual(len(show.standalone(cue)), 2)
 
     def test_never_a_parked_dot(self):
         for cue in self.cues:
@@ -221,7 +281,7 @@ class CountdownTest(unittest.TestCase):
 
     def test_live_vocal_cues_and_simple_credits(self):
         labels = [c.label for c in self.cues]
-        for title in ("WOOOO", "MEOW", "BROUGHT TO YOU BY", "Claude", "ChatGPT Astra"):
+        for title in ("WOOOO", "MEOW", "THIS LASER SHOW WAS", "BROUGHT TO YOU BY", "Claude", "& chatjippity"):
             self.assertIn(title, labels)
         i = labels.index("CAN I GET A HOH YEAHH??")
         self.assertAlmostEqual(self.cues[i].at + eagle_rock.DROP, 160.63)
@@ -258,8 +318,8 @@ class CountdownTest(unittest.TestCase):
     def test_fireworks_interlude_and_recall(self):
         cues = [c for c in self.cues if 40 < c.at < 102]
         labels = [c.label for c in cues]
-        words = ["DANCE!", "(okay lasers are taking a break)", "GO WATCH FIREWORKS",
-                 "BEHIND YOU!", "ok back here", "ITS 2027,", "TIME TO GO TO THE GYM",
+        words = ["DANCE!", "(okay lasers are taking a break)", "GO WATCH the FIREWORKS",
+                 "BEHIND YOU!", "be back soon", "ok back here", "ITS 2027,", "TIME TO HIT THE GYM",
                  "YEAH BOI", "CAN I GET A HOH YEAHH??"]
         self.assertEqual([label for label in labels if label in words], words)
         for label in words[:-1]:
@@ -270,18 +330,22 @@ class CountdownTest(unittest.TestCase):
         self.assertIsNone(cues[i-2].cnf)
         self.assertEqual(cues[i-2].points, nye_countdown._laser_break())
         self.assertFalse({"GO WATCH THEM FOR A SEC", "GO HUG YOUR MATES", "IT'S THE NEW YEAR!"} & set(labels))
-        dark, recall, hit = cues[i+1:i+4]
+        soon, dark, recall, hit = cues[i+1:i+5]
+        self.assertAlmostEqual(soon.at, 57.52)
+        self.assertIsNone(soon.cnf)
+        self.assertLess(max(abs(p[1]) for p in soon.points), 50)     # tiny
         self.assertEqual(dark.kind, show.BLACKOUT)
-        self.assertAlmostEqual(dark.at, 57.52)
+        self.assertAlmostEqual(dark.at, 57.52 + 2 * eagle_rock.BAR)
         self.assertEqual(recall.label, "ok back here")
         self.assertIsNone(recall.cnf)
         self.assertAlmostEqual(hit.at - recall.at, 2.2)
         self.assertAlmostEqual(hit.at - recall.send_start, 3, delta=.05)
-        self.assertAlmostEqual(recall.send_start - dark.at, 17.07)
+        self.assertAlmostEqual(recall.send_start - dark.at, 14.31, places=2)
         setup = labels.index("ITS 2027,")
-        visuals = cues[i+3:setup]
-        self.assertEqual(len(visuals), 4)
-        for bar, cue in enumerate(visuals):
+        visuals = cues[i+4:setup]
+        # The sunburst, one violet sheet held for two bars in the fresh haze, then the bloom.
+        self.assertEqual(len(visuals), 3)
+        for bar, cue in zip((0, 1, 3), visuals):
             self.assertTrue(show.is_program(cue))
             self.assertAlmostEqual(cue.at, 77.59 + bar * eagle_rock.BAR)
         self.assertAlmostEqual(cues[setup].at, 84.19)
@@ -290,7 +354,7 @@ class CountdownTest(unittest.TestCase):
         from shows import motion as m
         scenes = self.scenes[id(hit)]
         self.assertEqual((scenes[1].picture, scenes[1].channels["color"]), (m.SUN, m.WHITE))
-        self.assertEqual(sum(s.channels["color"] == m.WHITE for s in scenes), 1)
+        self.assertEqual(sum(s.channels["color"] == m.WHITE for s in scenes[1:]), 1)
         self.assertEqual(labels[labels.index("YEAH BOI")+1:-1],
                          ["Eyes front: hexagon tunnel", "The room falls away"])
         self.assertGreaterEqual(cues[-2].send_start - cues[-3].at, 5)
@@ -318,7 +382,8 @@ class CountdownTest(unittest.TestCase):
         for tick, following in zip(ticks, self.cues[i + 1:i + 5]):
             self.assertIsNone(tick.cnf)
             self.assertGreaterEqual(following.send_start - tick.at, .45)
-            self.assertEqual(tick.points, nye_countdown.marker(tick.label))
+            self.assertEqual(tick.points, nye_countdown.minute_marker(1) if tick.at == -60
+                             else nye_countdown.marker(tick.label))
         self.assertEqual(self.cues[i + 4].label, "Vocal chop · first cut")
         self.assertAlmostEqual(self.cues[i + 5].at + eagle_rock.DROP, 4.20)
 
@@ -343,9 +408,9 @@ class CountdownTest(unittest.TestCase):
 
     def test_small_print_follows_ai_and_finishes_before_the_encore(self):
         labels = [c.label for c in self.cues]
-        start = labels.index("ChatGPT Astra") + 1
+        start = labels.index("& chatjippity") + 1
         credit = self.cues[start - 1]
-        self.assertEqual(credit.points, nye_countdown._astra_credit())
+        self.assertEqual(credit.points, nye_countdown._chatgpt_credit())
         self.assertLessEqual(len(credit.points), art.DRAW_POINT_BUDGET)
         self.assertGreaterEqual(self.cues[start].send_start - credit.at, 2)
         self.assertEqual(" ".join(labels[start:start + 2]), "(strongly prompted & many tokens spent...)")
@@ -385,20 +450,34 @@ class CountdownTest(unittest.TestCase):
         self.assertEqual(labels[wide - 1], "Calendar countdown")
         left, right, rebound, roll, shout = self.cues[jump-5:jump]
         self.assertEqual([round(c.at + eagle_rock.DROP, 2) for c in (left, right, rebound, roll, shout)],
-                         [197.75, 198.78, 199.79, 200.51, 203.01])
+                         [197.75, 198.78, 199.79, 200.51, 202.13])   # shows as the shout starts, 202.33
         self.assertEqual(shout.label, "WOOOO")
         self.assertNotEqual(left.points, right.points)
         self.assertTrue(rebound.cnf[5])
         scenes = self.scenes[id(roll)]
-        self.assertEqual(len(scenes), 12)
+        self.assertEqual(len(scenes), 8)
         self.assertTrue(all(s.group == "arcs" and s.channels["color"] != choreo.WHITE for s in scenes))
-        self.assertGreater(shout.send_start - roll.at, sum(s.seconds for s in scenes[1:]))
+        self.assertGreater(shout.send_start - roll.at, sum(s.seconds for s in scenes[:-1]))
         self.assertNotEqual(self.cues[wide].points, self.cues[jump].points)
         for i in (wide, jump):
             cue = self.cues[i]
             self.assertGreaterEqual(self.cues[i + 1].send_start - cue.at, 1)
             self.assertLessEqual(len(cue.points), art.DRAW_POINT_BUDGET)
             self.assertGreaterEqual(len({p[2] for p in cue.points} - {0}), 4)
+
+    def test_a_frog_sits_beside_the_second_name(self):
+        guests = (("TAYLOR 🐍", "ROBIN 🐸"), ("SAM", "IVY"), "LOUISE")
+        with mock.patch.object(settings, "NYE_THANKS", guests):
+            score = show.build(nye_countdown.cues())
+        i = next(i for i, c in enumerate(score) if c.label == "TAYLOR & ROBIN")
+        cue = score[i]
+        self.assertLessEqual(len(cue.points), art.DRAW_POINT_BUDGET)
+        self.assertLessEqual(art.frame_bounds(cue.points), art.PROJECTOR_LIMIT)
+        self.assertGreaterEqual(cue.send_start - score[i - 1].at, 2)
+        self.assertGreaterEqual(score[i + 1].send_start - cue.at, 1.9)
+        green = [(x, y) for x, y, c, _ in cue.points if c == art.COLORS["green"]]
+        self.assertTrue(any(y > 0 for _, y in green) and any(y < 0 for _, y in green))     # one per line
+        self.assertGreater(min(x for x, _ in green), max(x for x, _, c, _ in cue.points if c == art.COLORS["cyan"]))
 
     def test_prep_snake_is_drawn_beside_the_first_name_only(self):
         guests = (("TAYLOR 🐍", "ROBIN"), ("SAM", "IVY"), "LOUISE")
@@ -461,7 +540,7 @@ class CountdownTest(unittest.TestCase):
             score = show.build(nye_countdown.cues())
         i = next(i for i, c in enumerate(score) if c.label == guests[-1])
         self.assertEqual(score[i - 1].label, "BIG THANKS TO")
-        self.assertEqual(score[i + 1].label, "FOR FUNDING THE PARTY")
+        self.assertEqual(score[i + 1].label, "FOR FUNDING DA PARTY")
         self.assertEqual(score[i + 2].label, "Fireworks · skyline reprise")
         self.assertEqual({c for _, y, c, _ in score[i].points if y > -110 and c}, {art.COLORS["blue"]})
         self.assertEqual({c for _, y, c, _ in score[i].points if y < -110 and c}, {art.COLORS["white"]})
@@ -482,7 +561,7 @@ class CountdownTest(unittest.TestCase):
                                  ["AND ALL OF YOU", "FOR SAFARI COSTUME EFFORTS", "Safari · lion and paw prints"])
                 if names == guests:
                     self.assertEqual([c.label for c in score[-10:-6]],
-                                     ["AND LOUISE · heart", "BIG THANKS TO", guests[-1], "FOR FUNDING THE PARTY"])
+                                     ["AND LOUISE · heart", "BIG THANKS TO", guests[-1], "FOR FUNDING DA PARTY"])
                     self.assertNotIn("Fireworks · heart burst", [c.label for c in score])
                     for card, following in zip(score[-10:-6], score[-9:-5]):
                         minimum = 3 if card.label == guests[-1] else 2

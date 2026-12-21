@@ -127,7 +127,12 @@ People notice a countdown that's two seconds out, so timing is designed backward
 - Keep the digits short. After 30, 29, 28 return to the effects. Only the last ten count all the way down.
   Preserve the first kick for a spinning colour wheel and one accent. Check the first visible light,
   the second-slot start and the motion through the following bars. The wall test showed that sending
-  a list can start it even over a drawn digit. For midnight, finish the list 100 ms before zero. Let its white pickup run for one firmware tick so the first colour arrives on the kick.
+  a list can start it even over a drawn digit. The host's midnight: a tiny white star grows out of
+  the held 1, a blink of black, then 24 rainbow beams spinning through the middle on the kick. The beams are a
+  drawing, so they land 0.2 s early and the white star covers their upload.
+  Put a shouted word on the start of the shout (measure it in the recording), not on the next beat.
+  A new animation added earlier in the score can change which step a later list opens on (see `lightelf-laser`).
+  Neither the simulator nor the log shows this, so film the wall after adding one.
   Never use a later mode switch to hide an early upload. Check camera frames alongside send times.
 - The real night uses the fixed local event midnight in `shows/night.py`. Its rehearsal and production
   plans share `shows/nye_countdown.py`. Standalone `tools.countdown` defaults to the next midnight and

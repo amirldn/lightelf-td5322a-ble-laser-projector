@@ -25,7 +25,7 @@ practice that no page we read documents.
    The countdown itself is blue, cyan, white and violet until 00:00:01.
 5. **One big reveal, designed first.** Anyma's Sphere show was built around a slow wall that opens.
    [Cool Hunting](https://coolhunting.com/culture/interview-alexander-wessely-on-the-end-of-genesys)
-   → Ours is the ring: it closes for ten minutes, the room goes dark, and at zero it bursts outward.
+   → Ours is the ring: it closes a step a minute, shuts at 28, drains away with the bass, and bursts outward one bar after midnight.
 6. **Motif and reprise.** Sydney's golden waterfall returns every year; Henke recombines a handful of shapes.
    [Sydney NYE](https://en.wikipedia.org/wiki/Sydney_New_Year%27s_Eve) *(reprise as a rule: unsourced)*
    → Ring, horizon line, A-Knot, lightning and "2026 → 2027" each appear early and come back changed.
@@ -42,7 +42,7 @@ practice that no page we read documents.
    → Frames stay far under the 160-point budget (haze looks 6–40 points). Fewer points = brighter, steadier.
 9. **Abstraction → numbers → words.** *Lumière* moves from shapes to digits to text.
    [Ableton](https://ableton.com/en/blog/robert-henke-lumiere-lasers-interview)
-   → The run-in is pure geometry; the clock and digits arrive in the last three minutes; words only at midnight.
+   → The run-in is mostly geometry with one minute marker per chapter; seconds arrive only in the last minute.
 10. **One colour, held still, can be the whole piece.** Chris Levine's *Higher Power* is a single green beam that
     is either a line or a ring. [Designboom](https://www.designboom.com/art/light-chris-levine-beams-higher-power-installation-venice-biennale/)
     → The Gathering opens on one blue line for twenty seconds. Calm scenes use one colour and one motion.
@@ -79,7 +79,7 @@ practice that no page we read documents.
     → "10:00" and "5:00" markers; the party title opens the last three minutes; the ring closes step by step.
 18. **Midnight is a stacked hit.** At zero the numerals light, confetti drops and fireworks start together, then
     familiar music. (Same source.)
-    → Half a second of black → a spinning rainbow wheel → one white accent → a spiral → HAPPY NEW YEAR → fireworks and 2027, inside 20 s.
+    → A held 1 → a tiny white star grows out of it → a blink of black → 24 rainbow beams on the kick → the ring bursts outwards → a spiral → HAPPY NEW YEAR → fireworks and 2027, inside 20 s.
 19. **Seed the evening.** Sydney runs a 9 pm show and timed light segments before the midnight show.
     (Sydney NYE.) → Hours-to-go anchors, plus short "ring" stings on the hour that preview the motif.
 20. **Fireworks grammar: opening, body, false finale, grand finale**, in single-colour sections with pauses, the

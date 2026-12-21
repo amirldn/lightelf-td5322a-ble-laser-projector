@@ -87,7 +87,7 @@ def _pose(paths, angles, crop, faces, sides):
 
 
 def poses():
-    """Return nine (label, points, motion) shots, one frame per musical step."""
+    """Return seven (label, points, motion) shots, one frame per musical step."""
     from shows import brand
 
     # At 28 points the SVG retains all three closed contours and their corners.
@@ -109,6 +109,4 @@ def poses():
         shot("Reveal", (-21, 18, 0), None, "white cyan yellow", "purple blue red"),
         shot("Swing left", (-45, -9, 13), None, "yellow white purple", "red cyan blue", 36),
         shot("Twist", (-6, -35, 22), None, "green cyan white", "cyan blue purple", 66),
-        shot("Swing right", (40, -16, 9), None, "cyan purple yellow", "blue red green"),
-        shot("Lock", (16, 14, 0), None, "white white white", "cyan purple yellow"),
     ]

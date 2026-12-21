@@ -108,3 +108,9 @@ Check in this order and say what you measured:
 6. Strobes at a third of a beat against straight 16th hi-hats can feel "faster" even when bars line up.
 
 If everything measures in sync, ask the user for a note at the exact moment instead of changing things blindly.
+
+## What the video can't show
+
+The renderer always opens a scene list on its second step and shows every card. The projector doesn't always (see
+`lightelf-laser`). After a wall run, record it (`tools.webcam --record`), line the video up with `logs/night-*.log`, and
+make a frame sheet around each cue: a cue logged on time can still be missing from the wall.

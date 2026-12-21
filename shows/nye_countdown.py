@@ -1,14 +1,14 @@
 """NYE 2026 → 2027. Eagle Rock.
 
-23:50  A waterline becomes a skyline. Turn the skyline into a sundial,
+23:50  A ring starts to close, one step a minute. A waterline becomes a skyline. Turn the skyline into a sundial,
        a pendulum, then an hourglass. One minute marker per chapter.
 23:55  The clock ticks at 120 BPM. Sheets multiply into a woven tunnel.
 23:57  Goodbye 2026. The clock hand turns into the party seal as the DJ fades.
-23:59  Thirty, twenty-nine, twenty-eight inside a blue wheel. Three still
+23:59  The ring closes at twenty-eight and drains away with the bass. Three still
        digits, a dark beat, then one white sunburst just before zero.
-00:00  A spinning rainbow wheel on the kick. The wheel curls into
+00:00  A spinning rainbow wheel on the kick. The ring bursts outwards into
        a vortex and flings its colours out into the first fireworks.
-T+46s  Point out the real fireworks and let the wall go dark. Call everyone
+T+48s  Point out the real fireworks and let the wall go dark. Call everyone
        back in lowercase before the white sunburst on the drop.
 
 All times are landing times relative to midnight. The score runs even if
@@ -17,13 +17,14 @@ Spotify is unavailable. Only the projector animates between transmissions.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import sys
 from pathlib import Path
 
 from lightelf import art
 from lightelf.program import Scene
-from lightelf.show import Cue, blackout, chain, frame, program
+from lightelf.show import Cue, blackout, chain, frame, is_program, program
 from shows import eagle_rock as track, settings
 from shows.settings import LOGO_MARK, PARTY_NAME
 
@@ -182,9 +183,13 @@ def end_card():
 # --- the show ------------------------------------------------------------------
 
 def cues() -> list[Cue]:
-    """The show, in order. A Program list that follows another is sent without its mode switch (show.chain), so
-    the beat-locked lists can follow each other closely and each starts the moment it lands."""
+    """The show, in order. A Program list starts when it lands, even over a drawing. The mode switch after it only
+    made the send longer, so the look came up 0.4-0.5 s early (filmed 2026-12-21). Send every list alone. The runner
+    adds the switch to the first list after a connection. The host likes the encore as it is, so it keeps its timing."""
     out = chain(_cues())
+    for cue in out:
+        if is_program(cue) and not cue.label.startswith("Encore"):
+            cue.commands = cue.commands[:1]
     wrong = [c.label for c in out if c.effect]
     if wrong:
         raise ValueError(f"countdown cannot use firmware family effects (title-card flash): {wrong}")
@@ -322,17 +327,63 @@ def _hype(start: float) -> list[Cue]:
 
 
 def _on_downbeat(at: float, label: str, steps: list[Scene]) -> Cue:
-    """A new list starts on slot two as soon as it arrives, even over a blank drawing."""
-    hit = program(at, label, steps[-1:] + steps[:-1])
+    """A new list plays as soon as it arrives, even over a drawing. The projector doesn't reset its step
+    timer: slot one stays up until its own length has passed since the previous step began, then slot two plays. So
+    never put a long hold in slot one: lead with one firmware tick of the opening look, and the list opens on it."""
+    lead = [dataclasses.replace(steps[0], seconds=.1)] if len(steps) > 1 else []
+    hit = program(at, label, lead + steps)
     # Time the list itself to the downbeat. A trailing mode switch starts it early.
     hit.commands = hit.commands[:1]
     return hit
 
 
+def _ring(size: int, seconds: float, color: int) -> Scene:
+    from shows import motion as m
+    return Scene("arcs", m.RING, seconds, {"color": color, "size": size})
+
+
+def _drain() -> Cue:
+    """A cone narrows to one thread as the bass leaves the recording (it is gone by T-21.75)."""
+    from shows import motion as m
+    sizes = (0, 0, 6, 12, 20, 30, 42, 56, 72, 90, 110, 130, 150, 170, 188, 204, 216, 226)
+    tenths = (3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 255)
+    return _on_downbeat(34.65 - track.DROP, "Haze · the light drains with the bass",
+                        [_ring(s, n / 10, m.BLUE if s < 90 else m.WHITE) for s, n in zip(sizes, tenths)])
+
+
+def _ring_bursts() -> Cue:
+    """The ring that took ten minutes to close rushes outwards, then opens into the spiral."""
+    from shows import motion as m
+    return _on_downbeat(track.BAR, "The ring bursts open", [
+        *[_ring(size, .1, color) for color in (m.RED, m.GREEN) for size in (190, 150, 110, 74, 40, 14)],
+        Scene("arcs", m.SWIRL, 25.5, {"color": m.OWN, "rotate": 184})])
+
+
+def _blade(at: float, label: str, color: int) -> Cue:
+    """One sheet of light, turning slowly. In haze it is the whole room."""
+    from shows import motion as m
+    return _on_downbeat(at, label, [Scene("lines", m.LINE, 25.5, {"color": color, "rotate": 134})])
+
+
+# A finished drawing goes dark, then shows whole this long after it lands (12 cards filmed twice, 0.20-0.27 s).
+DRAWING_APPEARS = .2
+
+
+def rainbow_star(reach: float = 320):
+    """Twenty-four beams through the middle: twelve diameters, so it uploads in 0.26 s."""
+    colors = ("red", "yellow", "green", "cyan", "blue", "purple")
+    out = []
+    for i in range(12):
+        x, y = reach * math.cos(math.pi * i / 12), reach * math.sin(math.pi * i / 12)
+        out += pts([[[-x, -y], [x, y]]], colors[i % 6], steps=2)
+    return out
+
+
 def _count() -> list[Cue]:
     """10..4: every digit stands in a gate of beams rising from the bottom corners. The gate gains a beam every
     two seconds and trembles a little harder every second (one motion, rising). 3-2-1: the beams are gone and
-    nothing moves. The white pickup ends exactly as the wheel hits the kick."""
+    nothing moves. A tiny white star grows out of the 1, cuts to black, and opens as 24 rainbow beams on the kick.
+    Digits land early so that they appear on the second; 2 and 1 a little more, to leave the star its build."""
     from shows import motion as m, reel
     out = []
     for i, n in enumerate(range(10, 3, -1)):
@@ -340,25 +391,32 @@ def _count() -> list[Cue]:
         tremor = (0, 60, 90, 120, 150, 185, 220)[i]
         points = art.combine(digit(str(n), ("white", "cyan")[i % 2], height=220 if n == 10 else 300),
                              reel.gate(beams, "purple" if n == 4 else "blue"), budget=DIGIT_BUDGET + 16)
-        out.append(frame(-n, f"{n} in a gate of {2 * beams} beams" + (", still" if not tremor else f", trembling ({tremor})"),
+        out.append(frame(-n - DRAWING_APPEARS, f"{n} in a gate of {2 * beams} beams" + (", still" if not tremor else f", trembling ({tremor})"),
                          points, {11: tremor} if tremor else None))
 
-    # One list keeps the change to colour on the projector clock. Its first
-    # playable slot is white for one firmware tick. No second send at zero.
-    pickup = Scene("arcs", m.SUN, .1, {"color": m.WHITE, "rotate": 190})
-    hit = _on_downbeat(-pickup.seconds, "MIDNIGHT · white burst into spinning colour wheel", [
-        pickup,
-        Scene("arcs", m.PETALS, .7, {"color": m.OWN, "rotate": 245}),
-        # Keep spinning through a late next bar without repeating the accent.
-        Scene("arcs", m.SWIRL, 25.5, {"color": m.OWN, "rotate": 250}),
-    ])
+    # The star is a drawing, and the projector hides an upload while its own animation runs. So the white star
+    # grows over the upload, the wall blinks black as the drawing lands, and all 24 beams appear at zero.
+    grow = [Scene("lines", m.STAR8, .1, {"color": m.WHITE, "rotate": 225, "size": size})
+            for size in (222, 210, 195, 178, 158)]
+    grow.append(dataclasses.replace(grow[-1], seconds=25.5))
     return out + [
-        frame(-3, "3 alone, still", digit("3", "cyan", font="Roman Duplex", height=200)),
-        frame(-2, "2 still, bigger", digit("2", "white", font="Roman Duplex", height=280)),
-        frame(-1, "1 still, huge", digit("1", "white", font="Roman Duplex", height=340)),
-        blackout(-.56, "BLACK: before the wheel"),
-        hit,
+        frame(-3.25, "3 alone, still", digit("3", "cyan", font="Roman Duplex", height=200)),
+        frame(-2.35, "2 still, bigger", digit("2", "white", font="Roman Duplex", height=280)),
+        frame(-1.45, "1 still, huge", digit("1", "white", font="Roman Duplex", height=340)),
+        _on_downbeat(-.84, "A tiny white star grows out of the 1", grow),
+        frame(-DRAWING_APPEARS, "MIDNIGHT · 24 rainbow beams", rainbow_star(), {6: 225}),
     ]
+
+
+def ring_arc(degrees: float, radius: float):
+    """The countdown ring, drawn clockwise from the top. It stays open until 28."""
+    return pts([art.circle(radius, segments=max(3, round(26 * degrees / 360)), start_deg=90, sweep_deg=-degrees)], "blue")
+
+
+def minute_marker(minute: int):
+    """The time inside the ring, one step nearer to closing every minute."""
+    small = [[round(x * .8), round(y * .8), *rest] for x, y, *rest in marker(f"{minute}:00")]
+    return art.combine(small, ring_arc(round(360 * (11 - minute) / 11.5), 325))
 
 
 def marker(text: str):
@@ -424,7 +482,7 @@ def _gathering() -> list[Cue]:
     for minute, (name, picture) in zip(range(10, 5, -1), chapters):
         at = -60 * minute
         air = ambience_haze.SET_PIECES["air_" + name][0]
-        out.append(frame(at, f"{minute}:00", marker(f"{minute}:00")))
+        out.append(frame(at, f"{minute}:00", minute_marker(minute)))
         if minute == 10:
             out.extend(epilepsy_warning(at + 2.5))
         out.extend([
@@ -437,12 +495,12 @@ def _gathering() -> list[Cue]:
         ])
 
     return out + [
-        frame(-300, "5:00", marker("5:00")),
+        frame(-300, "5:00", minute_marker(5)),
         program(-294, "The clock starts ticking", _tint(choreo.scenes("seconds_ring"), choreo.WHITE)),
         program(-284, "One sheet turns on the beat", reel.one_beam()),
         *[program(-278 + reel.PHRASE * i, f"The beam multiplies: {label}", scenes)
           for i, (label, scenes) in enumerate(reel.multiply()[1:])],
-        frame(-240, "4:00", marker("4:00")),
+        frame(-240, "4:00", minute_marker(4)),
         *_study(-236, -212, ambience_haze.SET_PIECES["air_loom"][0]()),
         program(-212, "The loom starts weaving", reel.weave()),
         frame(-204, "A-Knot · inside the lattice", brand.knot_framed(4), {7: 155}),
@@ -450,17 +508,17 @@ def _gathering() -> list[Cue]:
         program(-196, "Through the gate", reel.gate_rush()),
         program(-188, "Tunnel flight", reel.tunnel()),
 
-        frame(-180, "3:00", marker("3:00")),
+        frame(-180, "3:00", minute_marker(3)),
         frame(-176, "Clock over the rooftops", art.combine(
             art.shift(titles.title_rooftops()[0].points, dy=-172, scale=.65),
             art.shift(clock_face(), dy=143, scale=.63))),
         frame(-168, "2026 in ice", brand.year_lockup("2026", "ice"), {8: 155}),
         frame(-160, "GOODBYE marquee", brand.gradient(words("GOODBYE", "white", 150), "ice"), {9: 150}),
-        *_study(-152, -128, ambience_haze.SET_PIECES["air_iris"][0]()),
+        *_ceiling(),
         program(-128, "The clock strikes", reel.star_pump()),
         frame(-124, "A-Knot · clock face", brand.knot_target()),
 
-        frame(-120, "2:00", marker("2:00")),
+        frame(-120, "2:00", minute_marker(2)),
         *epilepsy_warning(-117.5),
         frame(-109, "Chip · A-Knot inside the clock", _chip_clock(), {6: 135}),
         frame(-106, "Clock at 11:59", clock_face()),
@@ -474,9 +532,20 @@ def _gathering() -> list[Cue]:
         blackout(-77, "The playlist fades"),
         *_invitation(),
         blackout(-63, "Pause before the last minute"),
-        frame(-60, "1:00", marker("1:00")),
+        frame(-60, "1:00", minute_marker(1)),
         *[frame(-n, f"0:{n}", marker(f"0:{n}")) for n in (59, 58, 57)],
     ]
+
+
+def _ceiling():
+    """One flat sheet presses lower at shrinking intervals, lifts once, then drops further.
+    The host confirmed this stays well above head height. Check it again if the projector moves."""
+    at, out = -152.0, []
+    for y, hold, color in ((310, 6, "blue"), (260, 5, "blue"), (210, 4, "blue"), (165, 3, "cyan"),
+                           (310, 2.5, "blue"), (120, 3.5, "white")):
+        out.append(frame(at, f"Haze · the ceiling at {y}", pts([[(-330, y), (330, y)]], color, steps=6)))
+        at += hold
+    return out
 
 
 def _invitation():
@@ -517,14 +586,6 @@ def _message(at, *lines, small=False):
     return frame(at, " ".join(line for line, _ in lines), art.combine(*parts))
 
 
-def blossom():
-    """Single-colour contour of the ChatGPT app mark. Keep the SVG private like the press-kit spark."""
-    path = PRIVATE_LOGOS / "chatgpt" / "blossom.svg"
-    if path.is_file():
-        return art.svg_points(str(path), C["white"], size=520, steps=2, budget=135)
-    return words("ChatGPT", "white", 145)
-
-
 def _chip_reminder():
     """Keep the words still. Echo the spinner's rim, palm crown and three gold corners."""
     rim = pts([art.circle(105, segments=12),
@@ -545,29 +606,26 @@ def _chip_reminder():
     ]
 
 
-def _astra_credit():
-    """A ringed planet above the two-line credit, with a gap behind the planet."""
-    planet = pts([art.circle(72, cy=209, segments=16)], "cyan")
-    ring = [[x, 209 + .25 * x + y] for x, y in
-            [(-68, 23), (-109, 17), (-136, 7), (-140, 0), (-123, -13), (-72, -25),
-             (0, -29), (72, -25), (123, -13), (140, 0), (136, 7), (109, 17), (68, 23)]]
-    stars = [[(x - r, y), (x + r, y)] for x, y, r in [(-229, 235, 24), (232, 160, 18)]]
-    stars += [[(-229, 200), (-229, 270)], [(232, 134), (232, 186)]]
-    return art.combine(planet, pts([ring], "purple"), pts(stars, "yellow"),
-                       fine_words("ChatGPT", "white", 118, "Futural", 72, y=5),
-                       fine_words("Astra", "cyan", 144, "Futural", 50, y=-183))
+def _chatgpt_credit():
+    """The app mark and its name on one card. Keep the SVG private like the press-kit spark."""
+    path = PRIVATE_LOGOS / "chatgpt" / "blossom.svg"
+    if not path.is_file():
+        return words("& chatjippity", "white", 120)
+    return art.combine(art.svg_points(str(path), C["white"], size=350, y=95, steps=2, budget=72),
+                       fine_words("& chatjippity", "white", 84, "Futural", 86, y=-195))
 
 
 def _credits() -> list[Cue]:
     # File seconds. Leave the stripped-back drums to the small print.
     d = track.DROP
     return [
-        frame(235.75 - d, "THIS LASER SHOW", two_lines("THIS LASER", "SHOW", "white", "white")),
-        frame(238.5 - d, "BROUGHT TO YOU BY", two_lines("BROUGHT", "TO YOU BY", "white", "white")),
-        frame(241.2 - d, "Claude · SVG spark", official_spark(242)),
-        frame(243.4 - d, "Claude", claude_wordmark()),
-        frame(246.6 - d, "ChatGPT · SVG blossom", blossom()),
-        frame(249.1 - d, "ChatGPT Astra", _astra_credit()),
+        # The logo before this follows an Animation graphic, so it takes 0.75 s to appear after landing.
+        # A frame sent during that change is lost. Leave it well clear.
+        frame(237.13 - d, "THIS LASER SHOW WAS", two_lines("THIS LASER", "SHOW WAS", "white", "white")),
+        frame(239.89 - d, "BROUGHT TO YOU BY", two_lines("BROUGHT", "TO YOU BY", "white", "white")),
+        frame(242.65 - d, "Claude · SVG spark", official_spark(242)),
+        frame(245.4 - d, "Claude", claude_wordmark()),
+        frame(248.6 - d, "& chatjippity", _chatgpt_credit()),
         _message(252.5 - d, ("(strongly", 76), ("prompted", 76), small=True),
         _message(256.7 - d, ("& many tokens", 86), ("spent...)", 74), small=True),
     ]
@@ -628,9 +686,7 @@ def _drum_roll():
             (2, m.SAW_RING, m.CYAN, 192, 0), (2, m.RING, m.BLUE, 210, 64),
             (2, m.SAW_RING, m.VIOLET, 216, 0), (1, m.RING, m.CYAN, 220, 55),
             (2, m.IRIS, m.OWN, 224, 0), (1, m.SAW_RING, m.CYAN, 230, 32),
-            (2, m.IRIS, m.OWN, 235, 0), (1, m.RING, m.VIOLET, 240, 42),
-            (2, m.SUN, m.OWN, 244, 0), (2, m.SWIRL, m.OWN, 248, 26),
-            (2, m.IRIS, m.OWN, 250, 10), (255, m.PETALS, m.OWN, 252, 0),
+            (255, m.PETALS, m.OWN, 252, 0),
         )
     ]
     return _on_downbeat(200.51 - track.DROP, "Drum roll: expanding rims", steps)
@@ -640,8 +696,8 @@ def _gym():
     """A pair of cyan dumbbells on either side of the punchline."""
     weight = pts([[(-57, 0), (57, 0)]] +
                  [[(s * x, -h), (s * x, h)] for s in (-1, 1) for x, h in ((30, 54), (46, 36))], "cyan")
-    return art.combine(fine_words("TIME TO GO", "white", 77, "Futural", 68, y=197),
-                       fine_words("TO THE", "white", 85, "Futural", 42, y=53),
+    return art.combine(fine_words("TIME TO", "white", 85, "Futural", 44, y=197),
+                       fine_words("HIT THE", "white", 85, "Futural", 46, y=53),
                        fine_words("GYM", "yellow", 140, "Futural", 30, y=-150),
                        art.shift(weight, dx=-272, dy=-150), art.shift(weight, dx=272, dy=-150))
 
@@ -662,13 +718,8 @@ def _decks():
     return deck + pts([[(-32, -174), (32, -174)], [(9, -160), (9, -188)]], "yellow")
 
 
-def _prep_credit(at, first, second):
-    if not first.endswith("🐍"):
-        return _message(at, (first, 64), ("& " + second, 96))
-
-    # The stroke font has no emoji. Reserve the right end of the first line
-    # for a coiled green snake with a yellow eye and a forked red tongue.
-    first = first.removesuffix("🐍").rstrip()
+def _snake():
+    """A coiled green snake with a yellow eye and a forked red tongue."""
     snake = pts([
         [(-38, 42), (-27, 65), (-8, 78), (20, 78), (39, 67), (49, 51),
          (46, 37), (30, 30), (0, 30), (-10, 19), (-6, 6), (22, -7),
@@ -678,13 +729,42 @@ def _prep_credit(at, first, second):
          (31, -73), (59, -63), (76, -43), (54, -50), (38, -42)],
     ], "green")
     snake += pts([art.circle(7, cx=15, cy=57, segments=5)], "yellow")
-    snake += pts([[(46, 40), (69, 34), (86, 42)], [(69, 34), (79, 19)]], "red")
-    name = fine_words(first, "white", 100, "Futural", 40)
-    scale = min(1, 238 / max(abs(p[0]) for p in name))
+    return snake + pts([[(46, 40), (69, 34), (86, 42)], [(69, 34), (79, 19)]], "red")
+
+
+def _frog():
+    """A sitting green frog, face on, with yellow eyes and a red smile."""
+    frog = pts([
+        [(-40, -14), (-62, 4), (-64, 24), (-52, 40), (-52, 60), (-38, 72), (-20, 64), (-14, 48),
+         (14, 48), (20, 64), (38, 72), (52, 60), (52, 40), (64, 24), (62, 4), (40, -14), (-40, -14)],
+        [(-40, -14), (-68, -40), (-74, -68), (-32, -68), (-20, -46), (20, -46), (32, -68), (74, -68), (68, -40), (40, -14)],
+    ], "green")
+    frog += pts([art.circle(7, cx=x, cy=54, segments=4) for x in (-34, 34)], "yellow")
+    return frog + pts([[(-36, 18), (-16, 6), (16, 6), (36, 18)]], "red")
+
+
+# The stroke font has no emoji. A name in NYE_THANKS that ends in one of these gets the animal beside it.
+_ANIMALS = {"🐍": _snake, "🐸": _frog}
+
+
+def _prep_credit(at, first, second):
+    first, second = first.strip(), second.strip()
+    animals = [_ANIMALS.get(name[-1:]) for name in (first, second)]
+    first, second = (name[:-1].rstrip() if animal else name for name, animal in zip((first, second), animals))
+    if not any(animals):
+        return _message(at, (first, 64), ("& " + second, 96))
+
+    def line(text, color, height, budget, y, animal):
+        name = fine_words(text, color, height, "Futural", budget, y=0 if animal else y)
+        if not animal:
+            return name
+        # Reserve the right end of the line for the animal.
+        scale = min(1, 238 / max(abs(p[0]) for p in name))
+        return art.shift(name, dx=-94, dy=y, scale=scale) + art.shift(animal(), dx=240, dy=y)
+
     return frame(at, f"{first} & {second}", art.combine(
-        art.shift(name, dx=-94, dy=105, scale=scale),
-        art.shift(snake, dx=240, dy=105),
-        fine_words("& " + second, "cyan", 103, "Futural", 76, y=-100)))
+        line(first, "white", 100, 40, 105, animals[0]),
+        line("& " + second, "cyan", 103, 50 if all(animals) else 76, -100 if not animals[1] else -110, animals[1])))
 
 
 def _dj_credit(at, first, second):
@@ -826,11 +906,11 @@ def _song() -> list[Cue]:
     def pic(t, label, points, motion=None):
         out.append(frame(t - track.DROP, label, points, motion))
 
-    def run(start, label, patterns, a=m.BLUE, b=m.WHITE, *, bars=2, rainbow=False):
+    def run(start, label, patterns, a=m.BLUE, b=m.WHITE, *, bars=2, rainbow=False, first=0):
         # Spread 8 or 16 scene changes across two bars. Reset the firmware's
         # tenth-second clock on each phrase, including after a tempo change.
         for i, pattern in enumerate(patterns):
-            k = i % 3
+            k = (i + first) % 3
             specs = m.rainbow(pattern, k) if rainbow else pattern(a, b, k)
             if bars == 1 and len(specs) == 16:
                 specs = specs[::2]  # 16 firmware tenths would overrun a 1.38 s bar
@@ -841,6 +921,14 @@ def _song() -> list[Cue]:
         scenes = choreo.scenes(name)
         # Hardware starts a new list on scene two. Lead with the launch, never the burst.
         out.append(program(t - track.DROP, f"Fireworks · {name}", scenes[-1:] + scenes[:-1]))
+
+    def shell(t, label, launch, burst):
+        """One firework that opens inside a single bar: a short launch, then nearly a second of burst."""
+        steps = [Scene("arcs", m.SPARK, .2, {"color": launch}), _ring(120, .1, launch), _ring(40, .1, launch),
+                 Scene("lines", m.STAR8, .2, {"color": burst}),
+                 Scene("arcs", m.SUN, .4, {"color": burst, "rotate": 173}),
+                 Scene("arcs", m.SUN, 25.5, {"color": m.OWN, "rotate": 173, "size": 20})]
+        out.append(_on_downbeat(t - track.DROP, f"Fireworks · {label}", steps))
 
     def native(t, label, group, picture, **channels):
         out.append(program(t - track.DROP, label, Scene(group, picture, 25, channels)))
@@ -892,31 +980,28 @@ def _song() -> list[Cue]:
     for n in (30, 29, 28):
         pic(track.DROP - n, f"{n} in a ring", art.combine(
             fine_words(str(n), "white", 218, "Futural", 34),
-            pts([art.circle(270, segments=24)], "blue", steps=2)))
+            ring_arc({30: 336, 29: 350, 28: 360}[n], 270)))
     pic(track.DROP - 26.85, "A-Knot · focus", brand.knot_viewfinder())
-    pic(34.65, "A-Knot in ice", brand.knot_gradient("ice"), {8: 148})
+    out.append(_drain())
     pic(37.9, "HELLO · exposed vocal", words("HELLO", "cyan", 200))
     out.extend(_hype(-20))
     out.extend(_count())
 
     # Keep the first rainbow moving between volleys before the still message.
     d = track.DROP
-    # Re-anchor on each bar. The coloured blades open into a wide spiral,
-    # pull tight, then throw the spokes back out before the greeting.
-    for bar, pictures in enumerate((
-        (m.PETALS, m.IRIS, m.SWIRL, m.SAW_RING),
-        (m.SWIRL, m.PETALS, m.SWIRL, m.IRIS),
-    ), 1):
-        specs = [m.spec(p, "arcs", color=m.OWN, rotate=180 + 14 * bar, size=size)
-                 for p, size in zip(pictures, (0, 26, 0, 44))]
-        out.append(program(bar * track.BAR, f"Supernova · vortex {bar}", grid.fit(specs)))
+    # Re-anchor on each bar. The countdown ring bursts into a wide spiral,
+    # which pulls tight, then throws the spokes back out before the greeting.
+    out.append(_ring_bursts())
+    out.append(program(2 * track.BAR, "Supernova · vortex", grid.fit([
+        m.spec(p, "arcs", color=m.OWN, rotate=208, size=size)
+        for p, size in zip((m.SWIRL, m.PETALS, m.SWIRL, m.IRIS), (0, 26, 0, 44))])))
     run(d + 3 * track.BAR, "Supernova", [m.pinwheel], rainbow=True, bars=1)
     pic(d + 4 * track.BAR, "HAPPY NEW YEAR", happy_new_year(), {11: 85})
-    shells(d + 6 * track.BAR, "firework")
+    shell(d + 6 * track.BAR, "gold shell", m.GOLD, m.WHITE)
     if settings.NYE_SAFARI:
         shells(d + 7 * track.BAR, "crackle")
     rainbow_year(d + 8 * track.BAR, "Rainbow 2027 · A-Knot", ripple=True)
-    shells(d + 10 * track.BAR, "volley_gold")
+    shell(d + 10 * track.BAR, "green shell", m.GREEN, m.GOLD)
     out.append(_message(16, ("YOU MADE IT", 76), ("ANOTHER YEAR", 84)))
     pic(d + 19.6, "ALHUMDILLAH", words("ALHUMDILLAH", "yellow", 128))
     pic(81.98, "Fireworks · skyline", _skyline())
@@ -948,7 +1033,10 @@ def _song() -> list[Cue]:
     # File seconds. Give the real fireworks the wall until the call back.
     pic(103.90, "DANCE!", brand.gradient(words("DANCE!", "white", 198), "sunset"), {11: 54})
     pic(107.25, "(okay lasers are taking a break)", _laser_break())
-    out.append(_message(110.74 - d, ("GO WATCH", 70), ("FIREWORKS", 90)))
+    pic(110.74, "GO WATCH the FIREWORKS", art.combine(
+        fine_words("GO WATCH", "white", 112, "Futural", 58, y=150),
+        fine_words("the", "white", 56, "Futural", 26, y=15),
+        fine_words("FIREWORKS", "cyan", 112, "Futural", 70, y=-130)))
     # A U-turn above the punchline, with a big arrowhead pointing back.
     turn = [(68, 112), (68, 189), (60, 215), (39, 237), (12, 245),
             (-12, 245), (-39, 237), (-60, 215), (-68, 189), (-68, 122)]
@@ -956,7 +1044,8 @@ def _song() -> list[Cue]:
         pts([turn, [(-112, 166), (-68, 122), (-24, 166)]], "yellow"),
         fine_words("BEHIND", "white", 105, "Futural", 53, y=4),
         fine_words("YOU!", "cyan", 138, "Futural", 36, y=-168)))
-    out.append(blackout(116.98 - d, "Dark for the real fireworks"))
+    pic(116.98, "be back soon", fine_words("be back soon", "white", 46, "Futural", 90))
+    out.append(blackout(116.98 - d + 2 * track.BAR, "Dark for the real fireworks"))
     # The lettering takes 0.80 s to draw. Start three seconds before the kick
     # and keep the finished words up until the sunburst takes over.
     pic(third - 2.2, "ok back here", art.combine(
@@ -970,11 +1059,13 @@ def _song() -> list[Cue]:
         Scene("arcs", m.IRIS, .3, {"color": m.OWN, "rotate": 184}),
         Scene("arcs", m.SWIRL, 25.5, {"color": m.OWN, "rotate": 184}),
     ]))
-    run(third + track.BAR, "Violet machine", [m.iris, m.tunnel, m.bloom], m.VIOLET, m.BLUE, bars=1)
+    # The hazer refills the room during the blackout. Give the new air one plain sheet.
+    out.append(_blade(third - d + track.BAR, "Violet sheet: the air has changed", m.VIOLET))
+    run(third + 3 * track.BAR, "Violet machine", [m.bloom], m.VIOLET, m.BLUE, bars=1, first=2)
     pic(143.65, "ITS 2027,", art.combine(
         fine_words("ITS", "white", 92, "Futural", 33, y=162),
         fine_words("2027,", "cyan", 158, "Futural", 118, y=-61)))
-    pic(147.1, "TIME TO GO TO THE GYM", _gym())
+    pic(147.1, "TIME TO HIT THE GYM", _gym())
     pic(150.4, "YEAH BOI", two_lines("YEAH", "BOI", "white", "yellow", 160, 170), {11: 65})
     native(153.8, "Eyes front: hexagon tunnel", "animation_a", 46, color=m.OWN)
     out.append(blackout(158.9 - d, "The room falls away"))
@@ -983,7 +1074,8 @@ def _song() -> list[Cue]:
         fine_words("HOH YEAHH??", "cyan", 100, "Futural", 89, y=-75)))
     pic(166.05, "MEOW", words("MEOW", "purple", 190), {11: 145})
     pic(168.2, "Haze · tunnel opens", beams.tunnel(("blue", "cyan", "white")), {7: 160, 8: 160})
-    run(170.16, "Heart races", [m.twin, m.curtain], m.RED, m.WHITE)
+    out.append(_blade(170.16 - d, "Haze · one blade under the bare vocal", m.BLUE))
+    run(170.16 + 2 * track.BAR, "Heart races", [m.curtain], m.RED, m.WHITE, first=1)
 
     # Cut on the chopped vocal. Reserve the last bar for black and the projector's
     # progressive draw so the first complete 3D view lands on the live kick.
@@ -993,9 +1085,9 @@ def _song() -> list[Cue]:
     out.append(blackout(fourth - d - track.BAR, "A-Knot · breath before the reveal"))
     for bar, (name, points, motion) in enumerate(angles[4:]):
         pic(fourth + bar * track.BAR, f"A-Knot 3D · {name}", points, motion)
-    run(fourth + 5 * track.BAR, "Aftershocks", [m.gate_rush, m.fan_scan], rainbow=True, bars=1)
-    shells(190.85, "volley_gold")
-    shells(192.24, "firework")
+    run(fourth + 3 * track.BAR, "Aftershocks", [m.gate_rush, m.fan_scan], rainbow=True)
+    shell(190.85, "blue shell", m.BLUE, m.WHITE)
+    shell(192.24, "red shell", m.RED, m.GOLD)
     shells(193.62, "crackle")
     rainbow_year(194.95, "A-Knot + 2027 (rainbow)")
     pic(196.7, "Fireworks · two shells over the rooftops", _skyline(), {11: 60})
@@ -1003,7 +1095,8 @@ def _song() -> list[Cue]:
     pic(198.78, "Drums · right strike", _snare(1, "purple"))
     pic(199.79, "Drums · left rebound", _snare(-1, "yellow"), {5: 110})
     out.append(_drum_roll())
-    pic(203.01, "WOOOO", fine_words("WOOOO", "yellow", 174, "Futural", 48), {11: 145})
+    # The shout starts at 202.33.
+    pic(202.33 - DRAWING_APPEARS, "WOOOO", fine_words("WOOOO", "yellow", 174, "Futural", 48), {11: 145})
     pic(205.85, "Dance floor · jump", _dance_floor(jump=True))
     pic(207.55, "Haze · spinning sheet", beams.sheet("cyan", vertical=True), {6: 145})
     # Crossed beams become rings, then a single moving needle ahead of the dial.
@@ -1019,7 +1112,6 @@ def _song() -> list[Cue]:
     pic(224.29, "Chip · 2027 reverse", signage.chip_back())
     out.extend(_chip_reminder())
     native(231.93, "Fireworks · comet", "animation_a", 23, flow=170)
-    shells(232.62, "firework")
     pic(233.95, "False finale · A-Knot + 2027", end_card())
     out.extend(_credits())
     impact(last, "Encore · gold pinwheel", geometry.star_polygon(12, 5, color="yellow"), {6: 245})
@@ -1040,7 +1132,7 @@ def _song() -> list[Cue]:
         if funder:
             out.append(_message(292.05 - advance - d, ("BIG", 40), ("THANKS TO", 92)))
             out.append(_funding_credit(295.4 - advance - d, funder))
-            out.append(_message(299.75 - advance - d, ("FOR FUNDING", 86), ("THE PARTY", 74)))
+            out.append(_message(299.75 - advance - d, ("FOR FUNDING", 86), ("DA PARTY", 74)))
         else:
             pic(292, "Fireworks · heart burst", art.combine(
                 icons.icon("heart", 1, size=132, colors=("red",)),

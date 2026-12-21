@@ -92,7 +92,8 @@ class Fits(unittest.TestCase):
     def test_every_send_has_a_tenth_of_a_second_to_spare(self):
         for cues in (OURS, SUNG):
             for cue in cues[1:]:
-                self.assertGreaterEqual(cue.slack, 0.1 - 1e-6, cue.label)
+                spare = show.SPLIT_SLACK_SECONDS if cue.program_scenes else 0.1     # build may split a list's slot one
+                self.assertGreaterEqual(cue.slack, spare - 1e-6, cue.label)
 
     def test_nothing_was_left_out_for_want_of_time(self):
         self.assertEqual(song.score(PAGE).missed, [])
