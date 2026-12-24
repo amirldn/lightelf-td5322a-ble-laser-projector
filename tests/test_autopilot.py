@@ -121,6 +121,98 @@ class Looks(unittest.TestCase):
             plan.set_focus("logo")
 
 
+LINES = [(6.0, "a heart is made of paper"), (7.0, "too close to show"), (12.4, "the river runs tonight"),
+         (20.0, "a heart is made of paper"), (31.3, "under the moon again")]
+
+
+class SungWords(unittest.TestCase):
+    def play(self, heard, start=2.0, seconds=50):
+        clock = live.VirtualClock(0.0)
+        plan = livefill.LivePlan(lambda: heard, seed=3)
+        plan.new_song("one", "Paper River")
+        plan.words, plan.song_start = plan.sung(LINES), lambda: start
+        runner = live.LiveRunner(plan, clock, live.SimLink(clock, connect_seconds=0), log=lambda *_: None, end=seconds)
+        asyncio.run(runner.run())
+        return runner, plan
+
+    def test_words_and_pictures_land_as_they_are_sung(self):
+        for heard in (ears.Heard(), ears.Heard(0.0, True, 1.0, 174.0, 0.2, True), ears.Heard(0.0, True, 0.1, 92.0, 0.2, True)):
+            for start in (2.0, 2.37):
+                runner, plan = self.play(heard, start)
+                shown = {id(w.cue): w for w in plan.words}
+                got = [(s.t, shown[id(s.cue)].at + start) for s in runner.timeline if id(s.cue) in shown]
+                self.assertEqual(len(got), len(plan.words))
+                self.assertLess(max(abs(a - b) for a, b in got), 0.1, got)
+                self.assertGreater(len(runner.timeline), len(got) + 3)      # and looks between them
+
+    def test_close_lines_are_thinned_and_a_paused_song_shows_none(self):
+        plan = livefill.LivePlan(ears.Heard)
+        self.assertEqual({w.cue.label.split("(")[1].split(" s")[0] for w in plan.sung(LINES)}, {"6.0", "12.4", "20.0", "31.3"})
+        plan.words = plan.sung(LINES)
+        self.assertIsNone(plan._word_due(6.0))
+
+    def test_another_song_drops_the_words(self):
+        plan = livefill.LivePlan(ears.Heard)
+        plan.new_song("one", "One")
+        plan.words = plan.sung(LINES)
+        plan.new_song("two", "Two")
+        self.assertEqual(plan.words, [])
+
+    def test_a_song_is_looked_up_once_and_only_its_own_words_are_used(self):
+        page = "\n".join(f"[00:{t:05.2f}] {line}" for t, line in LINES)
+        asked, logs = [], []
+
+        def find(*what):
+            asked.append(what)
+            return page, "timed"
+
+        async def go():
+            plan = livefill.LivePlan(ears.Heard)
+            words = autopilot.Words(plan, log=logs.append, find=find)
+            one, two = (PlayerState(True, t, "Paper River", "The Band", 200.0, 1.0, 10.0, "playing") for t in ("one", "two"))
+            plan.new_song("one", one.title)
+            words.song(one)
+            await words.tasks["one"]
+            self.assertTrue(plan.words)
+            plan.new_song("two", two.title)
+            words.song(two)
+            looking = words.tasks["two"]
+            plan.new_song("one", one.title)                 # skipped back before the answer came
+            words.song(one)
+            mine = plan.words
+            await looking
+            self.assertTrue(mine)
+            self.assertIs(plan.words, mine)
+        asyncio.run(go())
+        self.assertEqual(asked, [("Paper River", "The Band", 200.0)] * 2)
+        self.assertFalse([m for m in logs if any(line in m for _, line in LINES)])
+
+    def test_no_internet_is_tried_again_next_time(self):
+        def find(*_):
+            raise ConnectionError
+
+        async def go():
+            words = autopilot.Words(livefill.LivePlan(ears.Heard), log=lambda *_: None, find=find)
+            words.song(PlayerState(True, "one", "Paper River", "The Band", 200.0))
+            await words.tasks["one"]
+            self.assertEqual((words.known, words.tasks), ({}, {}))
+        asyncio.run(go())
+
+    def test_the_songs_start_is_known_while_it_plays(self):
+        states = [PlayerState(True, "one", "A", "B", 200.0, 10.0 + i / 2, 100.0 + i / 2 + (0.02 if i % 2 else 0), "playing") for i in range(6)]
+        states += [PlayerState(True, "one", "A", "B", 200.0, 90.0, 104.0, "playing"),
+                   PlayerState(False, "one", "A", "B", 200.0, 90.0, 105.0, "paused")]
+        follower = autopilot.Follower(SimpleNamespace(read=lambda: states.pop(0)))
+        for _ in range(6):
+            follower.read()
+        self.assertAlmostEqual(follower.start("one"), 90.0, delta=0.03)
+        self.assertIsNone(follower.start("two"))
+        follower.read()
+        self.assertEqual(follower.start("one"), 14.0)       # a jump is followed
+        follower.read()
+        self.assertIsNone(follower.start("one"))            # paused
+
+
 class Shows(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()

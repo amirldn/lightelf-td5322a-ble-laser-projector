@@ -11,10 +11,12 @@ For each song, the best it has:
   2  an automatic show (shows/lite.py), if its MP3 is in music/. Drop one in while this runs: the show is made in the
      background in well under a minute, and joins in part way through if that song is already playing. Its lyrics
      are looked up on lrclib.net (--no-lyrics: don't); your own page, music/<same name>-lyrics.txt, always wins
-  3  live looks (shows/livefill.py) that follow the beat, the loudness and the drops the Mac's microphone hears
+  3  live looks (shows/livefill.py) that follow the beat, the loudness and the drops the Mac's microphone hears, with
+     the song's own words and pictures as they are sung if lrclib.net has a time for each line (no MP3 needed)
 
 A show finds its song by the title and artist in the MP3's own tags. With none, name the file "Artist - Title.mp3".
-No songs are downloaded and no sound is recorded. Looking up lyrics sends a song's title, artist and length. macOS asks once each whether the terminal may control Spotify, use
+No songs are downloaded and no sound is recorded. Looking up lyrics sends the title, artist and length of
+each song that has no show or lyrics page. macOS asks once each whether the terminal may control Spotify, use
 the microphone and use Bluetooth.
 
 Operator keys (type, then Enter):
@@ -29,6 +31,7 @@ import argparse
 import asyncio
 import datetime as dt
 import signal
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -36,7 +39,8 @@ from pathlib import Path
 from lightelf import ears, live, music, show, spotify
 from lightelf.protocol import power_command
 from shows import lite, livefill, settings, songs
-from tools import keybar, night
+from shows.lyrics import timed_lines
+from tools import find_lyrics, keybar, night
 from tools.playlist import audio_length
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,6 +69,66 @@ def identify(path: Path, heard=()) -> tuple[str, str]:
         first, _, second = stem.partition(" - ")
         artist, title = artist or first.strip(), title or second.strip()
     return title or stem.replace("-", " ").title(), artist
+
+
+class Follower:
+    """The player, remembering where in its song it is: lightelf.music only keeps that for songs with a show."""
+
+    def __init__(self, player) -> None:
+        self.player, self.blocking = player, getattr(player, "blocking", False)
+        self.track, self.starts = "", []            # the song, and the last few answers to "when did it start?"
+
+    def read(self):
+        state = self.player.read()
+        if state.has_track and state.playing:
+            start = state.sampled - state.position
+            same = state.track_id == self.track and self.starts and abs(start - statistics.median(self.starts)) <= music.SEEK_JUMP
+            self.track, self.starts = state.track_id, [*(self.starts[-4:] if same else []), start]
+        elif not state.status.startswith("error"):
+            self.starts = []
+        return state
+
+    def start(self, track: str) -> float | None:
+        starts = self.starts
+        return statistics.median(starts) if starts and track == self.track else None
+
+
+class Words:
+    """Looks up the words of songs that have no show, once each, away from the loop that runs the laser. They are kept
+    in memory only."""
+
+    def __init__(self, plan, log=print, wake=lambda: None, find=find_lyrics.find) -> None:
+        self.plan, self.log, self.wake, self.find = plan, log, wake, find
+        self.known: dict[str, list] = {}
+        self.tasks: dict[str, asyncio.Task] = {}
+
+    def song(self, state) -> None:
+        """This song plays now, with no show (plan.new_song has been told)."""
+        if state.track_id in self.known:
+            self.plan.words = self.known[state.track_id]
+        elif state.track_id not in self.tasks:
+            self.tasks[state.track_id] = asyncio.get_running_loop().create_task(self._look(state))
+
+    def _make(self, state) -> tuple[list, str]:
+        text, how = self.find(state.title, state.artist, state.duration)
+        if how != "timed":
+            return [], {"words": "lyrics found, but with no times for this version, so its words can't be shown in time",
+                        "instrumental": "listed as instrumental: no words"}.get(how, "no lyrics found online")
+        words = self.plan.sung(timed_lines(text))
+        return words, f"lyrics found: {len(words)} pictures and words, as they are sung"
+
+    async def _look(self, state) -> None:
+        try:
+            words, said = await asyncio.to_thread(self._make, state)
+            self.known[state.track_id] = words
+        except Exception as error:                     # no internet: try again the next time it plays
+            words, said = [], f"could not look for lyrics ({type(error).__name__})"
+        finally:
+            self.tasks.pop(state.track_id, None)
+        self.log(f"lyrics   {state.title}: {said}")
+        if words and self.plan.track == state.track_id:
+            self.plan.words = words
+            self.wake()
 
 
 class Maker:
@@ -222,15 +286,20 @@ async def perform(args) -> live.LiveRunner:
         found = library.find(state)
         if found is None:
             plan.new_song(state.track_id, state.title)
+            if words:
+                words.song(state)
         return found
 
-    player = pretend_player(clock, args.pretend) if args.pretend else spotify.SpotifyApp(now=clock.now)
+    player = Follower(pretend_player(clock, args.pretend) if args.pretend else spotify.SpotifyApp(now=clock.now))
     layer = music.MusicLayer(player, find, latency=args.audio_latency, log=log)
     runner = live.LiveRunner(plan, clock, link, log=log, end=args.hours * 3600, music=layer)
 
     def wake() -> None:
         runner.soft_due = min(runner.soft_due, clock.now())
         runner.submit("")
+
+    words = None if args.no_lyrics else Words(plan, log=log, wake=wake)
+    plan.song_start = lambda: None if (start := player.start(plan.track)) is None else start + layer.latency
 
     def event(name: str) -> None:                              # called from the listening thread
         def act():
@@ -295,7 +364,7 @@ def main() -> None:
                    help="how much later the sound reaches the room than Spotify's position (Bluetooth speakers: about 0.2)")
     p.add_argument("--mic-delay", type=float, metavar="SECONDS",
                    help=f"how late the microphone's sound arrives (default {ears.MIC_DELAY}); raise it if live looks land late")
-    p.add_argument("--no-lyrics", action="store_true", help="don't look up lyrics online for the shows it makes")
+    p.add_argument("--no-lyrics", action="store_true", help="don't look up lyrics online")
     p.add_argument("--no-mic", action="store_true", help="don't listen: songs with no show get calm looks at a steady pace")
     p.add_argument("--pretend", type=Path, metavar="MP3", help="with --simulate: as if Spotify were playing this file")
     p.add_argument("--hours", type=float, default=12.0, help="switch off by itself after this long (default 12)")
