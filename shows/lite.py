@@ -15,6 +15,7 @@ here turns that into a show by rule, every look drawn from shows/library.py:
   words                 with a lyrics page (music/<slug>-lyrics.txt, read at run time, never in the repo): the key
                         word of each sung line lands on a vocal onset, in a new entrance, font and colour each
                         time, and a pictogram first where the word has one (KEYWORD_ICONS). Without: the title.
+                        A page with a time on every line (LRC, as tools.find_lyrics brings) is followed to the time.
   the end               the artists and the title, two bars each, then dark
 
 A lite song is an entry in shows/lite_songs.json (see `Song`): slug, title, artist, and optional overrides
@@ -40,7 +41,7 @@ from pathlib import Path
 from lightelf import art, show
 
 from . import library, motion
-from .lyrics import parse_lyrics
+from .lyrics import parse_lyrics, timed_lines
 
 ROOT = Path(__file__).resolve().parent.parent
 SONGS_FILE = Path(__file__).with_name("lite_songs.json")     # the public examples
@@ -474,7 +475,7 @@ class Composer:
         """Add cues if every one can be sent in time (all or nothing)."""
         if not made or not self.tl.fits(made):
             return False
-        if any(is_rainbow(c) and not self.in_rainbow(self.bar_at(c.at)) for c in made):
+        if any(is_rainbow(c) and not self.in_rainbow(self.bar_at(c.at) + 1e-6) for c in made):   # (95.9999 is bar 96)
             return False                                          # every colour at once is kept for the biggest drop
         self.picks += 1
         for cue in made:
@@ -491,7 +492,9 @@ class Composer:
         """One of `entries` within an energy range, by the show's seed, not one used just now."""
         recent = self.recent if recent is None else recent
         fit = [e for e in entries if lo <= e.energy <= hi] or entries
-        fresh = [e for e in fit if e.id not in recent and f"riser:{e.id}" not in recent] or fit
+        last = {recent[-1], recent[-1].removeprefix("riser:")} if recent and recent[-1] else set()
+        fresh = ([e for e in fit if e.id not in recent and f"riser:{e.id}" not in recent]
+                 or [e for e in fit if e.id not in last] or fit)          # all used lately: at least not the last one
         weights = [1 / (0.5 + abs(e.energy - near)) ** 2 for e in fresh] if near is not None else None
         return self.rng.choices(fresh, weights)[0]
 
@@ -703,6 +706,31 @@ class Composer:
                         drop_words.setdefault(d["bar"], []).append((word, icon, source))
         return drop_words
 
+    def plan_timed(self, lines: list[tuple[float, str]]) -> None:
+        """A page that says when each line is sung: its word lands then, on the nearest half beat. Lines closer than
+        a bar are thinned out, and in a drop there is one every other bar at most (the beams are the show there)."""
+        seen: dict[str, int] = {}
+        last = -math.inf
+        hits = {d["bar"] for d in self.a["drops"]} | {s["bar"] for s in self.sections if s["label"] == "drop"}
+        for i, (t, text) in enumerate(lines):
+            half = self.beat / 2
+            at = self.bar(0) + round((t - self.bar(0)) / half) * half
+            n = self.bar_at(at)
+            if at < 0.6 or n >= self.credits_from - 1:
+                continue
+            if any(-1 < n - bar < 1 for bar in hits):                # the drop itself owns its downbeat
+                continue
+            if at - last < (2 if self.section_at(n)["label"] == "drop" else 1) * self.bar_seconds - 0.3 * self.beat:
+                continue
+            key = _plain(text)
+            word, icon = key_word(text, seen.get(key, 0), self.keywords, self.pictures)
+            seen[key] = seen.get(key, 0) + 1
+            if word and self.words and self.words[-1].icon == icon:     # never one picture twice running
+                icon = None
+            if word or icon:
+                self.words.append(Word(at, word, icon, ("timed", i + 1), snapped=True))
+                last = at
+
     def text_look(self, n: float, short: bool) -> tuple[str, dict]:
         """A text entrance for bar n: by the section's energy, never the one just used; font and colours rotate."""
         section = self.section_at(n)
@@ -754,7 +782,9 @@ class Composer:
         return done
 
     def score_words(self) -> dict[int, list]:
-        drop_words = self.plan_words() if self.lyrics.strip() else {}
+        if timed := timed_lines(self.lyrics):
+            self.plan_timed(timed)
+        drop_words = self.plan_words() if self.lyrics.strip() and not timed else {}
         for word in sorted(self.words, key=lambda w: w.at):
             zone = next(((a, b) for a, b, kind in self.blocked if kind == "drop" and a - 1e-6 <= word.at < b), None)
             if zone:                       # sung into the drop, under the riser and the dark: it lands after the hit

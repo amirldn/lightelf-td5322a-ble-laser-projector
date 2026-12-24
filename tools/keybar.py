@@ -18,8 +18,9 @@ MIN_ROWS = len(KEYS) + 5      # in a smaller window the log needs the room more
 
 
 class KeyBar:
-    def __init__(self, out=None) -> None:
+    def __init__(self, out=None, keys=KEYS) -> None:
         self._out = out
+        self.keys = keys
         self.size = None      # (columns, rows) the bar was last drawn for
 
     @property
@@ -41,11 +42,11 @@ class KeyBar:
         if size.lines < MIN_ROWS:
             shown, self.size = self.size, None
             return "\0337\033[r\0338" if shown else ""
-        last = size.lines - len(KEYS)                    # the last row that scrolls
+        last = size.lines - len(self.keys)                    # the last row that scrolls
         rows = "".join(f"\033[{last + n};1H\033[0;7m{' ' + text:<{size.columns}.{size.columns}}\033[0m"
-                       for n, text in enumerate(KEYS, 1))
+                       for n, text in enumerate(self.keys, 1))
         moved, self.size = size != self.size, size
-        room = "\n" * len(KEYS) if moved else ""         # push what is on the bottom rows up, out of the bar's way
+        room = "\n" * len(self.keys) if moved else ""         # push what is on the bottom rows up, out of the bar's way
         return f"{room}\0337\033[1;{last}r{rows}" + (f"\033[{last};1H" if moved else "\0338")
 
     def print(self, message: str) -> None:
@@ -56,6 +57,6 @@ class KeyBar:
         """Give the whole window back to the shell."""
         if self.size is None:
             return
-        last, self.size = self.size.lines - len(KEYS), None
+        last, self.size = self.size.lines - len(self.keys), None
         self.out.write(f"\0337\033[r\033[{last + 1};1H\033[J\0338")
         self.out.flush()

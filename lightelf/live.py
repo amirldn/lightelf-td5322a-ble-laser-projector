@@ -638,6 +638,8 @@ class LiveRunner:
         if await self._send(cue.commands):
             self._record(cue, "soft")
             self.soft_due = self.clock.now() + (cue.hold or DEFAULT_SOFT_HOLD)
+            if (landed := getattr(self.plan, "landed", None)) is not None:    # a plan that times its looks to the
+                self.soft_due = landed(self.clock.now(), cue, self.recent)    # beat says when to start the next one
 
     async def _poll_music(self, now: float) -> None:
         try:

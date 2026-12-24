@@ -196,6 +196,16 @@ class Library:
                     candidates.setdefault(id_, set()).add(matches[0])
         self.spotify.update({id_: next(iter(names)) for id_, names in candidates.items() if len(names) == 1})
 
+    def add(self, name: str, module) -> None:
+        """Take in (or replace) one show while the night runs. Raises if it does not build; nothing changes then."""
+        from lightelf.music import SongShow
+        ready = SongShow(name, module.TITLE, module.cues(), getattr(module, "where", None))
+        if self.mix:
+            self.audio_tags[name] = read_audio_tags(str(getattr(module, "AUDIO", "")))
+        self.modules[name], self.shows[name] = module, ready
+        if (id_ := getattr(getattr(module, "config", None), "spotify", None)):
+            self.spotify.setdefault(id_, name)
+
     def _unique_audio(self, names):
         """The hand-built version wins over a lite demo of the exact same audio, not over another recording."""
         unique = {}
