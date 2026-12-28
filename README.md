@@ -321,6 +321,12 @@ phrases, builds a show from the look library (pictures and words on the sung lin
 drops, credits at the end), checks it and renders a preview. `--all` does every song in `music/` that has no show.
 It needs `pip install librosa` once.
 
+**Songs in your Music folder.** The audio can stay in your own Music folder instead of `music/`: add
+`--file "Artist - Title.mp3"` to `tools.lite --new <slug>`, or list files yourself in the gitignored
+`music/files.json`, as `{"run.mp3": "Downloaded/MPH - Run.mp3"}`. Paths are inside `MUSIC_DIR` (`~/Music` unless
+`shows/settings_local.py` says otherwise). A listed song plays from there, and any other song, or one whose file
+can't be read, from `music/`. Lyrics and analyses stay in `music/`.
+
 To score one by hand instead, measure its grid first:
 `.venv/bin/python -u -m tools.beatgrid your-song.mp3` prints the tempo, the first beat and a per-bar bass / mids /
 highs map, where the drops and breakdowns stand out.

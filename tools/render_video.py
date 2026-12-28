@@ -424,7 +424,7 @@ def render_song(name: str = "delilah", fps: int = 20, haze: bool = False, lyrics
 
     print(f"Rendering {title}: {len(cues)} cues, {song.DURATION:.0f} s -> {silent}")
     render(cues, t0, t1, silent, fps, header=head, haze=haze, trace_in=True)
-    audio = ROOT / song.AUDIO
+    audio = songs.find_audio(song.AUDIO)
     if not audio.is_file():
         print(f"No {audio}: kept the silent video only.")
         return silent

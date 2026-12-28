@@ -105,7 +105,7 @@ def status(path: Path | None) -> None:
     counts = {"audio": 0, "lyrics": 0, "show": 0}
     for i, t in enumerate(tracks, 1):
         s = slug(t["title"])
-        mp3, words = MUSIC / f"{s}.mp3", MUSIC / f"{s}-lyrics.txt"
+        mp3, words = songs.find_audio(f"music/{s}.mp3"), MUSIC / f"{s}-lyrics.txt"
         if mp3.is_file():
             length = audio_length(mp3)
             if length is None:

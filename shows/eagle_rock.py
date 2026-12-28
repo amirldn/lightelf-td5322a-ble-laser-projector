@@ -5,8 +5,9 @@ three returns (92.92, 137.05, 181.19) are 32 bars apart at 174 BPM. The
 pedal feedback changes tempo, so the coda uses individual file timestamps.
 """
 
-from pathlib import Path
 from urllib.parse import quote_plus
+
+from shows import audio
 
 TITLE = "Fred again.. & Anderson .Paak - places to be (Eagle Rock, 16th April 2024) feat Chika"
 ARTIST = "Fred again . ."
@@ -16,7 +17,7 @@ QUIET_LEAD = 15.0  # seconds of silence after the playlist fade, before the firs
 BPM = 174.0
 BAR = 240 / BPM
 RETURNS = (92.92, 137.05, 181.19, 261.81)
-AUDIO = Path(__file__).resolve().parents[1] / "music" / "eagle-rock.mp3"
+AUDIO = audio.find("music/eagle-rock.mp3")
 URI = f"spotify:local:{quote_plus(ARTIST)}::{quote_plus(TITLE)}:{int(DURATION)}"
 
 
