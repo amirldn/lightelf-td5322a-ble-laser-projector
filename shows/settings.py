@@ -43,6 +43,8 @@ NYE_SAFARI = False               # illustrated audience thanks in the final ten 
 NYE_THANKS = None                # local only: ((prep pair), (DJ pair), guest, optional funder)
 NYE_CAPTIONS = {}                # private Eagle Rock vocal fragments, keyed by cue in settings_local.py
 
+MUSIC_DIR = Path.home() / "Music"  # your Music folder: music/files.json lists songs by their path in it (shows/audio.py)
+
 DELILAH_LYRICS = ""          # your own lines for the Delilah show's vocal phrases (see above); empty = ours only
 
 # --- signage: wayfinding that plays every now and then (shows/signage.py) ------------------------------

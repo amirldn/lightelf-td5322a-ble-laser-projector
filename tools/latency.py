@@ -59,7 +59,7 @@ def measure(name: str | None, seconds: float, device=None) -> float:
     name = name or library.name_for(state)
     if name is None:
         raise SystemExit(f"{state.title} has no show here: play one that does (e.g. Run), or pass --song.")
-    audio = songs.load(name).AUDIO
+    audio = songs.find_audio(songs.load(name).AUDIO)
     anchors = []
     for _ in range(5):
         s = app.read()

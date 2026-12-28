@@ -55,7 +55,7 @@ def main() -> None:
 
     piece = songs.load(args.song)
     cues = piece.cues()
-    song = ROOT / piece.AUDIO
+    song = songs.find_audio(piece.AUDIO)
     print(f"{piece.TITLE} by {piece.ARTIST}: {len(cues)} cues, {piece.BPM:.1f} BPM\n")
     for cue in cues:
         print(f"  {cue.at:7.2f}s  {piece.where(cue.at)}  {cue.label}")

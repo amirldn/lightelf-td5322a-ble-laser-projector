@@ -337,14 +337,14 @@ class AnalysisTests(unittest.TestCase):
         self.check(174.0, 0.25, dnb)
 
 
-@unittest.skipUnless((ROOT / "music" / "run.mp3").is_file() and importlib.util.find_spec("librosa"), "needs the private audio")
+@unittest.skipUnless(songs.find_audio("music/run.mp3").is_file() and importlib.util.find_spec("librosa"), "needs the private audio")
 class RealAudioTests(unittest.TestCase):
     """On the one song whose grid was fitted and verified by hand (shows/run.py)."""
 
     def test_the_analysis_finds_the_hand_grid(self):
         from shows import run as bespoke
         from tools import analyze_song
-        a = analyze_song.load("run") or analyze_song.run(ROOT / "music" / "run.mp3", log=lambda *a: None)
+        a = analyze_song.load("run") or analyze_song.run(songs.find_audio("music/run.mp3"), log=lambda *a: None, slug="run")
         self.assertAlmostEqual(a["bpm"], bespoke.BPM, delta=0.02)
         self.assertAlmostEqual(a["bar0"], bespoke.BAR0, delta=0.02)
         self.assertEqual([d["bar"] for d in a["drops"]], [24, 76])
