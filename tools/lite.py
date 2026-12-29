@@ -6,6 +6,7 @@
   .venv/bin/python -u -m tools.lite --new my-song            # add music/my-song.mp3 to music/lite_songs.json
                                                              # (--title/--artist, else looked up in the playlist
                                                              # export in music/playlist/), then as above
+  .venv/bin/python -u -m tools.lite --new my-song --file "My Song.mp3"   # the same, for a file in your Music folder
   .venv/bin/python -u -m tools.lite --all                    # every music/*.mp3 with no show yet: add it and run it
   .venv/bin/python -u -m tools.lite --list                   # which songs have which show
 
@@ -26,7 +27,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from shows import lite, songs
+from shows import audio as audio_files, lite, songs
 
 ROOT = Path(__file__).resolve().parent.parent
 MUSIC = ROOT / "music"
@@ -67,11 +68,13 @@ def add(slug: str, title: str | None = None, artist: str | None = None, log=prin
     entries = json.loads(lite.MY_SONGS_FILE.read_text()) if lite.MY_SONGS_FILE.is_file() else {}
     if slug in entries:
         return
-    if not (MUSIC / f"{slug}.mp3").is_file():
-        raise SystemExit(f"Put the song at music/{slug}.mp3 first (it is not in the repo).")
+    audio = songs.find_audio(f"music/{slug}.mp3")
+    if not audio.is_file():
+        audio = MUSIC / f"{slug}.mp3"
+    if not audio.is_file():
+        raise SystemExit(f"Put the song at music/{slug}.mp3, or name one in your Music folder with --file (it is not in the repo).")
     found = lookup(slug)
     # The file's own tags are the source of truth when a new track is not yet in an exported playlist.
-    audio = MUSIC / f"{slug}.mp3"
     tagged_title, tagged_artist = songs.read_audio_tags(str(audio))
     title = title or tagged_title or found.get("title") or slug.replace("-", " ").title()
     artist = artist or tagged_artist or found.get("artist") or ""
@@ -113,13 +116,13 @@ def run(slug: str, force: bool = False, render: bool = False, words: bool = Fals
     from tools import analyze_song
     started = time.time()
     config = lite.registry()[slug]
-    audio = ROOT / config.audio
-    cached = None if force else analyze_song.load(audio.stem)
+    audio = songs.find_audio(config.audio)
+    cached = None if force else analyze_song.load(Path(config.audio).stem)
     if cached is None:
         if not audio.is_file():
             raise SystemExit(f"Put the song at {config.audio} first (it is not in the repo).")
         log(f"{slug}: analysing {config.audio} ...")
-        analysis = analyze_song.run(audio, config.bpm, config.shift)
+        analysis = analyze_song.run(audio, config.bpm, config.shift, slug=Path(config.audio).stem)
     else:
         analysis = cached
     analysed = time.time() - started
@@ -171,13 +174,13 @@ def run(slug: str, force: bool = False, render: bool = False, words: bool = Fals
 
 def listing(log=print) -> None:
     have = shown()
-    for path in sorted(MUSIC.glob("*.mp3")):
+    for path in sorted({*MUSIC.glob("*.mp3"), *(MUSIC / name for name in audio_files.files())}):
         name = have.get(path.name)
         kind = ("story" if name == "delilah" else "lite, hand-built") if name in songs.BESPOKE else "first pass (automatic)" if name else "no show yet"
         lyrics = "lyrics" if (MUSIC / f"{path.stem}-lyrics.txt").is_file() else "no lyrics"
         log(f"  {path.name:40s} {kind:12s} {name or '':20s} {lyrics}")
     for slug, config in lite.registry().items():
-        if not (ROOT / config.audio).is_file():
+        if not songs.find_audio(config.audio).is_file():
             log(f"  {config.audio:40s} missing      {slug}")
 
 
@@ -185,6 +188,7 @@ def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("slug", nargs="*", help="lite song(s) from shows/ or music/lite_songs.json")
     p.add_argument("--new", action="store_true", help="add the slug(s) to music/lite_songs.json first (music/<slug>.mp3)")
+    p.add_argument("--file", help="with --new: the song's file in your Music folder (its name, or its path in there)")
     p.add_argument("--title")
     p.add_argument("--artist")
     p.add_argument("--all", action="store_true", help="every music/*.mp3 that has no show yet")
@@ -207,6 +211,10 @@ def main(argv=None) -> None:
         if not slugs:
             print("Every song in music/ has a show already.")
     elif a.new:
+        if a.file:
+            if len(slugs) != 1:
+                p.error("--file goes with one slug")
+            audio_files.register(slugs[0], a.file)
         for slug in slugs:
             add(slug, a.title, a.artist)
     elif not slugs:

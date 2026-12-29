@@ -13,7 +13,7 @@ import subprocess
 import time
 
 from lightelf.spotify import SpotifyApp
-from shows import eagle_rock as song
+from shows import audio, eagle_rock as song
 
 FADE = 5.0
 CHECK_LEAD = 12.0
@@ -23,7 +23,7 @@ FADE_IN = 3.0
 RETRY = 1.0              # between tries to quieten Spotify, and between checks on the MP3
 SAVED_VOLUME_AGE = 600.0  # a volume saved longer ago than this belongs to another run
 FIREFLY_ID = "2s9C5THb9llwyVXtjveV4E"  # Firefly, Mura Masa and Nao, 3:48
-PLAYLIST = song.AUDIO.parent / "playlist" / "after-eagle-rock.txt"
+PLAYLIST = audio.ROOT / "music" / "playlist" / "after-eagle-rock.txt"
 
 
 def playlist_pool(path=PLAYLIST):

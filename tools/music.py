@@ -55,7 +55,7 @@ def main() -> None:
 
     piece = songs.load(args.song)
     cues = overhead.enrich(piece.cues(), piece.BPM)          # above the room's cut-off, if it has one
-    song = ROOT / piece.AUDIO
+    song = songs.find_audio(piece.AUDIO)
     print(f"{piece.TITLE} by {piece.ARTIST}: {len(cues)} cues, {piece.BPM:.1f} BPM\n")
     for cue in cues:
         print(f"  {cue.at:7.2f}s  {piece.where(cue.at)}  {cue.label}")

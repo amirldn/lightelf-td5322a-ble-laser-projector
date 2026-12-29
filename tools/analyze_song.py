@@ -438,15 +438,18 @@ def picture(a: dict, out: Path) -> Path:
     return out
 
 
-def run(song: Path, bpm: float | None = None, shift: int = 0, force: bool = True, log=print) -> dict:
-    """Analyse `song`, save the JSON and the picture, and return the analysis (the cache if force is False)."""
-    cached = None if force else load(song.stem)
+def run(song: Path, bpm: float | None = None, shift: int = 0, force: bool = True, log=print,
+        slug: str | None = None) -> dict:
+    """Analyse `song`, save the JSON and the picture, and return the analysis (the cache if force is False).
+    It is saved under `slug`, or the file's own name."""
+    slug = slug or song.stem
+    cached = None if force else load(slug)
     if cached:
         return cached
-    a = analyze(song, bpm, shift, log)
+    a = {**analyze(song, bpm, shift, log), "slug": slug}
     ANALYSIS_DIR.mkdir(parents=True, exist_ok=True)
-    analysis_path(song.stem).write_text(json.dumps(a))
-    picture(a, ANALYSIS_DIR / f"{song.stem}.png")
+    analysis_path(slug).write_text(json.dumps(a))
+    picture(a, ANALYSIS_DIR / f"{slug}.png")
     return a
 
 

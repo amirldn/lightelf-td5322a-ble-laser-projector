@@ -19,6 +19,8 @@ import subprocess
 import unicodedata
 from pathlib import Path
 
+from shows.audio import find as find_audio
+
 ROOT = Path(__file__).resolve().parent.parent
 
 BESPOKE = {"delilah": "shows.delilah", "run": "shows.run"}
@@ -129,7 +131,7 @@ def playlist_tracks(root: Path | None = None) -> list[dict]:
 
 def read_audio_tags(audio: str) -> tuple[str, str]:
     """Read the local file's actual tags at startup (optional ffprobe, never in the live cue loop)."""
-    if not audio or not (path := ROOT / audio).is_file():
+    if not audio or not (path := find_audio(audio)).is_file():
         return "", ""
     try:
         result = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=title,artist", "-of", "json",
