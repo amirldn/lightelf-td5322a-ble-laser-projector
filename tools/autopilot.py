@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import datetime as dt
 import signal
 import statistics
@@ -36,7 +37,7 @@ import sys
 import time
 from pathlib import Path
 
-from lightelf import ears, live, music, show, spotify
+from lightelf import calibration, ears, live, music, overhead, show, spotify
 from lightelf.protocol import power_command
 from shows import lite, livefill, settings, songs
 from shows.lyrics import timed_lines
@@ -278,7 +279,8 @@ async def perform(args) -> live.LiveRunner:
     link = live.BleLink(args.address) if args.send else live.SimLink(clock, connect_seconds=0.5)
     heard_songs: list[spotify.PlayerState] = []
     listener = None
-    plan = livefill.LivePlan(lambda: listener.heard if listener else ears.Heard(), seed=args.seed)
+    room, raised = calibration.load(), {}
+    plan = livefill.LivePlan(lambda: listener.heard if listener else ears.Heard(), seed=args.seed, overhead_only=room.crop_bottom is not None)
 
     def find(state):
         heard_songs.append(state)
@@ -288,7 +290,10 @@ async def perform(args) -> live.LiveRunner:
             plan.new_song(state.track_id, state.title)
             if words:
                 words.song(state)
-        return found
+            return None
+        if raised.get(found.name, (None,))[0] is not found:                           # above the room's cut-off, if it has one
+            raised[found.name] = found, dataclasses.replace(found, cues=overhead.enrich(found.cues, library.modules[found.name].BPM, room))
+        return raised[found.name][1]
 
     player = Follower(pretend_player(clock, args.pretend) if args.pretend else spotify.SpotifyApp(now=clock.now))
     layer = music.MusicLayer(player, find, latency=args.audio_latency, log=log)

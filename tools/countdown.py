@@ -108,6 +108,7 @@ async def perform(cues: list[show.Cue], clock: show.ShowClock, address: str | No
         await show.play(FakeLaser(), cues, clock)
         return
 
+    from lightelf import overhead
     from lightelf.client import LaserClient
     from lightelf.protocol import power_command
 
@@ -121,7 +122,7 @@ async def perform(cues: list[show.Cue], clock: show.ShowClock, address: str | No
                     raise SystemExit(f"device_type={reply.device_type}: only type 0 supported")
                 await laser.send(power_command(True, cmd_new_type=False))
                 print(f"Connected and unlocked at {show.when(clock.now())}.", flush=True)
-                await show.play(laser, cues, clock)
+                await show.play(overhead.Guarded(laser), cues, clock)
                 return
         except Exception as error:  # a dropped link must not end the show
             print(f"{show.when(clock.now())}  connection problem: {error!r}; reconnecting...", flush=True)

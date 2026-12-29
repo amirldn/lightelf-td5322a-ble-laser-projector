@@ -22,7 +22,7 @@ import re
 import zlib
 from dataclasses import dataclass
 
-from lightelf import show
+from lightelf import overhead, show
 from lightelf.ears import Heard
 
 from . import library, motion
@@ -57,9 +57,13 @@ class Sung:
 
 
 class LivePlan:
-    """hear: called for the latest Heard. seed: the same seed and the same music give the same looks."""
+    """hear: called for the latest Heard. seed: the same seed and the same music give the same looks.
+    overhead_only: the room has a cut-off, so draw beams (lightelf/overhead.py) in place of the built-in graphics, and
+    change them every bar: a drawing can't step through a list of looks by itself."""
 
-    def __init__(self, hear, *, seed: int = 0) -> None:
+    def __init__(self, hear, *, seed: int = 0, overhead_only: bool = False) -> None:
+        self.overhead_only = overhead_only
+        self.family, self.run = "", None      # the beams on the wall: their family, and (look, energy, bars left)
         self.hear = hear
         self.rng = random.Random(seed)
         self.palette = PALETTES["ice"]
@@ -107,7 +111,7 @@ class LivePlan:
         if cue is None:
             cue = self._look(energy, bpm, ctx.recent)
         self.ready, self.playing_energy = None, energy
-        cue.hold = BARS[energy] * 240 / (bpm or IDLE_BPM)            # about; landed() says exactly
+        cue.hold = self._bars(cue, energy) * 240 / (bpm or IDLE_BPM)     # about; landed() says exactly
         return cue
 
     def landed(self, now: float, cue: show.Cue, recent) -> float:
@@ -128,7 +132,7 @@ class LivePlan:
         if not heard.playing and self.level is None and heard.at > -math.inf:
             return now + IDLE_HOLD
         beat = 60 / (bpm or IDLE_BPM)
-        card, bars = cue.id == "live:title", BARS[energy]
+        card, bars = cue.id == "live:title", self._bars(cue, energy)
         stay = TITLE_HOLD if card else self.last_word.hold if self.last_word else bars * 4 * beat - beat / 2
         first = now + max(stay, following.seconds + GAP, LEAST)
         return (heard.next_beat(first, 4) if bpm else first) - following.seconds
@@ -164,7 +168,7 @@ class LivePlan:
     def set_focus(self, focus: str | None) -> None:
         if focus not in KINDS:
             raise ValueError("focus is auto, haze or shapes")
-        self.focus, self.ready = focus, None
+        self.focus, self.ready, self.run = focus, None, None
 
     # -- the music -----------------------------------------------------------------------------------------------
 
@@ -172,7 +176,7 @@ class LivePlan:
         """Another song is playing: its own colours from now on, and its title once."""
         if track == self.track:                             # looked up again because another show was made
             return
-        self.track, self.words, self.last_word = track, [], None
+        self.track, self.words, self.last_word, self.run = track, [], None, None
         self.palette = list(PALETTES.values())[zlib.crc32(track.encode()) % len(PALETTES)]
         self.title, self.ready = card_title(re.split(r"\s+-\s+", title)[0]) if title else "", None
 
@@ -240,13 +244,29 @@ class LivePlan:
         fresh = [e for e in pool if e.id not in set(recent[-8:])] or pool
         return self.rng.choice(fresh)
 
+    def _bars(self, cue: show.Cue, energy: int) -> int:
+        """How long a look stays."""
+        return min(BARS[energy], 1 if energy >= 3 else 2) if cue.drawn_beams else BARS[energy]
+
+    def _beams(self, cue: show.Cue, energy: int) -> show.Cue:
+        """A built-in look as beams: the first of a run that opens, shifts and changes colour bar by bar."""
+        self.family = overhead.family_for(cue.label, avoid=self.family)
+        self.run = (cue, energy, max(1, BARS[energy] - 1))
+        return overhead.redraw(cue, self.family, self.turn, 60)
+
     def _look(self, energy: int, bpm: float, recent) -> show.Cue:
         self.turn += 1
+        if self.run is not None:
+            cue, at_energy, left = self.run
+            self.run = (cue, at_energy, left - 1) if left > 1 else None
+            if at_energy == energy:
+                return overhead.redraw(cue, self.family, self.turn, 60)
         beats = 4 * min(2, BARS[energy])                    # a list longer than two bars drifts off the tempo's tenths
         for _ in range(6):
             entry = self._pick(self._pool(energy), recent)
             try:
-                return self._make(entry, bpm or IDLE_BPM, beats, self._colours(energy), self.turn)
+                cue = self._make(entry, bpm or IDLE_BPM, beats, self._colours(energy), self.turn)
+                return self._beams(cue, energy) if self.overhead_only and show.is_program(cue) else cue
             except (show.ShowError, ValueError):            # one look that can't be sent at this tempo: another
                 continue
         return self._make(library.get("haze:liquid_sky"), IDLE_BPM, 4, self._colours(1))

@@ -19,7 +19,7 @@ import asyncio
 import time
 from pathlib import Path
 
-from lightelf import show
+from lightelf import overhead, show
 from shows import songs
 from tools.countdown import perform
 
@@ -54,7 +54,7 @@ def main() -> None:
     args = p.parse_args()
 
     piece = songs.load(args.song)
-    cues = piece.cues()
+    cues = overhead.enrich(piece.cues(), piece.BPM)          # above the room's cut-off, if it has one
     song = ROOT / piece.AUDIO
     print(f"{piece.TITLE} by {piece.ARTIST}: {len(cues)} cues, {piece.BPM:.1f} BPM\n")
     for cue in cues:

@@ -63,6 +63,7 @@ class Cue:
     hold: float = 0.0              # live: seconds this look stays before the next soft cue
     id: str = ""                   # live: effect/piece id for variety tracking ("line:25", "frame:welcome")
     energy: int = 0                # live: 1..5 if the plan knows it (timeline / energy strip)
+    drawn_beams: bool = False      # a built-in look redrawn as beams (lightelf/overhead.py)
     program_scenes: list | None = None     # Program lists: the scenes behind commands[0] (see split_slot_one)
 
     @property
