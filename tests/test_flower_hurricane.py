@@ -37,7 +37,7 @@ class FlowerInAHurricane(unittest.TestCase):
             self.assertEqual(cues[-1].kind, show.BLACKOUT)
             self.assertLess(cues[-1].at, self.track.DURATION)
 
-    def test_the_storm_or_the_flower_hits_every_drop(self):
+    def test_a_picture_hits_every_drop(self):
         hits = [c.at for c in self.sung if getattr(c, "role", "") == "impact"]
         self.assertEqual(len(hits), len(self.track.DROPS))
         for at, n in zip(hits, self.track.DROPS):
@@ -53,6 +53,21 @@ class FlowerInAHurricane(unittest.TestCase):
         flowers = [(n, k) for n, (name, k, _) in self.track.SCENES.items() if name == "storm_flower"]
         self.assertEqual(dict(flowers)[74], 3)
         self.assertEqual([k for n, k in flowers if n >= 109], [4, 4])
+
+    def test_a_pink_vi_when_the_music_comes_back_and_again_near_the_end(self):
+        for cues in (self.sung, self.silent):
+            found = [c for c in cues if "vice_six" in c.label]
+            self.assertEqual([round((c.at - self.track.BAR0) / self.track.BAR) for c in found], [58, 105])
+            for cue in found:
+                self.assertIn(art.COLORS["purple"], {p[2] for p in cue.points})
+                self.assertGreater(cues[cues.index(cue) + 1].at - cue.at, 1.8)      # long enough to be seen
+
+    def test_vice_city_goes_by_between_the_lines_and_the_storm_keeps_its_moments(self):
+        for cues in (self.sung, self.silent):
+            labels = " ".join(c.label for c in cues if getattr(c, "role", "") != "voice")
+            for name in ("palm_sunset", "beach_hotel", "convertible", "wanted_stars", "helicopter", "alligator", "speedboat", "flamingo"):
+                self.assertIn(name, labels)
+        self.assertEqual({self.track.HITS[n][0] for n in (26, 86)}, {"hurricane"})
 
     def test_nothing_starts_in_the_held_breath(self):
         inside = [c for c in self.silent if self.track.bar(22) + .1 < c.at < self.track.bar(26) - .1]

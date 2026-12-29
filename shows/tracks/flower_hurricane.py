@@ -4,7 +4,10 @@
 a bar early: that bar is only the pickup). The same flower is on the wall all through: upright, leaning, losing its
 petals, bare in the break, then open again. The storm seen from above has it standing in the calm of the eye.
 
-From bar 86 everything has every colour. The music goes at bar 109; the flower is still there.
+The song is on the GTA 6 soundtrack, so the storm is over Vice City: a palm at sunset, a neon hotel and a
+convertible in the intro; stars, a police helicopter, an alligator and a speedboat once it hits; and VI in hot pink as the music comes back at bar 58, then between two palms at bar 105.
+
+From bar 86 everything has every colour but the VI, which stays pink. The music goes at bar 109; the flower is still there.
 
 The words stay private: LINES only points at the lyrics page (line, first word, how many, from 0), read at run time
 from music/flower-hurricane-lyrics.txt. Without the page the pictures play alone.
@@ -33,6 +36,7 @@ BEAT, BAR = 60 / BPM, 240 / BPM
 G = m.Grid(BPM)
 DROPS = (26, 42, 58, 66, 86, 102)
 PEAK = 86
+HELD = (58, 105)                                                     # the VI has these bars to itself
 GAPS = (range(22, 26), range(74, 76), range(109, 118))
 SECTIONS = [(-1, "far off"), (17, "closer"), (22, "held breath"), (26, "storm 1"), (74, "the eye"), (86, "storm 2"),
             (109, "still standing")]
@@ -143,7 +147,101 @@ def into_wind(k: int = 0) -> list:
     return out + [(1, [[x, y], [x + w, y], [x + w + 8, y + 10]]) for x, y, w in (winds if k else winds[:4])]
 
 
+def vice_six(k: int = 0) -> list:
+    """The numerals VI as tall solid letters: 0 alone with a neon line under them, 1 smaller, a palm each side and the sun behind."""
+    k %= 2
+    v = [[-88, 78], [-52, 78], [-24, -22], [4, 78], [40, 78], [-6, -78], [-42, -78], [-88, 78]]
+    i = [[54, 78], [88, 78], [88, -78], [54, -78], [54, 78]]
+    if k == 0:
+        return [(0, v), (0, i), (1, [[-88, -94], [88, -94]])]
+    out = [(0, _move(s, scale=.55, dy=-24)) for s in (v, i)]
+    out += [(1, _arc(0, 30, 52, 52, 8, 172, 9)), (1, [[-96, -78], [96, -78]])]
+    for side in (-1, 1):
+        x = side * 76
+        out += [(1, [[x, -78], [x + side * 3, -30], [x - side * 2, 14]])]
+        out += [(1, [[x - 22, 2], [x - 14, 22], [x - side * 2, 14], [x + 14, 24], [x + 22, 4]]), (1, [[x - 14, 38], [x - side * 2, 14], [x + 12, 40]])]
+    return out
+
+
+def wanted_stars(k: int = 0) -> list:
+    """A row of five stars, the wanted level going up: 0 two are lit, 1 four, 2 all five, over a siren's rays."""
+    k %= 3
+    lit, out = (2, 4, 5)[k], []
+    for i in range(5):
+        x, r = -80 + 40 * i, 19 if i < lit else 13
+        out.append((0 if i < lit else 1, [[x + (r if j % 2 == 0 else r * .42) * math.cos(math.radians(90 + 36 * j)),
+                                          (r if j % 2 == 0 else r * .42) * math.sin(math.radians(90 + 36 * j))] for j in range(11)]))
+    return out
+
+
+def speedboat(k: int = 0) -> list:
+    """A speedboat flat out: 0 on the water, 1 its nose up over a wave."""
+    k %= 2
+    a = math.radians((4, 15)[k])
+    hull = [[-74, 12], [-66, -20], [40, -20], [92, 22], [16, 16], [-74, 12]]
+    parts = [(0, hull), (1, [[-14, 15], [6, 40], [22, 17]]), (0, _arc(-32, 38, 9, 9, 0, 360, 6)), (0, [[-32, 29], [-34, 14]]), (0, [[-32, 24], [-12, 22]])]
+    out = [(c, [[x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a) + 8 * k] for x, y in p]) for c, p in parts]
+    out += [(1, [[-96 + 24 * i, (-44 if i % 2 else -34) - 6 * k] for i in range(9)]), (1, [[-96, -60 - 6 * k], [30, -60 - 6 * k]])]
+    return out + [(1, [[-76, -26 - 6 * k], [-96, 4 + 10 * k]]), (1, [[-84, -30 - 6 * k], [-98, -14]])]
+
+
+def convertible(k: int = 0) -> list:
+    """An open-topped sports car from the side: 0 cruising, 1 flat out, its nose up and lines behind it."""
+    k %= 2
+    a = math.radians(5 * k)
+    body = [[-90, -22], [-92, 10], [-66, 18], [-34, 18], [-28, 6], [14, 6], [22, 16], [70, 8], [92, -6], [90, -22], [-90, -22]]
+    parts = [(0, body), (0, [[22, 16], [2, 44]]), (1, _arc(-10, 34, 9, 10, 0, 360, 6)), (1, [[-12, 24], [-14, 6]]), (1, [[-12, 18], [8, 16]])]
+    for x in (-54, 56):
+        parts += [(1, _arc(x, -24, 18, 18, 0, 360, 8)), (1, _arc(x, -24, 6, 6, 0, 360, 4))]
+    out = [(c, [[x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)] for x, y in p]) for c, p in parts]
+    return out + ([(1, [[-98, y], [-98 + w, y]]) for y, w in ((46, 40), (32, 26), (-54, 60))] if k else [(1, [[-96, -46], [96, -46]])])
+
+
+def beach_hotel(k: int = 0) -> list:
+    """A seafront hotel with a tall neon fin, a palm beside it: 0 its windows dark, 1 all lit."""
+    k %= 2
+    out = [(0, [[-70, -76], [-70, 22], [-50, 34], [-14, 34], [-14, 84], [0, 96], [14, 84], [14, 34], [42, 34], [42, -76]]), (1, [[-94, -76], [96, -76]]),
+           (1, [[0, 80], [0, -14]]), (1, [[-14, -76], [-14, -46], [14, -46], [14, -76]])]
+    for y in (14, -12, -38):
+        out += [(1, [[-60, y], [-24, y]]), (1, [[22, y], [36, y]])]
+    if k:
+        out += [(1, [[-60, y - 9], [-24, y - 9]]) for y in (14, -12, -38)] + [(1, [[s * 22, 74], [s * 36, 84]]) for s in (-1, 1)]
+    out += [(0, [[72, -76], [76, -34], [72, 2]]), (1, [[50, -10], [58, 12], [72, 2], [86, 14], [94, -8]]), (1, [[60, 26], [72, 2], [84, 28]])]
+    return out
+
+
+def helicopter(k: int = 0) -> list:
+    """A police helicopter: 0 on its way, 1 its searchlight on the ground."""
+    k %= 2
+    y = 14 + 16 * k
+    body = [[-8, 26], [-26, 12], [-30, -6], [-14, -22], [24, -22], [36, -4], [88, 6], [92, 24], [80, 10], [34, 16], [18, 26], [-8, 26]]
+    out = [(0, body), (0, [[-28, -2], [-4, -2], [-4, 26]]), (1, [[4, 26], [4, 38]]), (0, [[-28, -36], [32, -36]]), (0, [[-8, -22], [-12, -36]]), (0, [[18, -22], [22, -36]]),
+           (1, [[-70, 38], [78, 38]] if k else [[-40, 34], [48, 42]])]
+    out = [(c, _move(p, dy=y)) for c, p in out]
+    return out + ([(1, [[-24, y - 20], [-84, -90], [4, -90], [-14, y - 24]])] if k else [])
+
+
+def alligator(k: int = 0) -> list:
+    """An alligator in the water: 0 only its back and eyes, jaws shut, 1 its jaws wide open."""
+    k %= 2
+    back = [[-96, -22], [-78, -2], [-70, 8], [-62, 0], [-54, 12], [-44, 4], [-34, 16], [-24, 8], [-14, 18], [-4, 10], [6, 18]]
+    out = [(0, back), (0, _arc(16, 22, 10, 9, -10, 190, 6)), (1, _arc(17, 24, 3, 3, 0, 360, 4))]
+    if k:
+        out += [(0, [[26, 20], [50, 38], [86, 62], [92, 54], [84, 46], [34, 2]]), (0, [[34, 2], [92, -8], [90, -18], [20, -22]]),
+                (1, [[84, 46], [80, 34], [72, 38], [68, 26], [60, 30], [56, 18], [48, 22]]), (1, [[88, -7], [82, 6], [76, -5], [70, 8], [64, -3], [58, 9], [52, -1]])]
+    else:
+        out += [(0, [[26, 20], [46, 10], [82, 8], [92, 14], [96, 2], [92, -8], [20, -14]]), (1, [[30, 0], [94, 0]]), (1, [[50, 0], [55, -8], [60, 0], [65, -8], [70, 0]])]
+    return out + [(1, [[-96 + 24 * i, -34 if i % 2 else -44] for i in range(9)])]
+
+
 PICTURES = {
+    "convertible": icons.Icon(convertible, 2, {11: 60}, "an open-topped sports car cruising, then flat out"),
+    "beach_hotel": icons.Icon(beach_hotel, 2, {11: 40}, "a seafront hotel with a neon fin and a palm, then all lit"),
+    "helicopter": icons.Icon(helicopter, 2, {11: 60}, "a police helicopter, then with its searchlight on the ground"),
+    "alligator": icons.Icon(alligator, 2, {11: 60}, "an alligator in the water, then with its jaws open"),
+    "vice_six": icons.Icon(vice_six, 2, {11: 40}, "the numerals VI in neon, then between two palms with the sun behind"),
+    "wanted_stars": icons.Icon(wanted_stars, 3, {11: 40}, "a row of five stars lighting up, the wanted level rising"),
+    "speedboat": icons.Icon(speedboat, 2, {11: 60}, "a speedboat on the water, then its nose up over a wave"),
     "storm_flower": icons.Icon(storm_flower, 5, {11: 40}, "a flower bending in the wind, losing its petals, opening again"),
     "hurricane": icons.Icon(hurricane, 3, {11: 60}, "a hurricane from above, then a flower standing in its eye"),
     "price_tag": icons.Icon(price_tag, 2, {11: 40}, "a price tag with a heart on it, then the heart cracked"),
@@ -152,13 +250,17 @@ PICTURES = {
     "into_wind": icons.Icon(into_wind, 2, {11: 40}, "somebody leaning into the wind, feet dug in"),
 }
 icons.add(PICTURES, {"storm_flower": (3, {"story"}), "hurricane": (4, {"story"}), "price_tag": (2, {"story"}),
-                     "arrow_heart": (3, {"story"}), "flood_house": (3, {"story"}), "into_wind": (3, {"story"})})
+                     "arrow_heart": (3, {"story"}), "flood_house": (3, {"story"}), "into_wind": (3, {"story"}),
+                     "vice_six": (4, {"story"}), "wanted_stars": (3, {"story"}), "speedboat": (4, {"story"}),
+                     "convertible": (4, {"story"}), "beach_hotel": (3, {"story"}), "helicopter": (4, {"story"}), "alligator": (3, {"story"})})
 
 
 # --- the words: when each is sung, its picture, and where it is on the private page ------------------------------
 
 ICE, DUSK, ROSE = ("cyan", "white"), ("purple", "white"), ("red", "white")
 BLOOM, GOLD, SEA = ("red", "green"), ("yellow", "white"), ("blue", "white")
+POLICE, SWAMP = ("blue", "red"), ("green", "white")
+NEON = ("purple", "cyan")                                             # hot pink on the wall: the red and blue beams together
 SIX = ("red", "yellow", "green", "cyan", "blue", "purple")
 
 # Seconds, picture, step, colours, (line, first word, words). Times: a speech recogniser's word times on the MP3.
@@ -215,14 +317,15 @@ LINES = [
     (192.06, "into_wind", 1, SIX, (36, 1, 3)),
 ]
 # Pictures with no words, by bar.
-SCENES = {0: ("storm_flower", 0, BLOOM), 4: ("birds", 0, ICE), 8: ("hurricane", 0, ICE), 12: ("storm_flower", 1, BLOOM),
-          16: ("hurricane", 1, ICE), 19.5: ("into_wind", 0, DUSK), 22: ("storm_flower", 1, BLOOM), 24: ("hurricane", 2, ICE),
-          31: ("storm_flower", 1, BLOOM), 61: ("flood_house", 2, SEA), 64.5: ("storm_flower", 3, BLOOM),
-          74: ("storm_flower", 3, BLOOM), 76: ("hurricane", 2, ICE),
-          109: ("storm_flower", 4, BLOOM), 115.7: ("storm_flower", 4, BLOOM)}
+SCENES = {0: ("storm_flower", 0, BLOOM), 4: ("palm_sunset", 2, NEON), 8: ("hurricane", 0, ICE), 12: ("storm_flower", 1, BLOOM),
+          16: ("beach_hotel", 0, NEON), 19.5: ("convertible", 0, NEON), 22: ("storm_flower", 1, BLOOM), 24: ("hurricane", 2, ICE),
+          29: ("wanted_stars", 2, GOLD), 31: ("helicopter", 1, SEA), 61: ("speedboat", 1, NEON), 64.5: ("storm_flower", 3, BLOOM),
+          74: ("storm_flower", 3, BLOOM), 76: ("beach_hotel", 1, NEON),
+          105: ("vice_six", 1, NEON), 109: ("storm_flower", 4, BLOOM), 115.7: ("storm_flower", 4, BLOOM)}
 # What goes by between the phrases in the loud parts.
-PASSING = (("eyes", 1), ("hurricane", 1), ("wave", 0), ("birds", 1), ("spiral", 1), ("flood_house", 1))
-HITS = {26: ("hurricane", 0, ICE), 42: ("storm_flower", 1, BLOOM), 58: ("hurricane", 1, ICE), 66: ("bolt", 0, GOLD),
+PASSING = (("eyes", 1), ("helicopter", 0), ("alligator", 1), ("birds", 1), ("flamingo", 1), ("flood_house", 1))
+OWN = {"flamingo": NEON, "helicopter": POLICE, "alligator": SWAMP}          # these keep their own colours
+HITS = {26: ("hurricane", 0, ICE), 42: ("storm_flower", 1, BLOOM), 58: ("vice_six", 0, NEON), 66: ("convertible", 1, NEON),
         86: ("hurricane", 2, SIX), 102: ("storm_flower", 4, SIX)}
 
 
@@ -309,7 +412,7 @@ def cues(lyrics: str | None = None) -> list[show.Cue]:
     built = sorted(map(show.encode, s.cues), key=lambda c: c.at)
     looks = {False: [library.get(i) for i in CALM.split()], True: [library.get(i) for i in HARD.split()]}
     for n in range(1, 109):
-        if any(n in gap for gap in GAPS):                            # the bass is out: only the voice
+        if n in HELD or any(n in gap for gap in GAPS):               # the VI stays up; the bass is out: only the voice
             continue
         name = section(n)
         colours, a, b, moves = BEAMS[name]
@@ -333,7 +436,8 @@ def cues(lyrics: str | None = None) -> list[show.Cue]:
         if turn == 3:                                                # a picture goes by between the phrases
             every = n >= PEAK
             thing, k = PASSING[n // 4 % len(PASSING)]
-            points = m.hard_fit(icons.icon(thing, k, SIX if every else colours, 270, each=every), 90)
+            tint = OWN.get(thing) or (SIX if every else colours)
+            points = m.hard_fit(icons.icon(thing, k, tint, 270, each=every and tint == SIX), 90)
             if _place(built, show.frame(bar(n), f"picture: {thing}", points, icons.ICONS[thing].motion), "passing"):
                 continue
         for beat in (0, 2):                                          # two drawn looks, half a bar each
