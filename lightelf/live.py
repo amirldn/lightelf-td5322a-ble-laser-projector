@@ -24,7 +24,7 @@ import datetime as dt
 import math
 from dataclasses import dataclass
 
-from . import show
+from . import calibration, overhead, show
 from .client import COMMAND_GAP_SECONDS
 from .program import enter_command
 from .protocol import power_command, query_command
@@ -212,7 +212,6 @@ async def _quietly(awaitable) -> None:
 async def apply_size(client) -> None:
     """Set the projector's display size to the room's calibration (calibration.json), if it says one and the
     projector isn't already there. Every other setting is written back exactly as the projector reported it."""
-    from . import calibration
     from .protocol import parse_device_state
 
     room = calibration.load()
@@ -233,6 +232,7 @@ class BleLink:
         self.direct_failures = 0   # direct (no-scan) connects that failed in a row
         self._opened_once = False
         self.sized = False         # the display size is set once a night, not on every reconnect
+        self.guard = overhead.Guard(calibration.load())    # keeps everything above the room's cut-off, if it has one
         self.on_drop = None        # called (on the event loop) when macOS reports the link lost
 
     async def open(self, power_on: bool = True, quick: bool = False) -> None:
@@ -292,8 +292,9 @@ class BleLink:
         if self.client is None:
             raise ConnectionError("not connected")
         # A write that never completes (a stuck link) fails like any other, so the runner reconnects.
-        async with asyncio.timeout(show.command_seconds(hex_command) + COMMAND_GAP_SECONDS + SEND_SLACK):
-            await self.client.send(hex_command)
+        for command in self.guard.commands(hex_command):
+            async with asyncio.timeout(show.command_seconds(command) + COMMAND_GAP_SECONDS + SEND_SLACK):
+                await self.client.send(command)
 
     async def heartbeat(self) -> None:
         if self.client is None:
@@ -638,6 +639,8 @@ class LiveRunner:
         if await self._send(cue.commands):
             self._record(cue, "soft")
             self.soft_due = self.clock.now() + (cue.hold or DEFAULT_SOFT_HOLD)
+            if (landed := getattr(self.plan, "landed", None)) is not None:    # a plan that times its looks to the
+                self.soft_due = landed(self.clock.now(), cue, self.recent)    # beat says when to start the next one
 
     async def _poll_music(self, now: float) -> None:
         try:

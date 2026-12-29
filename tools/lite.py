@@ -11,7 +11,8 @@
   .venv/bin/python -u -m tools.lite --list                   # which songs have which show
 
 A lite show (shows/lite.py) is built by rule from the analysis (tools/analyze_song.py) and the look library, so a
-new song costs: the MP3 in music/, optionally its lyrics page beside it (music/<slug>-lyrics.txt), this command,
+new song costs: the MP3 in music/, its lyrics page beside it (music/<slug>-lyrics.txt: yours, else looked up on
+lrclib.net by title, artist and length, unless --no-lyrics), this command,
 and a look at the report and the diagnostic picture (music/analysis/<slug>.png). If the picture shows a wrong
 tempo, downbeat or drop, fix the song's entry in music/lite_songs.json (bpm, shift, drops, sung) and run again
 with --force. Words are never printed unless you ask (--words).
@@ -30,6 +31,7 @@ from shows import audio as audio_files, lite, songs
 
 ROOT = Path(__file__).resolve().parent.parent
 MUSIC = ROOT / "music"
+TRIES = 16          # arrangements to try before calling a song's show a failure
 
 
 def _norm(text: str) -> str:
@@ -98,8 +100,19 @@ def add(slug: str, title: str | None = None, artist: str | None = None, log=prin
         + (f" (Spotify {entry['spotify']})" if entry.get("spotify") else ""))
 
 
-def run(slug: str, force: bool = False, render: bool = False, words: bool = False, log=print) -> list[str]:
-    """Analysis -> show -> validation for one lite song. Returns the problems found ([] = good to play)."""
+def keep_seed(slug: str, seed: int, log=print) -> None:
+    """Remember which arrangement of one of your own songs passed the checks."""
+    entries = json.loads(lite.MY_SONGS_FILE.read_text()) if lite.MY_SONGS_FILE.is_file() else {}
+    if slug in entries and entries[slug].get("seed", 0) != seed:
+        entries[slug]["seed"] = seed
+        lite.MY_SONGS_FILE.write_text(json.dumps(entries, indent=1, ensure_ascii=False) + "\n")
+        log(f"{slug}: arrangement {seed} passed the checks, so that one is kept")
+
+
+def run(slug: str, force: bool = False, render: bool = False, words: bool = False, log=print,
+        find_lyrics: bool = False) -> list[str]:
+    """Analysis -> show -> validation for one lite song. Returns the problems found ([] = good to play).
+    find_lyrics: look its words up online if it has no lyrics page (tools/find_lyrics.py)."""
     from tools import analyze_song
     started = time.time()
     config = lite.registry()[slug]
@@ -114,10 +127,19 @@ def run(slug: str, force: bool = False, render: bool = False, words: bool = Fals
         analysis = cached
     analysed = time.time() - started
     log(analyze_song.report(analysis))
-    song = lite.LiteSong(config)
-    composer = song.composer()
-    built = composer.build()
-    problems = song.validate(built)
+    if find_lyrics:
+        from tools import find_lyrics as finder
+        finder.fetch(audio, config.title, config.artist, analysis["duration"], ROOT / config.lyrics, log)
+    for seed in [config.seed] + ([] if config.seed else list(range(1, TRIES))):       # a seed you chose is kept
+        config.seed = seed
+        song = lite.LiteSong(config)
+        composer = song.composer()
+        built = composer.build()
+        problems = song.validate(built)
+        if not problems:
+            break
+    if seed and not problems:
+        keep_seed(slug, seed, log)
     found = lookup(Path(config.audio).stem)
     if found.get("duration") and abs(found["duration"] - song.DURATION) > songs.LENGTH_TOLERANCE:
         log(f"\n  NOTE: this file is {song.DURATION:.1f} s but the playlist's track is {found['duration']:.1f} s: another edit? "
@@ -173,6 +195,7 @@ def main(argv=None) -> None:
     p.add_argument("--list", action="store_true", help="list the songs in music/ and their shows")
     p.add_argument("--force", action="store_true", help="analyse again even if there is a cached analysis")
     p.add_argument("--render", action="store_true", help="also render the haze preview with the song and write the cue list")
+    p.add_argument("--no-lyrics", action="store_true", help="don't look a song's words up online (lrclib.net) when it has no page")
     p.add_argument("--words", action="store_true", help="print the words in the word table (your terminal only)")
     a = p.parse_args(argv)
     if a.list:
@@ -201,7 +224,7 @@ def main(argv=None) -> None:
         if slug not in lite.registry():
             raise SystemExit(f"No lite song {slug!r} in shows/ or music/lite_songs.json (add it with --new). There are: {', '.join(lite.registry())}")
         try:
-            problems = run(slug, a.force, a.render, a.words)
+            problems = run(slug, a.force, a.render, a.words, find_lyrics=not a.no_lyrics)
         except Exception as error:            # one song's failure doesn't stop the batch
             problems = [f"{type(error).__name__}: {str(error).splitlines()[0]}"]
             print(f"{slug}: FAILED  {problems[0]}")

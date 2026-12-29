@@ -7,6 +7,7 @@ which git ignores): a lyrics page pasted as it comes.
     a line                      its lines fill that section's vocal phrases, in order
     another line (an aside)     words in brackets are an ad-lib
     bar 94: a pinned line       a line pinned to the phrase at bar 94, whatever the headers say
+    [01:23.45] a line           a line with the time it is sung (an LRC page): see `timed_lines`
 
 Page furniture (a title line ending in "Lyrics", "Contributors", "Embed" and the like) is dropped. A show lists
 its vocal phrases as `Slot`s (where in the song, which section of the lyrics); `assign` deals the lines out.
@@ -23,6 +24,8 @@ from dataclasses import dataclass
 TAGS = {"intro": "intro", "predrop": "pre-drop", "prechorus": "pre-drop", "build": "pre-drop", "drop": "drop",
         "chorus": "drop", "refrain": "refrain", "verse": "refrain", "hook": "refrain", "bridge": "bridge"}
 FURNITURE = re.compile(r"(?i)^(\d+\s+contributors?.*|translations?|you might also like|\d*embed|see .* live.*)$")
+STAMP = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")      # [01:23.45]
+WORD_STAMP = re.compile(r"<\d{1,3}:\d{1,2}(?:\.\d{1,3})?>")
 HEADER = re.compile(r"^\[?([^\]\[:]+)(?::[^\]]*)?\]$")      # [Verse], [Drop: Singer], and "Verse]" (a torn copy)
 
 
@@ -62,6 +65,17 @@ def plain(text: str) -> str:
     return "".join(ch for ch in text if not unicodedata.combining(ch))
 
 
+def timed_lines(text: str) -> list[tuple[float, str]]:
+    """[(seconds, the sung words)] of an LRC page in order, asides left out; [] for a page with no times."""
+    out = []
+    for raw in plain(text or "").splitlines():
+        stamps = STAMP.findall(raw)
+        words = re.sub(r"\([^)]*\)", " ", WORD_STAMP.sub("", STAMP.sub("", raw)))
+        if words := " ".join(words.split()):
+            out += [(int(m) * 60 + float(s.replace(":", ".")), words) for m, s in stamps]
+    return sorted(out)
+
+
 def parse_lyrics(text: str, tags: dict | None = None) -> tuple[list[tuple[str | None, list[Line]]], dict[float, str]]:
     """A pasted lyrics page -> ([(section tag or None, its lines)], {bar: pinned line}). Section headers
     ([Refrain: Singer]) become tags (through `tags`, default TAGS, so "Chorus" and "Drop" are one thing; pass {}
@@ -73,7 +87,7 @@ def parse_lyrics(text: str, tags: dict | None = None) -> tuple[list[tuple[str | 
     pinned: dict[float, str] = {}
     first = True
     for raw in plain(text or "").splitlines():
-        line = re.sub(r"\d*Embed$", "", raw.strip()).strip()
+        line = re.sub(r"\d*Embed$", "", WORD_STAMP.sub("", STAMP.sub("", raw)).strip()).strip()
         if not line or line.startswith("#") or FURNITURE.match(line):
             continue
         if first and line.lower().endswith(" lyrics"):

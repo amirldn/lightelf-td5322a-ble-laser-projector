@@ -238,6 +238,12 @@ class MusicLayer:
             self.quiet_until = max(self.quiet_until, now + min(hold, HARD_OVER_SONG))
             self.catch_up = False
 
+    def look_again(self) -> None:
+        """A show was made while its song may already be playing (tools/autopilot.py): look the track up afresh. A
+        song whose show is on the wall is left alone."""
+        if self.song is None:
+            self.track_id, self.last, self.next_poll = "", None, -math.inf
+
     # -- cues -------------------------------------------------------------------------------
 
     def _commands(self, cue: Cue) -> list[str]:

@@ -1,3 +1,5 @@
+import dataclasses
+import math
 import unittest
 
 from lightelf import calibration
@@ -44,6 +46,11 @@ class Crop(unittest.TestCase):
             out = room.apply(dip)
             self.assertEqual(len(out), len(dip))
             self.assertTrue(all(len(p) == 4 for p in out))
+
+    def test_a_drawing_wholly_inside_keeps_every_line(self):
+        room = Calibration(x=1, y=179, rotate=-2.2, scale=0.61, keystone_v=-0.016, keystone_h=-0.032, crop_bottom=-41)
+        star = [[round(320 * math.sin(k * 2.856)), round(320 * math.cos(k * 2.856)), 1 if k else 0, 0] for k in range(12)]
+        self.assertEqual(room.apply(star), dataclasses.replace(room, crop_bottom=None).apply(star))
 
     def test_a_line_wholly_below_is_gone_and_nothing_lit_goes_below(self):
         out = Calibration(crop_bottom=-100).apply([[-300, -300, 0, 0], [300, -300, 2, 0], [300, 300, 2, 0], [-300, 300, 2, 0]])

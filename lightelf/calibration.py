@@ -164,7 +164,8 @@ def _clip(x0, y0, x1, y1, window):
             t1 = min(t1, t)
         if t0 > t1:
             return None
-    return (x0 + t0 * dx, y0 + t0 * dy), (x0 + t1 * dx, y0 + t1 * dy)
+    # An end that is inside comes back exactly as it was: a rounding error would look like a jump to crop()
+    return ((x0, y0) if t0 == 0 else (x0 + t0 * dx, y0 + t0 * dy)), ((x1, y1) if t1 == 1 else (x0 + t1 * dx, y0 + t1 * dy))
 
 
 def load(path: Path = PATH) -> Calibration:
