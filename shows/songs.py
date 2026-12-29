@@ -52,6 +52,7 @@ SPOTIFY = {
     "3UVhnqrvb2ZuVFLuK7K9cK": "wildfire",     # FUZION, Zeli (2:57)
 }
 
+SAME_LENGTH = 0.1         # seconds: two files of one title and artist this close are one recording, renamed or copied
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
 # ...except a shorter track matched by its id: Spotify Mix reports a track's length as its mix-out point (14-33 s early
 # in the NYE playlist), but its positions are still the track's own time (checked by microphone against the MP3,
@@ -207,7 +208,10 @@ class Library:
             self.spotify.setdefault(id_, name)
 
     def _unique_audio(self, names):
-        """The hand-built version wins over a lite demo of the exact same audio, not over another recording."""
+        """The hand-built version wins over a lite show of the same recording (the same file, or one renamed or copied
+        since: the same length), not over another recording."""
+        built = [self.modules[n].DURATION for n in names if n in BESPOKE]
+        names = [n for n in names if n in BESPOKE or all(abs(self.modules[n].DURATION - d) > SAME_LENGTH for d in built)]
         unique = {}
         for n in sorted(names, key=lambda n: n not in BESPOKE):
             audio = getattr(self.modules[n], "AUDIO", None) or n
