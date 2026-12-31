@@ -61,6 +61,7 @@ SPOTIFY = {
     "74tLlkN3rgVzRqQJgPfink": "money-trees",  # Kendrick Lamar, Jay Rock - Money Trees
     "3DarAbFujv6eYNliUTyqtz": "kiss-me-more",  # Doja Cat, SZA - Kiss Me More (feat. SZA)
     "554qQSs9lpRVq6TlaaiIKT": "esdeekid-4-raws",  # EsDeeKid - 4 Raws
+    "34tz0eDhGuFErIuW3q4mPX": "on-bs",  # Drake, 21 Savage - On BS
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
