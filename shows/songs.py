@@ -63,6 +63,7 @@ SPOTIFY = {
     "554qQSs9lpRVq6TlaaiIKT": "esdeekid-4-raws",  # EsDeeKid - 4 Raws
     "34tz0eDhGuFErIuW3q4mPX": "on-bs",  # Drake, 21 Savage - On BS
     "3hbZsQXQNbPMBmgI7O0CTv": "big-drip",  # Fivio Foreign - Big Drip
+    "4FAQjmX7e7JJaFE363uj86": "one-up",  # Central Cee - One Up
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
