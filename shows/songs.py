@@ -80,6 +80,7 @@ SPOTIFY = {
     "38e4Y5iUy6zRTm3SbSFgPC": "stay-here-4-life",  # A$AP Rocky, Brent Faiyaz - STAY HERE 4 LIFE (feat. Brent Faiyaz)
     "2fHFLyzAQYlguX5q0DfKlD": "good-times-jamie-xx",  # Jamie xx, Young Thug, Popcaan - I Know There's Gonna Be (Good Times)
     "2AOc7xsvFEDHfjL5nbkPfN": "joy-overcome",  # Joy Anonymous - JOY (Overcome)
+    "4K4itwcuTopegq8qWQnRzk": "notion-waiting",  # NOTION, Willow Kayne - WAITING
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
