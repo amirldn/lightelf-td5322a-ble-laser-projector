@@ -52,6 +52,7 @@ SPOTIFY = {
     "4n358XQMHXd0xi6NazWdxr": "vex-oh",       # KAYTRANADA (2:42)
     "2mtdu6MIBEgmbnbOtNVkAk": "wanted",       # JEV (1:59)
     "3UVhnqrvb2ZuVFLuK7K9cK": "wildfire",     # FUZION, Zeli (2:57)
+    "74tLlkN3rgVzRqQJgPfink": "money-trees",  # Kendrick Lamar, Jay Rock - Money Trees
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
