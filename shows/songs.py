@@ -76,6 +76,7 @@ SPOTIFY = {
     "7rbECVPkY5UODxoOUVKZnA": "i-wonder",  # Kanye West - I Wonder
     "2X6b7zLdIxCejd6GqVcQ9M": "gambino-3005",  # Childish Gambino - 3005
     "0725YWm6Z0TpZ6wrNk64Eb": "super-rich-kids",  # Frank Ocean, Earl Sweatshirt - Super Rich Kids
+    "6dOtVTDdiauQNBQEDOtlAB": "birds-of-a-feather",  # Billie Eilish - BIRDS OF A FEATHER
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
