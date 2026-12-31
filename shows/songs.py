@@ -52,6 +52,7 @@ SPOTIFY = {
     "4n358XQMHXd0xi6NazWdxr": "vex-oh",       # KAYTRANADA (2:42)
     "2mtdu6MIBEgmbnbOtNVkAk": "wanted",       # JEV (1:59)
     "3UVhnqrvb2ZuVFLuK7K9cK": "wildfire",     # FUZION, Zeli (2:57)
+    "4Ls53fBNVfaXTROBi6X8Hw": "just-wanna-rock",  # Lil Uzi Vert - Just Wanna Rock
     "74tLlkN3rgVzRqQJgPfink": "money-trees",  # Kendrick Lamar, Jay Rock - Money Trees
 }
 
