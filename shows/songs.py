@@ -65,6 +65,7 @@ SPOTIFY = {
     "3hbZsQXQNbPMBmgI7O0CTv": "big-drip",  # Fivio Foreign - Big Drip
     "4FAQjmX7e7JJaFE363uj86": "one-up",  # Central Cee - One Up
     "7iBKCNKl5UjxfOgyxnQ6q6": "foreigner",  # Pop Smoke, A Boogie Wit da Hoodie - Foreigner (feat. A Boogie Wit da Hoodie)
+    "3sAXuKtlMOQKM7PHadkhyl": "sweetheart",  # Pop Smoke, Fivio Foreign - Sweetheart (feat. Fivio Foreign)
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
