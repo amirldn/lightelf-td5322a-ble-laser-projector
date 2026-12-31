@@ -57,6 +57,7 @@ SPOTIFY = {
     "68Dni7IE4VyPkTOH9mRWHr": "no-role-modelz",  # J. Cole - No Role Modelz
     "2gam98EZKrF9XuOkU13ApN": "promiscuous",  # Nelly Furtado, Timbaland - Promiscuous
     "2HALQBSAvpw1oCzL5QsrT2": "trojan-horse",  # Dave, Central Cee - Trojan Horse
+    "6hgoYQDUcPyCz7LcTUHKxa": "calm-down",  # Rema - Calm Down
     "74tLlkN3rgVzRqQJgPfink": "money-trees",  # Kendrick Lamar, Jay Rock - Money Trees
 }
 
