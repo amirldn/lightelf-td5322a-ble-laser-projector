@@ -82,6 +82,7 @@ SPOTIFY = {
     "2AOc7xsvFEDHfjL5nbkPfN": "joy-overcome",  # Joy Anonymous - JOY (Overcome)
     "4K4itwcuTopegq8qWQnRzk": "notion-waiting",  # NOTION, Willow Kayne - WAITING
     "42tBlHWL3VfDkUM2iWcc5p": "gummy",  # BROCKHAMPTON - GUMMY
+    "2Zy7XVdxyZQB8xp5xbpJdl": "way-back",  # Travis Scott - way back
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
