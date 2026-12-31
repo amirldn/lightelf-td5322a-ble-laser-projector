@@ -74,6 +74,7 @@ SPOTIFY = {
     "3aSWXU6owkZeVhh94XxEWO": "sza-30-for-30",  # SZA, Kendrick Lamar - 30 For 30 (with Kendrick Lamar)
     "0CrcwVLUe8wzLUIXgjXVZJ": "kill-bill",  # SZA, Doja Cat - Kill Bill (feat. Doja Cat)
     "7rbECVPkY5UODxoOUVKZnA": "i-wonder",  # Kanye West - I Wonder
+    "2X6b7zLdIxCejd6GqVcQ9M": "gambino-3005",  # Childish Gambino - 3005
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
