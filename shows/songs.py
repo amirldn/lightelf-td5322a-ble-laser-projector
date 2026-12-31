@@ -73,6 +73,7 @@ SPOTIFY = {
     "5oeKoJMi9g6GXEbtz1ta0f": "pmw-all-i-really-need",  # A$AP Rocky, ScHoolboy Q - PMW (All I Really Need) (feat. ScHoolboy Q)
     "3aSWXU6owkZeVhh94XxEWO": "sza-30-for-30",  # SZA, Kendrick Lamar - 30 For 30 (with Kendrick Lamar)
     "0CrcwVLUe8wzLUIXgjXVZJ": "kill-bill",  # SZA, Doja Cat - Kill Bill (feat. Doja Cat)
+    "7rbECVPkY5UODxoOUVKZnA": "i-wonder",  # Kanye West - I Wonder
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
