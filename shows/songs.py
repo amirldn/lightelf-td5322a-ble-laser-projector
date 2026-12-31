@@ -54,6 +54,7 @@ SPOTIFY = {
     "3UVhnqrvb2ZuVFLuK7K9cK": "wildfire",     # FUZION, Zeli (2:57)
     "4Ls53fBNVfaXTROBi6X8Hw": "just-wanna-rock",  # Lil Uzi Vert - Just Wanna Rock
     "3BZEcbdtXQSo7OrvKRJ6mb": "montero-call-me-by-your-name",  # Lil Nas X - MONTERO (Call Me By Your Name)
+    "68Dni7IE4VyPkTOH9mRWHr": "no-role-modelz",  # J. Cole - No Role Modelz
     "74tLlkN3rgVzRqQJgPfink": "money-trees",  # Kendrick Lamar, Jay Rock - Money Trees
 }
 
