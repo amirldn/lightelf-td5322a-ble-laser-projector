@@ -70,6 +70,7 @@ SPOTIFY = {
     "1DPJFcgT9ttJYSY1H4YTbQ": "monster",  # Nines - Monster
     "4ckuS4Nj4FZ7i3Def3Br8W": "sneakin",  # Drake, 21 Savage - Sneakin’
     "0O3TAouZE4vL9dM5SyxgvH": "fashion-killa",  # A$AP Rocky - Fashion Killa
+    "5oeKoJMi9g6GXEbtz1ta0f": "pmw-all-i-really-need",  # A$AP Rocky, ScHoolboy Q - PMW (All I Really Need) (feat. ScHoolboy Q)
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
