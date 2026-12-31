@@ -68,6 +68,7 @@ SPOTIFY = {
     "3sAXuKtlMOQKM7PHadkhyl": "sweetheart",  # Pop Smoke, Fivio Foreign - Sweetheart (feat. Fivio Foreign)
     "57FYmXLG6tuXkBuYDSB74C": "love-me-not",  # Skepta, Cheb Rabi, B Live - Love Me Not
     "1DPJFcgT9ttJYSY1H4YTbQ": "monster",  # Nines - Monster
+    "4ckuS4Nj4FZ7i3Def3Br8W": "sneakin",  # Drake, 21 Savage - Sneakin’
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
