@@ -60,6 +60,7 @@ SPOTIFY = {
     "6hgoYQDUcPyCz7LcTUHKxa": "calm-down",  # Rema - Calm Down
     "74tLlkN3rgVzRqQJgPfink": "money-trees",  # Kendrick Lamar, Jay Rock - Money Trees
     "3DarAbFujv6eYNliUTyqtz": "kiss-me-more",  # Doja Cat, SZA - Kiss Me More (feat. SZA)
+    "554qQSs9lpRVq6TlaaiIKT": "esdeekid-4-raws",  # EsDeeKid - 4 Raws
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
