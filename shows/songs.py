@@ -52,6 +52,37 @@ SPOTIFY = {
     "4n358XQMHXd0xi6NazWdxr": "vex-oh",       # KAYTRANADA (2:42)
     "2mtdu6MIBEgmbnbOtNVkAk": "wanted",       # JEV (1:59)
     "3UVhnqrvb2ZuVFLuK7K9cK": "wildfire",     # FUZION, Zeli (2:57)
+    "4Ls53fBNVfaXTROBi6X8Hw": "just-wanna-rock",  # Lil Uzi Vert - Just Wanna Rock
+    "3BZEcbdtXQSo7OrvKRJ6mb": "montero-call-me-by-your-name",  # Lil Nas X - MONTERO (Call Me By Your Name)
+    "68Dni7IE4VyPkTOH9mRWHr": "no-role-modelz",  # J. Cole - No Role Modelz
+    "2gam98EZKrF9XuOkU13ApN": "promiscuous",  # Nelly Furtado, Timbaland - Promiscuous
+    "2HALQBSAvpw1oCzL5QsrT2": "trojan-horse",  # Dave, Central Cee - Trojan Horse
+    "6hgoYQDUcPyCz7LcTUHKxa": "calm-down",  # Rema - Calm Down
+    "74tLlkN3rgVzRqQJgPfink": "money-trees",  # Kendrick Lamar, Jay Rock - Money Trees
+    "3DarAbFujv6eYNliUTyqtz": "kiss-me-more",  # Doja Cat, SZA - Kiss Me More (feat. SZA)
+    "554qQSs9lpRVq6TlaaiIKT": "esdeekid-4-raws",  # EsDeeKid - 4 Raws
+    "34tz0eDhGuFErIuW3q4mPX": "on-bs",  # Drake, 21 Savage - On BS
+    "3hbZsQXQNbPMBmgI7O0CTv": "big-drip",  # Fivio Foreign - Big Drip
+    "4FAQjmX7e7JJaFE363uj86": "one-up",  # Central Cee - One Up
+    "7iBKCNKl5UjxfOgyxnQ6q6": "foreigner",  # Pop Smoke, A Boogie Wit da Hoodie - Foreigner (feat. A Boogie Wit da Hoodie)
+    "3sAXuKtlMOQKM7PHadkhyl": "sweetheart",  # Pop Smoke, Fivio Foreign - Sweetheart (feat. Fivio Foreign)
+    "57FYmXLG6tuXkBuYDSB74C": "love-me-not",  # Skepta, Cheb Rabi, B Live - Love Me Not
+    "1DPJFcgT9ttJYSY1H4YTbQ": "monster",  # Nines - Monster
+    "4ckuS4Nj4FZ7i3Def3Br8W": "sneakin",  # Drake, 21 Savage - Sneakin’
+    "0O3TAouZE4vL9dM5SyxgvH": "fashion-killa",  # A$AP Rocky - Fashion Killa
+    "5oeKoJMi9g6GXEbtz1ta0f": "pmw-all-i-really-need",  # A$AP Rocky, ScHoolboy Q - PMW (All I Really Need) (feat. ScHoolboy Q)
+    "3aSWXU6owkZeVhh94XxEWO": "sza-30-for-30",  # SZA, Kendrick Lamar - 30 For 30 (with Kendrick Lamar)
+    "0CrcwVLUe8wzLUIXgjXVZJ": "kill-bill",  # SZA, Doja Cat - Kill Bill (feat. Doja Cat)
+    "7rbECVPkY5UODxoOUVKZnA": "i-wonder",  # Kanye West - I Wonder
+    "2X6b7zLdIxCejd6GqVcQ9M": "gambino-3005",  # Childish Gambino - 3005
+    "0725YWm6Z0TpZ6wrNk64Eb": "super-rich-kids",  # Frank Ocean, Earl Sweatshirt - Super Rich Kids
+    "6dOtVTDdiauQNBQEDOtlAB": "birds-of-a-feather",  # Billie Eilish - BIRDS OF A FEATHER
+    "38e4Y5iUy6zRTm3SbSFgPC": "stay-here-4-life",  # A$AP Rocky, Brent Faiyaz - STAY HERE 4 LIFE (feat. Brent Faiyaz)
+    "2fHFLyzAQYlguX5q0DfKlD": "good-times-jamie-xx",  # Jamie xx, Young Thug, Popcaan - I Know There's Gonna Be (Good Times)
+    "2AOc7xsvFEDHfjL5nbkPfN": "joy-overcome",  # Joy Anonymous - JOY (Overcome)
+    "4K4itwcuTopegq8qWQnRzk": "notion-waiting",  # NOTION, Willow Kayne - WAITING
+    "42tBlHWL3VfDkUM2iWcc5p": "gummy",  # BROCKHAMPTON - GUMMY
+    "2Zy7XVdxyZQB8xp5xbpJdl": "way-back",  # Travis Scott - way back
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
