@@ -69,6 +69,7 @@ SPOTIFY = {
     "57FYmXLG6tuXkBuYDSB74C": "love-me-not",  # Skepta, Cheb Rabi, B Live - Love Me Not
     "1DPJFcgT9ttJYSY1H4YTbQ": "monster",  # Nines - Monster
     "4ckuS4Nj4FZ7i3Def3Br8W": "sneakin",  # Drake, 21 Savage - Sneakin’
+    "0O3TAouZE4vL9dM5SyxgvH": "fashion-killa",  # A$AP Rocky - Fashion Killa
 }
 
 LENGTH_TOLERANCE = 1.5   # seconds: a longer gap means another version of the track (radio edit, extended mix)...
