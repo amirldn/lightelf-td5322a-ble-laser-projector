@@ -643,10 +643,11 @@ def _jack(k: int = 0) -> list:
 
 
 def _own_print(k: int = 0) -> list:
-    """A thumbprint."""
+    """A thumbprint: on the second step its ridges run on further down."""
+    low = 8 * (k % 2)
     out = [(0, _arc(0, 0, 66, 92, 90, 450, 16))]
     for i, r in enumerate((14, 28, 42, 54)):
-        out.append((1 if (i + k) % 2 else 2, [*_arc(0, 12, r, r * 1.2, 200, -20, 6), [r * 0.96, -20 - r * 0.7]]))
+        out.append((1 if (i + k) % 2 else 2, [*_arc(0, 12, r, r * 1.2, 200, -20, 6), [r * 0.96, -20 - r * 0.7 - low]]))
     return out + [(1, [[0, 12], [0, -34]]), (1, [[-16, -10], [-16, -58]]), (2, [[16, -44], [14, -70]])]
 
 
